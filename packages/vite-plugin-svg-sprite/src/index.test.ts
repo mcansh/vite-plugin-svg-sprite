@@ -313,10 +313,16 @@ test("a server build does not trust a symbol id missing from the client sprite",
       symbolIds: ["icon-kept", "icon-shared"],
     }),
   )
+  let warnings: string[] = []
+  let customLogger = createLogger("silent")
+  customLogger.warn = (message) => {
+    warnings.push(message)
+  }
 
   await build({
     root: config.root,
     cacheDir,
+    customLogger,
     configFile: false,
     logLevel: "silent",
     plugins: svgSprite({ symbolId: "icon-[name]" }),
@@ -332,6 +338,9 @@ test("a server build does not trust a symbol id missing from the client sprite",
     },
   })
 
+  let { hrefs } = await import(pathToFileURL(path.join(config.root, "dist/server/server.mjs")).href)
+  assert.equal(hrefs[1], "/assets/client.svg#icon-shared")
+  assert.ok(warnings.some((warning) => warning.includes("ignoring symbol ids missing")))
   await assertServerIconsAreServed(config.root, "server")
 })
 

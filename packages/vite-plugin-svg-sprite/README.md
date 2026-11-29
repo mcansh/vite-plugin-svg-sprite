@@ -149,4 +149,4 @@ The record stores the project root, the client output directory, the emitted spr
 - An icon imported only by server code goes into a second sprite. The server build copies that sprite into the client output directory.
 - The server build does not change client files or the client sprite.
 
-The plugin uses the record only when the JSON has the expected fields, the root matches this project, and the recorded sprite is still a file. A new client build deletes the previous record at the start of the build, then writes a new record. The plugin ignores an unreadable or invalid record and logs a warning.
+The plugin uses the record only when the JSON has the expected fields, the root matches this project, and the recorded sprite is still a file. A recorded symbol id that is not in that file is ignored, and the plugin logs a warning; the server build emits that icon itself. A new client build deletes the previous record at the start of the build, then writes a new record. The plugin ignores an unreadable or invalid record and logs a warning.
