@@ -128,6 +128,28 @@ function isClientBuildRecord(value: unknown): value is ClientBuildRecord {
 }
 /* oxlint-enable anti-slop/no-unknown-parameters, anti-slop/no-runtime-typeof */
 
+function decodeXmlAttribute(value: string) {
+  return value.replace(/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/g, (_, code: string) => {
+    if (code === "amp") return "&"
+    if (code === "lt") return "<"
+    if (code === "gt") return ">"
+    if (code === "quot") return '"'
+    if (code === "apos") return "'"
+    if (code.startsWith("#x")) return String.fromCodePoint(Number.parseInt(code.slice(2), 16))
+    return String.fromCodePoint(Number.parseInt(code.slice(1), 10))
+  })
+}
+
+/** Ids of `<symbol>` elements. A path or other element with the same id does not count. */
+function symbolIdsInSprite(sprite: string) {
+  let ids = new Set<string>()
+  for (let match of sprite.matchAll(/<symbol\b[^>]*?\sid=(["'])([\s\S]*?)\1/g)) {
+    let id = match[2]
+    if (id) ids.add(decodeXmlAttribute(id))
+  }
+  return ids
+}
+
 // what an id that isn't known can contain. A known id only matches where an unknown one would
 // end, so it can't claim the start of a longer id that is completed at runtime.
 const unknownIdCharacter = /[^"'`\s\\)]/
@@ -232,11 +254,20 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
       return null
     }
 
-    let sprite = await fse.readFile(clientSprite, "utf8")
+    let sprite: string
+    try {
+      sprite = await fse.readFile(clientSprite, "utf8")
+    } catch (error) {
+      if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) {
+        config.logger.warn(`[${PLUGIN_NAME}] ignoring unreadable ${clientSprite}: ${String(error)}`)
+      }
+      return null
+    }
 
-    // The file can outlive the build that wrote the record. Only ids that are
-    // actually in it are safe to reuse; the server emits the rest itself.
-    let symbolIds = record.symbolIds.filter((symbolId) => sprite.includes(`id="${symbolId}"`))
+    // The file can outlive the build that wrote the record. Only symbol ids
+    // that are actually in it are safe to reuse; the server emits the rest.
+    let present = symbolIdsInSprite(sprite)
+    let symbolIds = record.symbolIds.filter((symbolId) => present.has(symbolId))
     if (symbolIds.length !== record.symbolIds.length) {
       config.logger.warn(
         `[${PLUGIN_NAME}] ignoring symbol ids missing from ${clientSprite} in ${recordPath}`,
@@ -471,22 +502,27 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
         }
 
         // The server-only sprite has to be served by the client build. Its
-        // name is content hashed, so if another server build (e.g. a parallel
-        // server bundle) already copied it, it has the same content. Client
-        // files and the client sprite are never changed.
+        // name is content hashed, so another server build that already copied
+        // these bytes can keep its file. A file at that path with different
+        // bytes is the old sprite reused under the same hash, and has to be
+        // replaced. Other client files are left alone.
         if (build.kind === "server-extends-client") {
+          let source = path.join(outDir, build.sprite.fileName)
           let target = path.join(build.client.outDir, build.sprite.fileName)
-          if (!(await fse.pathExists(target))) {
+          let sourceText = await fse.readFile(source, "utf8")
+          let existing = await fse.readFile(target, "utf8").catch(() => null)
+          if (existing !== sourceText) {
             let temp = `${target}.${randomUUID()}.tmp`
             try {
-              await fse.copy(path.join(outDir, build.sprite.fileName), temp)
+              await fse.copy(source, temp)
               // not fse.move, which deletes the target before replacing it
               await fse.rename(temp, target)
               this.debug(`copied ${build.sprite.fileName} to the client build`)
             } catch (error) {
               // Windows can refuse to replace a file another build just put
-              // there, which is fine because it has the same content
-              if (!(await fse.pathExists(target))) throw error
+              // there. Keep it when it is the sprite we emitted.
+              let published = await fse.readFile(target, "utf8").catch(() => null)
+              if (published !== sourceText) throw error
             } finally {
               await fse.remove(temp)
             }
