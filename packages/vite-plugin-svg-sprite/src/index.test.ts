@@ -282,6 +282,59 @@ async function assertServerIconsAreServed(root: string, name: string) {
   }
 }
 
+test("a server build does not trust a symbol id missing from the client sprite", async (t) => {
+  let { config } = await createFixture(t, {
+    "server.js": `
+      import kept from "./kept.svg";
+      import shared from "./shared.svg";
+      export let hrefs = [kept, shared];
+    `,
+    "kept.svg": svg,
+    "shared.svg": svg,
+  })
+  let clientOut = path.join(config.root, "dist/client")
+  await fsp.mkdir(path.join(clientOut, "assets"), { recursive: true })
+  // The recorded sprite is a real file, but it only contains one of the ids
+  // client-build.json claims. A later client build can leave that file in
+  // place while the manifest still names icons from the previous one.
+  await fsp.writeFile(
+    path.join(clientOut, "assets/client.svg"),
+    `<svg xmlns="http://www.w3.org/2000/svg"><symbol id="icon-shared"></symbol></svg>`,
+  )
+  let cacheDir = path.join(config.root, "cache")
+  let recordDir = path.join(cacheDir, "@mcansh/vite-plugin-svg-sprite")
+  await fsp.mkdir(recordDir, { recursive: true })
+  await fsp.writeFile(
+    path.join(recordDir, "client-build.json"),
+    JSON.stringify({
+      root: config.root,
+      outDir: clientOut,
+      spriteFileName: "assets/client.svg",
+      symbolIds: ["icon-kept", "icon-shared"],
+    }),
+  )
+
+  await build({
+    root: config.root,
+    cacheDir,
+    configFile: false,
+    logLevel: "silent",
+    plugins: svgSprite({ symbolId: "icon-[name]" }),
+    build: {
+      ssr: true,
+      ssrEmitAssets: true,
+      outDir: "dist/server",
+      modulePreload: { polyfill: false },
+      rollupOptions: {
+        input: path.join(config.root, "server.js"),
+        output: { entryFileNames: "server.mjs" },
+      },
+    },
+  })
+
+  await assertServerIconsAreServed(config.root, "server")
+})
+
 async function findTempFiles(root: string) {
   let files = await fsp.readdir(path.join(root, "dist/client/assets"))
   return files.filter((file) => file.endsWith(".tmp"))
