@@ -1091,6 +1091,37 @@ test("the same project built at two roots has the same sprite and ids", async (t
   assert.equal(id, `icon-a-${digest.slice(0, 8)}`)
 })
 
+test("a built id keeps a dollar pattern in the file name", async (t) => {
+  let root = await fsp.realpath(await fsp.mkdtemp(path.join(os.tmpdir(), "sprite-dollar-")))
+  t.after(() => fsp.rm(root, { recursive: true, force: true }))
+  await fsp.writeFile(path.join(root, "$&.svg"), svg)
+  await fsp.writeFile(path.join(root, "entry.js"), 'import href from "./$&.svg"; export { href };')
+  await build({
+    root,
+    configFile: false,
+    logLevel: "silent",
+    plugins: svgSprite(),
+    build: {
+      ssr: true,
+      rollupOptions: {
+        input: path.join(root, "entry.js"),
+        output: { entryFileNames: "entry.js" },
+      },
+    },
+  })
+  let imported = await import(pathToFileURL(path.join(root, "dist/entry.js")).href)
+  assert.match(imported.href, /#icon-\$&-/)
+  let symbolId = imported.href.slice(imported.href.indexOf("#") + 1)
+  let digest = createHash("sha512").update("$&.svg").digest("hex").slice(0, 8)
+  assert.equal(symbolId, `icon-$&-${digest}`)
+  let spriteFile = (await fsp.readdir(path.join(root, "dist/assets"))).find((file) =>
+    file.endsWith(".svg"),
+  )
+  assert.ok(spriteFile)
+  let sprite = await fsp.readFile(path.join(root, "dist/assets", spriteFile), "utf8")
+  assert.ok(sprite.includes(`id="${symbolId.replaceAll("&", "&amp;")}"`))
+})
+
 test("en_US and sv_SE builds produce the same sprite", async (t) => {
   let root = await fsp.realpath(await fsp.mkdtemp(path.join(os.tmpdir(), "sprite-locale-")))
   t.after(() => fsp.rm(root, { recursive: true, force: true }))
