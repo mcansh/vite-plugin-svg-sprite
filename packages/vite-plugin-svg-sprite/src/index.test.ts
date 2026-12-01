@@ -1281,3 +1281,54 @@ test("en_US and sv_SE builds produce the same sprite", async (t) => {
   let swedish = await spriteFor("sv_SE.UTF-8")
   assert.deepEqual(english, swedish)
 })
+
+test("dev caches the sprite, sends an ETag, and drops a deleted icon", async (t) => {
+  let { config } = await createFixture(t, {
+    "kept.svg": svg,
+    "gone.svg": svg,
+    "entry.js": `import "./kept.svg"; import "./gone.svg";`,
+  })
+  let server = await createServer({
+    ...config,
+    server: { host: "127.0.0.1", port: 0, watch: { usePolling: true, interval: 30 } },
+  })
+  t.after(() => server.close())
+  await server.listen()
+  await server.transformRequest("/kept.svg")
+  await server.transformRequest("/gone.svg")
+
+  let url = `http://127.0.0.1:${server.config.server.port}/assets/sprite.svg`
+  let first = await fetch(url)
+  let etag = first.headers.get("ETag")
+  let body = await first.text()
+  assert.equal(first.status, 200)
+  assert.match(body, /id="icon-kept"/)
+  assert.match(body, /id="icon-gone"/)
+  assert.ok(etag)
+
+  let cached = await fetch(url, { headers: { "If-None-Match": etag ?? "" } })
+  assert.equal(cached.status, 304)
+  assert.equal(await cached.text(), "")
+
+  let again = await fetch(url)
+  assert.equal(await again.text(), body)
+
+  let keptPath = path.join(config.root, "kept.svg")
+  await fsp.writeFile(keptPath, svg.replace("h1v1", "h1v2"))
+  let keptModule = server.moduleGraph.getModuleById(keptPath)
+  if (keptModule) server.moduleGraph.invalidateModule(keptModule)
+  await server.transformRequest("/kept.svg")
+  let changed = await fetch(url)
+  let changedBody = await changed.text()
+  assert.match(changedBody, /h1v2/)
+  assert.notEqual(changed.headers.get("ETag"), etag)
+
+  let removed = new Promise<void>((resolve) => {
+    server.watcher.once("unlink", () => resolve())
+  })
+  await fsp.rm(path.join(config.root, "gone.svg"))
+  await removed
+  let after = await (await fetch(url)).text()
+  assert.match(after, /id="icon-kept"/)
+  assert.doesNotMatch(after, /id="icon-gone"/)
+})

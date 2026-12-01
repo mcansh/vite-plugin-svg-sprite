@@ -219,9 +219,11 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
   }
 
   // Every icon and its original owner seen so far by the dev server.
-  let icons = new Map<string, string>()
+  // Content is keyed by file so a deleted file can leave the sprite.
   let devSymbolOwners = new Map<string, string>()
   let devIconsByPath = new Map<string, { digest: string; symbolId: string }>()
+  let devIcons = new Map<string, { symbolId: string; content: string }>()
+  let devSprite: { stamp: string; body: string; etag: string } | undefined
   // state handed from generateBundle to writeBundle, keyed by outDir
   let builds = new Map<string, BuildState>()
 
@@ -312,6 +314,37 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
       replaced.add(token)
       return token === "[name]" ? path.basename(id, ".svg") : hash
     })
+  }
+
+  function devSpriteEntries() {
+    let entries = new Map<string, string>()
+    for (let icon of devIcons.values()) entries.set(icon.symbolId, icon.content)
+    return entries
+  }
+
+  function devSpriteStamp(entries: Map<string, string>) {
+    let hash = createHash("sha256")
+    let sorted = Array.from(entries).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+    for (let [id, content] of sorted) {
+      hash.update(id)
+      hash.update("\0")
+      hash.update(content)
+      hash.update("\0")
+    }
+    return hash.digest("hex")
+  }
+
+  function devSpriteBody(entries: Map<string, string>) {
+    let stamp = devSpriteStamp(entries)
+    if (!devSprite || devSprite.stamp !== stamp) {
+      let body = renderSprite(entries)
+      devSprite = {
+        stamp,
+        body,
+        etag: `"${createHash("sha256").update(body).digest("hex")}"`,
+      }
+    }
+    return devSprite
   }
 
   function renderSprite(entries: Iterable<[string, string]>) {
@@ -423,7 +456,7 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
         let owner = devSymbolOwners.get(icon.symbolId)
         if (owner === undefined) devSymbolOwners.set(icon.symbolId, id)
         else if (owner !== id) this.warn(duplicateSymbolWarning(icon.symbolId, id, owner))
-        icons.set(icon.symbolId, content)
+        devIcons.set(id, { symbolId: icon.symbolId, content })
         let url = `${getSpriteUrlPlaceholder()}#${icon.symbolId}`
         return { code: js`export default ${JSON.stringify(url)};`, map: { mappings: "" } }
       },
@@ -632,13 +665,25 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
         return env.command === "serve"
       },
       configureServer(server) {
-        server.middlewares.use(async (req, res, next) => {
-          if (req.url === getSpriteUrlPlaceholder()) {
-            res.setHeader("Content-Type", "image/svg+xml")
-            return res.end(renderSprite(icons))
-          }
+        let dropIcon = (file: string) => {
+          devIcons.delete(file)
+          devIcons.delete(path.resolve(file))
+        }
+        server.watcher.on("unlink", dropIcon)
 
-          return next()
+        server.middlewares.use((req, res, next) => {
+          let url = req.url?.split("?")[0]
+          if (url !== getSpriteUrlPlaceholder()) return next()
+
+          let sprite = devSpriteBody(devSpriteEntries())
+          res.setHeader("Content-Type", "image/svg+xml")
+          res.setHeader("ETag", sprite.etag)
+          let ifNoneMatch = [req.headers["if-none-match"]].flat().filter(Boolean).join(",")
+          if (ifNoneMatch === "*" || ifNoneMatch.split(",").some((part) => part.trim() === sprite.etag)) {
+            res.statusCode = 304
+            return res.end()
+          }
+          return res.end(sprite.body)
         })
       },
     },
