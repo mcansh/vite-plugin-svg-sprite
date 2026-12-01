@@ -10,11 +10,11 @@ import { test } from "node:test"
 import { fileURLToPath, pathToFileURL } from "node:url"
 
 import fc from "fast-check"
-import fse from "fs-extra"
 import { optimize, querySelectorAll } from "svgo"
 import type { InlineConfig } from "vite"
 import { build, createBuilder, createLogger, createServer } from "vite"
 
+import { fileOps } from "./file-ops.ts"
 import { svgSprite } from "./index.ts"
 import { symbolDigest, uniqueHashPrefix } from "./symbol-id.ts"
 
@@ -366,7 +366,7 @@ test("split client loaders return URLs for icons in the client sprite", async (t
   )
   let hrefs = await loadIcons({ serverLoader: async () => serverIcons })
 
-  assert.equal(hrefs.length, 2)
+  assert.equal(hrefsp.length, 2)
   assert.equal(hrefs[0], serverIcons[0])
   assert.match(hrefs[1], /#icon-client-only$/)
   for (let href of hrefs) {
@@ -629,8 +629,8 @@ test("a server build ignores a client sprite that disappears while it is read", 
       symbolIds: ["icon-kept"],
     }),
   )
-  let readFile = fse.readFile
-  t.mock.method(fse, "readFile", async (...args: Parameters<typeof fse.readFile>) => {
+  let readFile = fileOps.readFile
+  t.mock.method(fileOps, "readFile", async (...args: Parameters<typeof fileOps.readFile>) => {
     if (String(args[0]) === spritePath) {
       throw Object.assign(new Error("ENOENT: no such file or directory"), { code: "ENOENT" })
     }
@@ -666,13 +666,13 @@ test("parallel server builds can share a server-only icon", { timeout: 30000 }, 
 
   // make both builds copy in the same millisecond, before either one publishes
   t.mock.method(Date, "now", () => 0)
-  let copy = fse.copy
+  let copy = fileOps.copyFile
   let tempFiles: string[] = []
   let release = () => {}
   let bothCopied = new Promise<void>((resolve) => {
     release = resolve
   })
-  t.mock.method(fse, "copy", async (source: string, destination: string) => {
+  t.mock.method(fileOps, "copyFile", async (source: string, destination: string) => {
     await copy(source, destination).finally(() => {
       tempFiles.push(destination)
       if (tempFiles.length === 2) release()
@@ -706,8 +706,7 @@ test("a server build accepts a sprite that another build published first", async
     await fsp.copyFile(temp, target)
     throw Object.assign(new Error("operation not permitted"), { code: "EPERM" })
   }
-  t.mock.method(fse, "rename", loseRace)
-  t.mock.method(fse, "move", loseRace)
+  t.mock.method(fileOps, "rename", loseRace)
 
   await buildEntry(config.root, "a")
 
@@ -722,8 +721,7 @@ test("a failed sprite copy fails the build and removes its temp file", async (t)
   let fail = async () => {
     throw Object.assign(new Error("no space left on device"), { code: "ENOSPC" })
   }
-  t.mock.method(fse, "rename", fail)
-  t.mock.method(fse, "move", fail)
+  t.mock.method(fileOps, "rename", fail)
 
   await assert.rejects(buildEntry(config.root, "a"), /no space left on device/)
   assert.deepEqual(await findTempFiles(config.root), [])
@@ -1032,7 +1030,7 @@ test("distinct files do not silently share a symbol id", async () => {
             },
           })
           let { hrefs } = await import(pathToFileURL(path.join(root, "dist/entry.js")).href)
-          let [idA, idB] = hrefs.map((href: string) => href.slice(href.indexOf("#") + 1))
+          let [idA, idB] = hrefsp.map((href: string) => href.slice(href.indexOf("#") + 1))
           if (nameA === nameB) {
             assert.ok(warnings.some((warning) => warning.includes("duplicate symbol id")))
           } else {
@@ -1368,7 +1366,7 @@ test("dev ignores an icon read that started before unlink", { timeout: 10_000 },
     finishRead = resolve
   })
   let paused = false
-  t.mock.method(fse, "readFile", async (file: string, encoding: BufferEncoding) => {
+  t.mock.method(fileOps, "readFile", async (file: string, encoding: BufferEncoding) => {
     let content = await fsp.readFile(file, encoding)
     if (file === iconPath && !paused) {
       paused = true

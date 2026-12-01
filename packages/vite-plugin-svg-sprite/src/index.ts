@@ -1,13 +1,14 @@
 import { createHash, randomUUID } from "node:crypto"
+import * as fs from "node:fs/promises"
 import path from "node:path"
 
-import fse from "fs-extra"
 import * as svgo from "svgo"
 import type { Options as SVGStoreOptions } from "svgstore"
 import svgstore from "svgstore"
 import type { Plugin, ResolvedConfig } from "vite"
 import { createLogger, normalizePath } from "vite"
 
+import { fileOps } from "./file-ops.ts"
 import { relativePosixPath, symbolDigest, uniqueHashPrefix } from "./symbol-id.ts"
 
 const svgRegex = /\.svg$/
@@ -18,6 +19,11 @@ const resolvedVirtualModuleId = "\0" + virtualModuleId
 const iconUrlPlaceholder = /__VITE_SVG_SPRITE_([a-f0-9]{128})__/g
 
 const js = String.raw
+
+async function outputFile(file: string, content: string) {
+  await fs.mkdir(path.dirname(file), { recursive: true })
+  await fs.writeFile(file, content)
+}
 
 export type Config = Partial<{
   spriteOutputName: string
@@ -260,7 +266,7 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
     let recordPath = getClientBuildRecordPath()
     let record: unknown
     try {
-      record = await fse.readJson(recordPath)
+      record = JSON.parse(await fs.readFile(recordPath, "utf-8"))
     } catch (error) {
       if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) {
         config.logger.warn(`[${PLUGIN_NAME}] ignoring unreadable ${recordPath}: ${String(error)}`)
@@ -277,7 +283,7 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
     // still there
     if (record.root !== config.root) return null
     let clientSprite = path.join(record.outDir, record.spriteFileName)
-    let spriteStat = await fse.stat(clientSprite).catch(() => null)
+    let spriteStat = await fs.stat(clientSprite).catch(() => null)
     if (!spriteStat) return null
     if (!spriteStat.isFile()) {
       config.logger.warn(
@@ -288,7 +294,7 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
 
     let sprite: string
     try {
-      sprite = await fse.readFile(clientSprite, "utf8")
+      sprite = await fileOps.readFile(clientSprite, "utf8")
     } catch (error) {
       if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) {
         config.logger.warn(`[${PLUGIN_NAME}] ignoring unreadable ${clientSprite}: ${String(error)}`)
@@ -323,7 +329,7 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
     pendingDevReads.set(file, pending)
     pending.count++
     try {
-      let content = await fse.readFile(id, "utf-8")
+      let content = await fileOps.readFile(id, "utf-8")
       let relativePath = relativePosixPath(config.root, id)
       let digest = symbolDigest(relativePath)
       let known = devIconsByPath.get(relativePath)
@@ -442,14 +448,14 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
         // a new client build replaces whatever an earlier one recorded
         let { isServer, write } = getBuildTarget(this.environment)
         if (!isServer && write) {
-          await fse.remove(getClientBuildRecordPath())
+          await fs.rm(getClientBuildRecordPath(), { force: true })
         }
       },
 
       async transform(_code, id) {
         if (!svgRegex.test(id)) return
         if (config.command === "build") {
-          let content = await fse.readFile(id, "utf-8")
+          let content = await fileOps.readFile(id, "utf-8")
           let relativePath = relativePosixPath(config.root, id)
           let digest = symbolDigest(relativePath)
           let icon: SpriteIcon = { relativePath, digest, content }
@@ -613,13 +619,13 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
         // between aren't overwritten
         for (let [fileName, content] of build.rewrites) {
           let filePath = path.join(outDir, fileName)
-          let written = await fse.readFile(filePath, "utf-8")
+          let written = await fs.readFile(filePath, "utf-8")
 
           if (build.rewrite(written, fileName) !== content) {
             this.error(`${filePath} changed after the sprite url was found, not replacing it`)
           }
 
-          await fse.outputFile(filePath, content)
+          await outputFile(filePath, content)
           this.debug(`replaced sprite url in ${filePath}`)
         }
 
@@ -631,7 +637,7 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
             symbolIds: Array.from(new Set(build.symbolIdsByPath.values())),
             symbolIdsByPath: Object.fromEntries(build.symbolIdsByPath),
           }
-          await fse.outputJson(getClientBuildRecordPath(), record)
+          await outputFile(getClientBuildRecordPath(), `${JSON.stringify(record)}\n`)
           return
         }
 
@@ -643,23 +649,24 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
         if (build.kind === "server-extends-client") {
           let source = path.join(outDir, build.sprite.fileName)
           let target = path.join(build.client.outDir, build.sprite.fileName)
-          let buffer = await fse.readFile(source)
+          let buffer = await fs.readFile(source)
           let sourceBytes = new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength)
-          let existing = await fse.readFile(target).catch(() => null)
+          let existing = await fs.readFile(target).catch(() => null)
           if (!existing?.equals(sourceBytes)) {
             let temp = `${target}.${randomUUID()}.tmp`
             try {
-              await fse.copy(source, temp)
+              await fs.mkdir(path.dirname(temp), { recursive: true })
+              await fileOps.copyFile(source, temp)
               // not fse.move, which deletes the target before replacing it
-              await fse.rename(temp, target)
+              await fileOps.rename(temp, target)
               this.debug(`copied ${build.sprite.fileName} to the client build`)
             } catch (error) {
               // Windows can refuse to replace a file another build just put
               // there. Keep it when it is the sprite we emitted.
-              let published = await fse.readFile(target).catch(() => null)
+              let published = await fs.readFile(target).catch(() => null)
               if (!published?.equals(sourceBytes)) throw error
             } finally {
-              await fse.remove(temp)
+              await fs.rm(temp, { force: true })
             }
           }
         }

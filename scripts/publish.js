@@ -26,7 +26,7 @@ async function run() {
   // Make sure there's a current tag
   let taggedVersion = getTaggedVersion()
   if (taggedVersion === "") {
-    console.error("Missing release version. Run the version script first.")
+    console.error("Missing release version. Tag this commit, then run the publish script.")
     process.exit(1)
   }
 
