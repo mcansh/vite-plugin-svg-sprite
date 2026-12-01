@@ -24,7 +24,6 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "paths": {
-      "~/*": ["./app/*"],
       // Use the example's Vite peer when checking the linked workspace plugin.
       "vite": ["./node_modules/vite"]
     },

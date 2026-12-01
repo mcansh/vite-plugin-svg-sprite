@@ -6,7 +6,6 @@
     "changeset": "changeset",
     "changeset:version": "changeset version && node ./scripts/remove-prerelease-changelogs.js && pnpm install --lockfile-only && node ./scripts/post-changeset.js",
     "changeset:release": "pnpm run build && changeset publish",
-    "publish": "./scripts/publish.js",
     "format": "oxfmt",
     "lint": "oxlint --fix",
     "test": "pnpm --recursive --filter \"./packages/**\" run test"
@@ -27,8 +26,7 @@
     "pkg-pr-new": "^0.0.94",
     "publint": "^0.3.25",
     "tsdown": "^0.23.7",
-    "typescript": "^7.0.2",
-    "verkit": "^0.5.0"
+    "typescript": "^7.0.2"
   },
   "devEngines": {
     "packageManager": {
