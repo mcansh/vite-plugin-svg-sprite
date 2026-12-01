@@ -7,6 +7,7 @@ import type { TestContext } from "node:test"
 import { test } from "node:test"
 import { fileURLToPath, pathToFileURL } from "node:url"
 
+import fc from "fast-check"
 import fse from "fs-extra"
 import { optimize, querySelectorAll } from "svgo"
 import type { InlineConfig } from "vite"
@@ -722,6 +723,169 @@ test("dev keeps the sprite URL on /assets when base is /app/", async (t) => {
   assert.match(await plain.text(), /id="icon-kept"/)
   let based = await fetch(`http://127.0.0.1:${port}/app/assets/sprite.svg`)
   assert.equal(based.status, 404)
+})
+
+// `?` and `#` are Vite import syntax, so they never arrive as part of the svg id.
+const fileSegment = fc
+  .string({ minLength: 1, maxLength: 24 })
+  .filter((name) => !/[/?#\0\n\r\\]/.test(name) && name !== "." && name !== "..")
+
+async function buildIconModule(t: TestContext, name: string, symbolId: string) {
+  let fileName = `${name}.svg`
+  let { config } = await createFixture(t, {
+    "entry.js": `import href from ${JSON.stringify(`./${fileName}`)}; export { href };`,
+    [fileName]: svg,
+  })
+  let warnings: string[] = []
+  let customLogger = createLogger("silent")
+  customLogger.warn = (message) => {
+    warnings.push(message)
+  }
+  await build({
+    ...config,
+    customLogger,
+    plugins: svgSprite({ symbolId }),
+    build: {
+      ...config.build,
+      ssr: true,
+      rollupOptions: {
+        ...config.build.rollupOptions,
+        output: { entryFileNames: "entry.js", assetFileNames: "[name][extname]" },
+      },
+    },
+  })
+  // SAFETY: the SSR build emits `export { href }` and href is the icon URL string.
+  let href = (await import(pathToFileURL(path.join(config.root, "dist/entry.js")).href))
+    .href as string
+  return { href, warnings, root: config.root }
+}
+
+test("a file name with a quote still produces a module Vite can parse", async (t) => {
+  let { href } = await buildIconModule(t, 'say"hi', "icon-[name]")
+  assert.equal(href.split("#")[1], 'icon-say"hi')
+})
+
+test("a file name with $& stays literal in the symbol id", async (t) => {
+  let { href } = await buildIconModule(t, "$&", "icon-[name]")
+  assert.equal(href.split("#")[1], "icon-$&")
+})
+
+test("two icons with the same name warn instead of colliding silently", async (t) => {
+  let { config } = await createFixture(t, {
+    "entry.js": `
+      import x from "./x/arrow.svg";
+      import y from "./y/arrow.svg";
+      export let hrefs = [x, y];
+    `,
+    "x/arrow.svg": svg,
+    "y/arrow.svg": svg,
+  })
+  let warnings: string[] = []
+  let customLogger = createLogger("silent")
+  customLogger.warn = (message) => {
+    warnings.push(message)
+  }
+  await build({ ...config, customLogger })
+
+  assert.ok(
+    warnings.some((warning) => warning.includes("duplicate symbol id")),
+    `warnings: ${warnings.join("\n")}`,
+  )
+})
+
+test("generated modules parse and keep the file name for arbitrary names", async () => {
+  await fc.assert(
+    fc.asyncProperty(fileSegment, async (name) => {
+      let root = await fsp.realpath(await fsp.mkdtemp(path.join(os.tmpdir(), "vite-svg-sprite-")))
+      let fileName = `${name}.svg`
+      await fsp.writeFile(path.join(root, fileName), svg)
+      await fsp.writeFile(
+        path.join(root, "entry.js"),
+        `import href from ${JSON.stringify(`./${fileName}`)}; export { href };`,
+      )
+      try {
+        await build({
+          root,
+          configFile: false,
+          logLevel: "silent",
+          plugins: svgSprite({ symbolId: "icon-[name]" }),
+          build: {
+            ssr: true,
+            rollupOptions: {
+              input: path.join(root, "entry.js"),
+              output: { entryFileNames: "entry.js", assetFileNames: "[name][extname]" },
+            },
+          },
+        })
+        // SAFETY: the SSR build emits `export { href }` and href is the icon URL string.
+        let href = (await import(pathToFileURL(path.join(root, "dist/entry.js")).href))
+          .href as string
+        let symbolId = href.slice(href.indexOf("#") + 1)
+        assert.equal(symbolId, `icon-${name}`)
+      } finally {
+        await fsp.rm(root, { recursive: true, force: true })
+      }
+    }),
+    { numRuns: 25 },
+  )
+})
+
+test("distinct files do not silently share a symbol id", async () => {
+  await fc.assert(
+    fc.asyncProperty(
+      fileSegment,
+      fileSegment,
+      fileSegment,
+      fileSegment,
+      async (dirA, nameA, dirB, nameB) => {
+        fc.pre(`${dirA}/${nameA}` !== `${dirB}/${nameB}`)
+        let root = await fsp.realpath(await fsp.mkdtemp(path.join(os.tmpdir(), "vite-svg-sprite-")))
+        let warnings: string[] = []
+        let customLogger = createLogger("silent")
+        customLogger.warn = (message) => {
+          warnings.push(message)
+        }
+        await fsp.mkdir(path.join(root, dirA), { recursive: true })
+        await fsp.mkdir(path.join(root, dirB), { recursive: true })
+        await fsp.writeFile(path.join(root, dirA, `${nameA}.svg`), svg)
+        await fsp.writeFile(path.join(root, dirB, `${nameB}.svg`), svg)
+        await fsp.writeFile(
+          path.join(root, "entry.js"),
+          `
+            import a from ${JSON.stringify(`./${dirA}/${nameA}.svg`)};
+            import b from ${JSON.stringify(`./${dirB}/${nameB}.svg`)};
+            export let hrefs = [a, b];
+          `,
+        )
+        try {
+          await build({
+            root,
+            configFile: false,
+            logLevel: "silent",
+            customLogger,
+            plugins: svgSprite({ symbolId: "icon-[name]" }),
+            build: {
+              ssr: true,
+              rollupOptions: {
+                input: path.join(root, "entry.js"),
+                output: { entryFileNames: "entry.js" },
+              },
+            },
+          })
+          let { hrefs } = await import(pathToFileURL(path.join(root, "dist/entry.js")).href)
+          let [idA, idB] = hrefs.map((href: string) => href.slice(href.indexOf("#") + 1))
+          if (nameA === nameB) {
+            assert.ok(warnings.some((warning) => warning.includes("duplicate symbol id")))
+          } else {
+            assert.notEqual(idA, idB)
+          }
+        } finally {
+          await fsp.rm(root, { recursive: true, force: true })
+        }
+      },
+    ),
+    { numRuns: 20 },
+  )
 })
 
 for (let separator of ["-", ".", "@", "+", ",", "한"]) {
