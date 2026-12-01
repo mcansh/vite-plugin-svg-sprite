@@ -211,8 +211,15 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
   // state handed from generateBundle to writeBundle, keyed by outDir
   let builds = new Map<string, BuildState>()
 
+  // `config.base` already ends in "/". Dev ignores it and stays on /<assetsDir>/.
+  function spriteAssetUrl(fileName: string) {
+    let relativeName = fileName.startsWith("/") ? fileName.slice(1) : fileName
+    if (config.command !== "build") return `/${relativeName}`
+    return `${config.base}${relativeName}`
+  }
+
   function getSpriteUrlPlaceholder() {
-    return `/${config.build.assetsDir}/${options.spriteOutputName}`
+    return spriteAssetUrl(`${config.build.assetsDir}/${options.spriteOutputName}`)
   }
 
   function getBuildTarget(environment: EnvironmentLike) {
@@ -339,7 +346,7 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
     return (content: string) =>
       content.replaceAll(placeholder, (url: string, index: number) => {
         let symbolId = readSymbolId(content, index + url.length, knownIds, knownIdLengths)
-        return `/${resolveFileName(symbolId)}`
+        return spriteAssetUrl(resolveFileName(symbolId))
       })
   }
 

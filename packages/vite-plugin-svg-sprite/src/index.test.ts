@@ -627,7 +627,7 @@ async function readBuiltModule(root: string) {
   return fsp.readFile(path.join(root, "dist/entry.js"), "utf8")
 }
 
-let baseEntry = `
+const baseEntry = `
   import icon from "./kept.svg";
   import spriteUrl from "virtual:@mcansh/vite-plugin-svg-sprite";
   console.log(icon, spriteUrl);
@@ -645,7 +645,10 @@ test("a production build prefixes sprite URLs with an absolute base", async (t) 
   assert.match(js, /\/app\/sprite\.svg#icon-kept/)
   assert.match(js, /\/app\/sprite\.svg/)
   assert.doesNotMatch(js, /["'`]\/sprite\.svg/)
-  assert.match(await fsp.readFile(path.join(config.root, "dist/sprite.svg"), "utf8"), /id="icon-kept"/)
+  assert.match(
+    await fsp.readFile(path.join(config.root, "dist/sprite.svg"), "utf8"),
+    /id="icon-kept"/,
+  )
 })
 
 test("a production build uses a relative base", async (t) => {
@@ -659,7 +662,10 @@ test("a production build uses a relative base", async (t) => {
   let js = await readBuiltModule(config.root)
   assert.match(js, /\.\/sprite\.svg#icon-kept/)
   assert.match(js, /\.\/sprite\.svg/)
-  assert.match(await fsp.readFile(path.join(config.root, "dist/sprite.svg"), "utf8"), /id="icon-kept"/)
+  assert.match(
+    await fsp.readFile(path.join(config.root, "dist/sprite.svg"), "utf8"),
+    /id="icon-kept"/,
+  )
 })
 
 test("a production build uses an absolute CDN base", async (t) => {
@@ -673,7 +679,10 @@ test("a production build uses an absolute CDN base", async (t) => {
   let js = await readBuiltModule(config.root)
   assert.match(js, /https:\/\/cdn\.example\.com\/static\/sprite\.svg#icon-kept/)
   assert.match(js, /https:\/\/cdn\.example\.com\/static\/sprite\.svg/)
-  assert.match(await fsp.readFile(path.join(config.root, "dist/sprite.svg"), "utf8"), /id="icon-kept"/)
+  assert.match(
+    await fsp.readFile(path.join(config.root, "dist/sprite.svg"), "utf8"),
+    /id="icon-kept"/,
+  )
 })
 
 test("dev keeps the sprite URL on /assets when base is /app/", async (t) => {
