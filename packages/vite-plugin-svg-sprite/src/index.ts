@@ -679,7 +679,10 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
           res.setHeader("Content-Type", "image/svg+xml")
           res.setHeader("ETag", sprite.etag)
           let ifNoneMatch = [req.headers["if-none-match"]].flat().filter(Boolean).join(",")
-          if (ifNoneMatch === "*" || ifNoneMatch.split(",").some((part) => part.trim() === sprite.etag)) {
+          if (
+            ifNoneMatch === "*" ||
+            ifNoneMatch.split(",").some((part) => part.trim() === sprite.etag)
+          ) {
             res.statusCode = 304
             return res.end()
           }
