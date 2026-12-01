@@ -54,7 +54,7 @@ type BuildMode =
   | { kind: "server-extends-client"; client: ClientBuildRecord; icons: Array<[string, string]> }
 
 type BuildState = {
-  rewrite: (content: string) => string
+  rewrite: (content: string, chunkFileName: string) => string
   /** output file name -> content with the sprite url replaced */
   rewrites: Map<string, string>
 } & (
@@ -211,15 +211,13 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
   // state handed from generateBundle to writeBundle, keyed by outDir
   let builds = new Map<string, BuildState>()
 
-  // `config.base` already ends in "/". Dev ignores it and stays on /<assetsDir>/.
-  function spriteAssetUrl(fileName: string) {
-    let relativeName = fileName.startsWith("/") ? fileName.slice(1) : fileName
-    if (config.command !== "build") return `/${relativeName}`
-    return `${config.base}${relativeName}`
+  function spriteAssetUrl(base: string, fileName: string) {
+    return `${base}${fileName.replace(/^\//, "")}`
   }
 
   function getSpriteUrlPlaceholder() {
-    return spriteAssetUrl(`${config.build.assetsDir}/${options.spriteOutputName}`)
+    let base = config.command === "build" ? config.base : "/"
+    return spriteAssetUrl(base, `${config.build.assetsDir}/${options.spriteOutputName}`)
   }
 
   function getBuildTarget(environment: EnvironmentLike) {
@@ -227,6 +225,12 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
       isServer: environment ? environment.config.consumer === "server" : Boolean(config.build.ssr),
       outDir: path.resolve(config.root, (environment?.config ?? config).build.outDir),
     }
+  }
+
+  function usesRelativeSpriteUrl(environment: EnvironmentLike) {
+    return (
+      config.command === "build" && config.base === "./" && !getBuildTarget(environment).isServer
+    )
   }
 
   function getClientBuildRecordPath() {
@@ -336,17 +340,21 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
   function createSpriteUrlRewriter(
     knownIds: Set<string>,
     resolveFileName: (symbolId: string | undefined) => string,
+    relative: boolean,
   ) {
     let placeholder = getSpriteUrlPlaceholder()
+    let base = config.base === "./" ? "/" : config.base
     let knownIdLengths = Array.from(new Set(Array.from(knownIds, (id) => id.length))).sort(
       (a, b) => b - a,
     )
 
     // only the url is replaced, whatever follows it is left as written
-    return (content: string) =>
+    return (content: string, chunkFileName: string) =>
       content.replaceAll(placeholder, (url: string, index: number) => {
         let symbolId = readSymbolId(content, index + url.length, knownIds, knownIdLengths)
-        return spriteAssetUrl(resolveFileName(symbolId))
+        let fileName = resolveFileName(symbolId)
+        if (relative) return path.posix.relative(path.posix.dirname(chunkFileName), fileName)
+        return spriteAssetUrl(base, fileName)
       })
   }
 
@@ -363,8 +371,13 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
 
       async load(id) {
         if (id === resolvedVirtualModuleId) {
-          let spriteUrl = getSpriteUrlPlaceholder()
-          return js`export default ${JSON.stringify(spriteUrl)}`
+          let spritePath = JSON.stringify(getSpriteUrlPlaceholder())
+          if (usesRelativeSpriteUrl(this.environment)) {
+            // The actual file name is only known in generateBundle. Keep the path in a
+            // variable so Vite leaves it for our chunk-relative rewrite.
+            return js`const spritePath = ${spritePath}; export default new URL(spritePath, import.meta.url).href;`
+          }
+          return js`export default ${spritePath}`
         }
       },
 
@@ -382,11 +395,14 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
 
       async transform(_code, id) {
         if (svgRegex.test(id)) {
-          let spriteUrl = getSpriteUrlPlaceholder()
           let icon = await addIconToSprite(id)
+          let fragment = `#${icon.symbolId}`
+          let code = usesRelativeSpriteUrl(this.environment)
+            ? js`import spriteUrl from ${JSON.stringify(virtualModuleId)}; export default spriteUrl + ${JSON.stringify(fragment)};`
+            : js`export default ${JSON.stringify(getSpriteUrlPlaceholder() + fragment)};`
 
           return {
-            code: js`export default "${spriteUrl}#${icon.symbolId}";`,
+            code,
             map: { mappings: "" },
             meta: { [PLUGIN_NAME]: icon },
           }
@@ -417,12 +433,13 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
           for (let symbolId of plan.client.symbolIds) knownIds.add(symbolId)
         }
 
+        let relative = usesRelativeSpriteUrl(this.environment)
         let state: BuildState
         if (plan.kind === "server-reuses-client") {
           state = {
             kind: "server-reuses-client",
             client: plan.client,
-            rewrite: createSpriteUrlRewriter(knownIds, () => plan.client.spriteFileName),
+            rewrite: createSpriteUrlRewriter(knownIds, () => plan.client.spriteFileName, relative),
             rewrites: new Map(),
           }
         } else {
@@ -439,10 +456,13 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
               kind: "server-extends-client",
               client: plan.client,
               sprite,
-              rewrite: createSpriteUrlRewriter(knownIds, (symbolId) =>
-                symbolId === undefined || covered.has(symbolId)
-                  ? plan.client.spriteFileName
-                  : fileName,
+              rewrite: createSpriteUrlRewriter(
+                knownIds,
+                (symbolId) =>
+                  symbolId === undefined || covered.has(symbolId)
+                    ? plan.client.spriteFileName
+                    : fileName,
+                relative,
               ),
               rewrites: new Map(),
             }
@@ -451,14 +471,14 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
               kind: "client",
               sprite,
               symbolIds: Array.from(buildIcons.keys()),
-              rewrite: createSpriteUrlRewriter(knownIds, () => fileName),
+              rewrite: createSpriteUrlRewriter(knownIds, () => fileName, relative),
               rewrites: new Map(),
             }
           } else {
             state = {
               kind: "server-standalone",
               sprite,
-              rewrite: createSpriteUrlRewriter(knownIds, () => fileName),
+              rewrite: createSpriteUrlRewriter(knownIds, () => fileName, relative),
               rewrites: new Map(),
             }
           }
@@ -466,7 +486,7 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
 
         for (let chunk of Object.values(bundle)) {
           if (chunk.type !== "chunk") continue
-          let content = state.rewrite(chunk.code)
+          let content = state.rewrite(chunk.code, chunk.fileName)
           if (content === chunk.code) continue
           state.rewrites.set(chunk.fileName, content)
           this.debug(`found sprite url in ${chunk.fileName}`)
@@ -491,7 +511,7 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
           let filePath = path.join(outDir, fileName)
           let written = await fse.readFile(filePath, "utf-8")
 
-          if (build.rewrite(written) !== content) {
+          if (build.rewrite(written, fileName) !== content) {
             this.error(`${filePath} changed after the sprite url was found, not replacing it`)
           }
 

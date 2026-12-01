@@ -1,10 +1,11 @@
 import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
 import fsp from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import type { TestContext } from "node:test"
 import { test } from "node:test"
-import { pathToFileURL } from "node:url"
+import { fileURLToPath, pathToFileURL } from "node:url"
 
 import fse from "fs-extra"
 import { optimize, querySelectorAll } from "svgo"
@@ -651,34 +652,48 @@ test("a production build prefixes sprite URLs with an absolute base", async (t) 
   )
 })
 
-test("a production build uses a relative base", async (t) => {
-  let { config } = await createFixture(t, {
+test("a nested page resolves relative sprite URLs from the built module", async (t) => {
+  let page = "account/settings/index.html"
+  let { config, readSprite } = await createFixture(t, {
+    [page]: '<script type="module" src="../../entry.js"></script>',
     "entry.js": baseEntry,
     "kept.svg": svg,
   })
 
-  await buildFixture(config, "./")
+  await build({
+    ...config,
+    base: "./",
+    build: {
+      modulePreload: false,
+      rollupOptions: {
+        input: path.join(config.root, page),
+        output: { ...config.build.rollupOptions.output, entryFileNames: "scripts/[name].mjs" },
+      },
+    },
+  })
 
-  let js = await readBuiltModule(config.root)
-  assert.match(js, /\.\/sprite\.svg#icon-kept/)
-  assert.match(js, /\.\/sprite\.svg/)
-  assert.match(
-    await fsp.readFile(path.join(config.root, "dist/sprite.svg"), "utf8"),
-    /id="icon-kept"/,
-  )
+  let pageUrl = pathToFileURL(path.join(config.root, "dist", page))
+  let html = await fsp.readFile(pageUrl, "utf8")
+  let scriptSrc = html.match(/<script type="module"[^>]* src="([^"]+)"/)?.[1]
+  assert.ok(scriptSrc)
+  let moduleUrl = new URL(scriptSrc, pageUrl)
+  let output = execFileSync(process.execPath, [fileURLToPath(moduleUrl)], { encoding: "utf8" })
+  let spriteUrl = new URL("../../sprite.svg", pageUrl)
+  assert.equal(output.trim(), `${spriteUrl.href}#icon-kept ${spriteUrl.href}`)
+  assert.match(await readSprite(), /id="icon-kept"/)
 })
 
-test("a production build uses an absolute CDN base", async (t) => {
+test("a production build preserves an absolute same-origin base", async (t) => {
   let { config } = await createFixture(t, {
     "entry.js": baseEntry,
     "kept.svg": svg,
   })
 
-  await buildFixture(config, "https://cdn.example.com/static/")
+  await buildFixture(config, "https://app.example.com/static/")
 
   let js = await readBuiltModule(config.root)
-  assert.match(js, /https:\/\/cdn\.example\.com\/static\/sprite\.svg#icon-kept/)
-  assert.match(js, /https:\/\/cdn\.example\.com\/static\/sprite\.svg/)
+  assert.match(js, /https:\/\/app\.example\.com\/static\/sprite\.svg#icon-kept/)
+  assert.match(js, /https:\/\/app\.example\.com\/static\/sprite\.svg["'`]/)
   assert.match(
     await fsp.readFile(path.join(config.root, "dist/sprite.svg"), "utf8"),
     /id="icon-kept"/,
