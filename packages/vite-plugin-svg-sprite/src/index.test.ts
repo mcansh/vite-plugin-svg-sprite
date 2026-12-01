@@ -9,7 +9,7 @@ import { pathToFileURL } from "node:url"
 import fse from "fs-extra"
 import { optimize, querySelectorAll } from "svgo"
 import type { InlineConfig } from "vite"
-import { build, createBuilder, createLogger } from "vite"
+import { build, createBuilder, createLogger, createServer } from "vite"
 
 import { svgSprite } from "./index.ts"
 
@@ -604,6 +604,100 @@ test("server URLs tell apart ids that start with another icon's id", async (t) =
   await buildEntry(config.root, "a")
 
   await assertServerIconsAreServed(config.root, "a")
+})
+
+async function buildFixture(config: InlineConfig, base: string) {
+  await build({
+    ...config,
+    base,
+    build: {
+      ...config.build,
+      rollupOptions: {
+        ...config.build?.rollupOptions,
+        output: {
+          ...config.build?.rollupOptions?.output,
+          entryFileNames: "entry.js",
+        },
+      },
+    },
+  })
+}
+
+async function readBuiltModule(root: string) {
+  return fsp.readFile(path.join(root, "dist/entry.js"), "utf8")
+}
+
+let baseEntry = `
+  import icon from "./kept.svg";
+  import spriteUrl from "virtual:@mcansh/vite-plugin-svg-sprite";
+  console.log(icon, spriteUrl);
+`
+
+test("a production build prefixes sprite URLs with an absolute base", async (t) => {
+  let { config } = await createFixture(t, {
+    "entry.js": baseEntry,
+    "kept.svg": svg,
+  })
+
+  await buildFixture(config, "/app/")
+
+  let js = await readBuiltModule(config.root)
+  assert.match(js, /\/app\/sprite\.svg#icon-kept/)
+  assert.match(js, /\/app\/sprite\.svg/)
+  assert.doesNotMatch(js, /["'`]\/sprite\.svg/)
+  assert.match(await fsp.readFile(path.join(config.root, "dist/sprite.svg"), "utf8"), /id="icon-kept"/)
+})
+
+test("a production build uses a relative base", async (t) => {
+  let { config } = await createFixture(t, {
+    "entry.js": baseEntry,
+    "kept.svg": svg,
+  })
+
+  await buildFixture(config, "./")
+
+  let js = await readBuiltModule(config.root)
+  assert.match(js, /\.\/sprite\.svg#icon-kept/)
+  assert.match(js, /\.\/sprite\.svg/)
+  assert.match(await fsp.readFile(path.join(config.root, "dist/sprite.svg"), "utf8"), /id="icon-kept"/)
+})
+
+test("a production build uses an absolute CDN base", async (t) => {
+  let { config } = await createFixture(t, {
+    "entry.js": baseEntry,
+    "kept.svg": svg,
+  })
+
+  await buildFixture(config, "https://cdn.example.com/static/")
+
+  let js = await readBuiltModule(config.root)
+  assert.match(js, /https:\/\/cdn\.example\.com\/static\/sprite\.svg#icon-kept/)
+  assert.match(js, /https:\/\/cdn\.example\.com\/static\/sprite\.svg/)
+  assert.match(await fsp.readFile(path.join(config.root, "dist/sprite.svg"), "utf8"), /id="icon-kept"/)
+})
+
+test("dev keeps the sprite URL on /assets when base is /app/", async (t) => {
+  let { config } = await createFixture(t, {
+    "kept.svg": svg,
+    "entry.js": `import "./kept.svg";\n${entry}`,
+  })
+  let server = await createServer({
+    ...config,
+    base: "/app/",
+    server: { host: "127.0.0.1", port: 0 },
+  })
+  t.after(() => server.close())
+  await server.listen()
+
+  let transformed = await server.transformRequest("/kept.svg")
+  assert.equal(transformed?.code, 'export default "/assets/sprite.svg#icon-kept";')
+
+  let port = server.config.server.port
+  let plain = await fetch(`http://127.0.0.1:${port}/assets/sprite.svg`)
+  assert.equal(plain.status, 200)
+  assert.match(await plain.text(), /id="icon-kept"/)
+  let based = await fetch(`http://127.0.0.1:${port}/app/assets/sprite.svg`)
+  assert.equal(based.status, 404)
 })
 
 for (let separator of ["-", ".", "@", "+", ",", "한"]) {
