@@ -200,6 +200,26 @@ function duplicateSymbolWarning(symbolId: string, id: string, owner: string) {
   return `[${PLUGIN_NAME}] duplicate symbol id "${symbolId}" for ${id} and ${owner}`
 }
 
+// svgo uses the prefix as is, and `url(#a b)` or `.a.b` would break
+const cssIdentifier = /^[A-Za-z_][\w-]*$/
+
+/**
+ * Prefixes every id and class name in an icon with its symbol id, along with the references to
+ * them (`url()` in attributes, styles and `<style>`, `href`), so icons can't use each other's.
+ */
+function prefixIds(symbolId: string, content: string) {
+  // spell out other characters as `_<hex>_`, so different symbol ids keep different prefixes
+  let prefix = cssIdentifier.test(symbolId)
+    ? symbolId
+    : symbolId.replace(
+        /^[^A-Za-z]|[^A-Za-z0-9-]/gu,
+        (character) => `_${character.codePointAt(0)?.toString(16)}_`,
+      )
+  return svgo.optimize(content, {
+    plugins: [{ name: "prefixIds", params: { prefix, delim: "_" } }],
+  }).data
+}
+
 export function svgSprite(configOptions?: Config): Array<Plugin> {
   let config: ResolvedConfig
   let options: Required<Config> = {
@@ -219,9 +239,10 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
   }
 
   let svgstoreOptions: SVGStoreOptions = {
-    renameDefs: true,
     copyAttrs: DEFAULT_COPY_ATTRS,
     ...options.svgstoreOptions,
+    // renderSprite prefixes every id, renaming them again would break the references
+    renameDefs: false,
   }
 
   // Every icon and its original owner seen so far by the dev server.
@@ -371,7 +392,7 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
     let sorted = Array.from(entries).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
 
     for (let [id, content] of sorted) {
-      store.add(id, content)
+      store.add(id, prefixIds(id, content))
     }
 
     let optimized = svgo.optimize(store.toString(), {
