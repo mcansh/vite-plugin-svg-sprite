@@ -208,6 +208,7 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
 
   // every icon seen so far, used by the dev server
   let icons = new Map<string, string>()
+  let symbolOwners = new Map<string, string>()
   // state handed from generateBundle to writeBundle, keyed by outDir
   let builds = new Map<string, BuildState>()
 
@@ -289,22 +290,29 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
     return { ...record, symbolIds }
   }
 
-  async function addIconToSprite(id: string): Promise<SpriteIcon> {
+  async function addIconToSprite(id: string): Promise<{
+    icon: SpriteIcon
+    duplicateOf: string | undefined
+  }> {
     let content = await fse.readFile(id, "utf-8")
 
     let basename = path.basename(id, ".svg")
     let symbolId = options.symbolId
     if (options.symbolId.includes("[name]")) {
-      symbolId = symbolId.replace("[name]", basename)
+      symbolId = symbolId.replace("[name]", () => basename)
     }
     if (options.symbolId.includes("[hash]")) {
       let pathHash = createHash("sha512").update(id).digest("hex")
-      symbolId = symbolId.replace("[hash]", pathHash)
+      symbolId = symbolId.replace("[hash]", () => pathHash)
     }
+
+    let owner = symbolOwners.get(symbolId)
+    let duplicateOf = owner !== undefined && owner !== id ? owner : undefined
+    if (owner === undefined) symbolOwners.set(symbolId, id)
 
     icons.set(symbolId, content)
 
-    return { symbolId, content }
+    return { icon: { symbolId, content }, duplicateOf }
   }
 
   function renderSprite(entries: Iterable<[string, string]>) {
@@ -395,7 +403,13 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
 
       async transform(_code, id) {
         if (svgRegex.test(id)) {
-          let icon = await addIconToSprite(id)
+          let { icon, duplicateOf } = await addIconToSprite(id)
+          if (duplicateOf !== undefined) {
+            this.warn(
+              `[${PLUGIN_NAME}] duplicate symbol id "${icon.symbolId}" for ${id} and ${duplicateOf}`,
+            )
+          }
+
           let fragment = `#${icon.symbolId}`
           let code = usesRelativeSpriteUrl(this.environment)
             ? js`import spriteUrl from ${JSON.stringify(virtualModuleId)}; export default spriteUrl + ${JSON.stringify(fragment)};`

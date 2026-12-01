@@ -79,7 +79,7 @@ A production build uses Vite's resolved `base`. `base: "/app/"` emits `/app/asse
 
 An absolute URL such as `https://app.example.com/static/` works when the page and the sprite share an origin. SVG `<use>` requires a same-origin sprite, including when a CDN sends CORS headers.
 
-`symbolId` accepts `[name]` and `[hash]`. `[name]` is the SVG file name without `.svg`. `[hash]` is the SHA-512 hex digest of the module id. The plugin replaces the first `[name]` and the first `[hash]`.
+`symbolId` accepts `[name]` and `[hash]`. `[name]` is the SVG file name without `.svg`, copied literally, so a `$` in the name stays. `$&` does not expand. `[hash]` is the SHA-512 hex digest of the module id. The plugin replaces the first `[name]` and the first `[hash]`. The generated module escapes the URL, so a file name may contain quotes. When two files produce the same symbol id, for example `x/arrow.svg` and `y/arrow.svg` with `icon-[name]`, the plugin logs a warning.
 
 `svgstoreOptions` is applied on top of `{ renameDefs: true, copyAttrs: DEFAULT_COPY_ATTRS }`. `DEFAULT_COPY_ATTRS` lists `fill`, `stroke`, `stroke-width`, `stroke-linecap`, `stroke-linejoin`, `stroke-dasharray`, and `stroke-dashoffset`. If you set `copyAttrs`, your array replaces that list. Spread `DEFAULT_COPY_ATTRS` when you still want those attributes. svgstore always copies `viewBox`, `aria-labelledby`, and `role`. The published package ships those svgstore types, so fields such as `copyAttrs` are typed.
 
