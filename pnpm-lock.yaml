@@ -388,6 +388,9 @@ importers:
 
   packages/vite-plugin-svg-sprite:
     dependencies:
+      css-tree:
+        specifier: ^3.2.1
+        version: 3.2.1
       svgo:
         specifier: ^4.1.0
         version: 4.1.0
@@ -398,6 +401,9 @@ importers:
       '@remix-run/node-tsx':
         specifier: ^1.0.0
         version: 1.0.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)
+      '@types/css-tree':
+        specifier: ^3.2.0
+        version: 3.2.0
       fast-check:
         specifier: ^4.11.0
         version: 4.11.0
@@ -2176,6 +2182,9 @@ packages:
 
   '@types/cookie@0.6.0':
     resolution: {integrity: sha512-4Kh9a6B2bQciAhf7FSuMRRkUWecJgJu9nPnx3yzpsfXX/c50REIqpHY4C82bXP90qrLtXtkDxTZosYO3UpOwlA==}
+
+  '@types/css-tree@3.2.0':
+    resolution: {integrity: sha512-J5KXmk6BFIepOT7280FdFyNs4c5fh0Uee0otjKEvzchrRs38Ii9qminqc4ds0L19X8Zd/rT+brR9jkBthygjWw==}
 
   '@types/debug@4.1.13':
     resolution: {integrity: sha512-KSVgmQmzMwPlmtljOomayoR89W4FynCAi3E8PPs7vmDVPe84hT+vGPKkJfThkmXs0x0jAaa9U8uW8bbfyS2fWw==}
@@ -6536,6 +6545,8 @@ snapshots:
       '@types/estree': 1.0.10
 
   '@types/cookie@0.6.0': {}
+
+  '@types/css-tree@3.2.0': {}
 
   '@types/debug@4.1.13':
     dependencies:

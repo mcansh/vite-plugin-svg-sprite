@@ -99,7 +99,7 @@ svgSprite({
 })
 ```
 
-The plugin prefixes every id and class name in an icon with its symbol id and `_`, and updates the references to them in attributes, `style` attributes, and `<style>` elements. Icons can't use each other's gradients, clip paths, masks, filters, or styles. With `symbolId: "icon-[name]"`, `id="g"` in `arrow.svg` becomes `id="icon-arrow_g"`. When the symbol id isn't a CSS identifier, the prefix spells out the characters that don't fit as their hex code point between underscores: `icon-arrow left` becomes `icon-arrow_20_left`. svgstore's `renameDefs` is always turned off: it only renamed ids in `<defs>` and only updated `fill` and `<use>` references, and it would rename the prefixed ids again.
+The plugin renames every id and class name in an icon to its symbol id and the name joined by `__`. It updates the references to them: `href`, `url()` in attributes, `style` attributes, and `<style>` elements, `aria-labelledby`, `aria-describedby` and the other ARIA id lists, `begin` and `end`, and id, class, and `[id]` or `[class]` attribute selectors. Icons can't use each other's gradients, clip paths, masks, filters, or styles. With `symbolId: "icon-[name]"`, `id="g"` in `arrow.svg` becomes `id="icon-arrow__g"`. Both parts spell out every character other than an ASCII letter, digit, or `-` as its hex code point between underscores, so two icons or two names never get the same id: `id="my_g"` in `arrow left.svg` becomes `id="icon-arrow_20_left__my_5f_g"`. svgstore's `renameDefs` is always turned off: it only renamed ids in `<defs>` and only updated `fill` and `<use>` references, and it would rename the prefixed ids again.
 
 When `logging` is `true`, the plugin warns that the option is deprecated.
 

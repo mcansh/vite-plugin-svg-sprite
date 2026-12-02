@@ -116,6 +116,23 @@ const iconsWithReferences = {
     "arrow left.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><style>.cls-1{fill:url(#g)}</style>${gradient("g", "red")}<rect class="cls-1" width="12" height="24"/><rect class="cls-1" x="12" width="12" height="24"/></svg>`,
     "arrow.left.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><style>.cls-1{fill:url(#g)}</style>${gradient("g", "blue")}<rect class="cls-1" width="12" height="24"/><rect class="cls-1" x="12" width="12" height="24"/></svg>`,
   },
+  "icons whose names would join to the same id keep their own": {
+    "arrow left.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${gradient("paint", "red")}<rect width="24" height="24" fill="url(#paint)"/></svg>`,
+    "arrow_20_left.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${gradient("paint", "blue")}<rect width="24" height="24" fill="url(#paint)"/></svg>`,
+    "a.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${gradient("b_paint", "red")}<rect width="24" height="24" fill="url(#b_paint)"/></svg>`,
+    "a_b.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${gradient("paint", "blue")}<rect width="24" height="24" fill="url(#paint)"/></svg>`,
+    "example.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${gradient("paint", "red")}${gradient("icon-example_paint", "blue")}<rect width="12" height="24" fill="url(#paint)"/><rect x="12" width="12" height="24" fill="url(#icon-example_paint)"/></svg>`,
+  },
+  "aria id references resolve": {
+    "labelled.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" role="img" aria-labelledby="label extra" aria-describedby="desc"><title id="label">Label</title><desc id="desc">Description</desc><text id="extra">Extra</text><rect width="24" height="24" aria-labelledby=" extra  label "/></svg>`,
+  },
+  "attribute selectors match the classes and ids they styled": {
+    // each selector matches twice, so svgo can't inline it
+    "accent.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><style>[class~="accent"]{fill:red}[id^=dot]{fill:green}rect[class="a b"]{stroke:blue}[class$="-1"]{stroke-width:2}</style><rect class="accent" width="12" height="12"/><rect class="accent" y="12" width="12" height="12"/><circle id="dot-1" cx="18" cy="6" r="4"/><circle id="dot-2" cx="18" cy="18" r="4"/><rect class="a b" width="4" height="4"/><rect class="a b" y="4" width="4" height="4"/><rect class="cls-1" y="8" width="4" height="4"/><rect class="b-1" y="12" width="4" height="4"/></svg>`,
+  },
+  "url() with whitespace and quotes resolves": {
+    "spaced.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${gradient("paint", "red")}${gradient("stroke", "blue")}<rect width="12" height="24" style="fill:url( #paint )"/><rect x="12" width="12" height="24" fill="url( '#paint' )" style="stroke: URL( &quot;#stroke&quot; )"/><path d="M0 0h24" stroke="url(&#9;#stroke&#10;)"/></svg>`,
+  },
 } satisfies Record<string, Record<string, string>>
 
 const cssIdentifier = /^-?[A-Za-z_][\w-]*$/
@@ -150,16 +167,20 @@ function assertIconsAreSelfContained(sprite: string, icons: Record<string, strin
     owners.set(name, symbolId)
   }
 
-  for (let [, symbolId = "", body = ""] of symbols) {
+  for (let [symbol = "", symbolId = "", body = ""] of symbols) {
     let references = Array.from(
       body.matchAll(/url\(#([^)]+)\)|href="#([^"]+)"/g),
       (match) => match[1] ?? match[2] ?? "",
     )
     assert.equal(
       references.filter(Boolean).length,
-      body.split(/url\(|href="#/).length - 1,
+      body.split(/url\(|href="#/i).length - 1,
       `${symbolId} has a reference that wasn't parsed`,
     )
+    // aria id references on the symbol (copied from the icon's <svg>) and in it
+    for (let [, list = ""] of symbol.matchAll(/\saria-(?:labelledby|describedby)="([^"]*)"/g)) {
+      references.push(...list.split(/\s+/).filter(Boolean))
+    }
     for (let id of references) {
       assert.ok(ids.includes(id), `${symbolId} references #${id}, which doesn't exist`)
       own(idOwners, `#${id}`, symbolId)
@@ -174,14 +195,39 @@ function assertIconsAreSelfContained(sprite: string, icons: Record<string, strin
   }
 
   // the styles of all icons end up in one sheet
-  for (let [, css = ""] of sprite.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)) {
+  let attributeSelector = /\[(class|id)([~|^$*]?=)"?([^"\]]*)"?\]/g
+  let attributeSelectors = 0
+  for (let [, style = ""] of sprite.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)) {
+    let css = style.replaceAll("&quot;", '"')
     for (let [, className = ""] of css.matchAll(/\.([^\s{},.:#[>+~]+)/g)) {
       assert.ok(classOwners.has(className), `.${className} is not used by any icon`)
     }
     for (let [, id = ""] of css.matchAll(/url\(#([^)]+)\)/g)) {
       assert.ok(ids.includes(id), `a style references #${id}, which doesn't exist`)
     }
+    for (let [, name, matcher, value = ""] of css.matchAll(attributeSelector)) {
+      attributeSelectors++
+      let names = name === "id" ? ids : Array.from(classOwners.keys())
+      let tokens = value.split(/\s+/)
+      assert.ok(
+        tokens.every((token) =>
+          names.some((n) =>
+            matcher === "^="
+              ? n.startsWith(token)
+              : matcher === "$="
+                ? n.endsWith(token)
+                : n === token,
+          ),
+        ),
+        `[${name}${matcher}${value}] doesn't match any ${name}`,
+      )
+    }
   }
+  assert.equal(
+    attributeSelectors,
+    Object.values(icons).join("").match(attributeSelector)?.length ?? 0,
+    "an attribute selector was dropped",
+  )
 }
 
 for (let [name, icons] of Object.entries(iconsWithReferences)) {
@@ -222,7 +268,7 @@ test("an explicit renameDefs doesn't prefix ids twice", async (t) => {
 
   let sprite = await readSprite()
   assertIconsAreSelfContained(sprite, icons)
-  assert.match(sprite, /id="icon-stroke_g"/)
+  assert.match(sprite, /id="icon-stroke__g"/)
 })
 
 test("an external SVG stays out of its environment's sprite", async (t) => {
