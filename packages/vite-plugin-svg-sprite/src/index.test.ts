@@ -21,6 +21,9 @@ import { symbolDigest, uniqueHashPrefix } from "./symbol-id.ts"
 type BuildWatcher = Extract<Awaited<ReturnType<typeof build>>, { on: unknown }>
 
 const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><path d="M0 0h1v1z"/></svg>'
+const firstCollidingIcon = "set28154/shared.svg"
+const secondCollidingIcon = "set68027/shared.svg"
+const sharedHashPrefix = "20c6a061"
 const entry = `
   import spriteUrl from "virtual:@mcansh/vite-plugin-svg-sprite";
   document.body.innerHTML = '<svg><use href="' + spriteUrl + '#icon-kept" /></svg>';
@@ -232,16 +235,14 @@ test(
 function buildEntry(
   root: string,
   name: string,
-  cacheDir?: string,
-  customLogger?: InlineConfig["customLogger"],
+  options: Pick<InlineConfig, "cacheDir" | "customLogger" | "plugins"> = {},
 ) {
   return build({
     root,
-    cacheDir,
-    customLogger,
     configFile: false,
     logLevel: "silent",
     plugins: svgSprite({ symbolId: "icon-[name]" }),
+    ...options,
     build: {
       ssr: name !== "client",
       outDir: `dist/${name}`,
@@ -253,6 +254,76 @@ function buildEntry(
     },
   })
 }
+
+test("split builds route colliding icons to the correct sprite", async (t) => {
+  let { config } = await createFixture(t, {
+    "client.js": `import icon from "./${firstCollidingIcon}"; console.log(icon);`,
+    "a.js": `import icon from "./${secondCollidingIcon}"; export let hrefs = [icon];`,
+    "b.js": `
+      import shared from "./${firstCollidingIcon}";
+      import only from "./${secondCollidingIcon}";
+      export let hrefs = [shared, only];
+    `,
+    [firstCollidingIcon]: svg,
+    [secondCollidingIcon]: svg.replace("0 0 1 1", "0 0 2 2"),
+  })
+  await buildEntry(config.root, "client", { plugins: svgSprite() })
+  await buildEntry(config.root, "a", { plugins: svgSprite() })
+  await buildEntry(config.root, "b", { plugins: svgSprite() })
+
+  let {
+    hrefs: [serverOnly],
+  } = await import(pathToFileURL(path.join(config.root, "dist/a/a.mjs")).href)
+  let {
+    hrefs: [shared, extended],
+  } = await import(pathToFileURL(path.join(config.root, "dist/b/b.mjs")).href)
+  let shortId = `icon-shared-${sharedHashPrefix}`
+  let extendedId = `icon-shared-${symbolDigest(secondCollidingIcon).slice(0, 9)}`
+  for (let [href, id, viewBox] of [
+    [serverOnly, shortId, "0 0 2 2"],
+    [shared, shortId, "0 0 1 1"],
+    [extended, extendedId, "0 0 2 2"],
+  ]) {
+    let [url, fragment] = href.split("#")
+    assert.equal(fragment, id)
+    let sprite = await fsp.readFile(path.join(config.root, "dist/client", url), "utf8")
+    assert.ok(sprite.includes(`id="${id}"`))
+    assert.ok(sprite.includes(`viewBox="${viewBox}"`))
+  }
+  assert.notEqual(serverOnly, shared)
+})
+
+test("a colliding dev icon keeps its assigned ID after an edit", async (t) => {
+  let { config } = await createFixture(t, {
+    [firstCollidingIcon]: svg,
+    [secondCollidingIcon]: svg,
+  })
+  let server = await createServer({
+    ...config,
+    plugins: svgSprite(),
+    server: { host: "127.0.0.1", port: 0, hmr: false, watch: null },
+  })
+  t.after(() => server.close())
+  await server.listen()
+
+  let firstUrl = `/${firstCollidingIcon}`
+  let first = await server.transformRequest(firstUrl)
+  assert.match(first?.code ?? "", /#icon-shared-20c6a061"/)
+  let second = await server.transformRequest(`/${secondCollidingIcon}`)
+  assert.match(second?.code ?? "", /#icon-shared-20c6a061[a-f0-9]"/)
+
+  await fsp.writeFile(path.join(config.root, firstCollidingIcon), svg.replace("0 0 1 1", "0 0 2 2"))
+  server.environments.client.moduleGraph.invalidateAll()
+  assert.equal((await server.transformRequest(firstUrl))?.code, first?.code)
+
+  let serverUrl = server.resolvedUrls?.local[0]
+  assert.ok(serverUrl)
+  let response = await fetch(new URL("/assets/sprite.svg", serverUrl))
+  assert.equal(response.status, 200)
+  let sprite = await response.text()
+  assert.match(sprite, /<symbol\b(?=[^>]*id="icon-shared-20c6a061")(?=[^>]*viewBox="0 0 2 2")/)
+  assert.equal(sprite.match(/<symbol\b/g)?.length, 2)
+})
 
 test("split client loaders return URLs for icons in the client sprite", async (t) => {
   let { config } = await createFixture(t, {
@@ -451,13 +522,13 @@ test("a shared icon whose id contains & keeps the client sprite", async (t) => {
   })
 
   let cacheDir = path.join(config.root, "cache")
-  await buildEntry(config.root, "client", cacheDir)
+  await buildEntry(config.root, "client", { cacheDir })
   let clientSprite = (await fsp.readdir(path.join(config.root, "dist/client/assets"))).find(
     (file) => file.endsWith(".svg"),
   )
   assert.ok(clientSprite)
 
-  await buildEntry(config.root, "a", cacheDir)
+  await buildEntry(config.root, "a", { cacheDir })
 
   let { hrefs } = await import(pathToFileURL(path.join(config.root, "dist/a/a.mjs")).href)
   assert.equal(hrefs[0], `/assets/${clientSprite}#icon-${name}`)
@@ -502,7 +573,7 @@ test("SSR warns and serves its own icon when a client icon has the same id", asy
   }
 
   await buildEntry(config.root, "client")
-  await buildEntry(config.root, "server", undefined, customLogger)
+  await buildEntry(config.root, "server", { customLogger })
   let duplicates = warnings.filter((warning) => warning.includes("duplicate symbol id"))
   assert.equal(duplicates.length, 1)
   assert.match(duplicates[0], /icon-arrow/)
@@ -527,7 +598,7 @@ test("a server build replaces a hashed client sprite that lost its symbols", asy
   })
 
   let cacheDir = path.join(config.root, "cache")
-  await buildEntry(config.root, "client", cacheDir)
+  await buildEntry(config.root, "client", { cacheDir })
   let clientSprite = (await fsp.readdir(path.join(config.root, "dist/client/assets"))).find(
     (file) => file.endsWith(".svg"),
   )
@@ -535,7 +606,7 @@ test("a server build replaces a hashed client sprite that lost its symbols", asy
   let spritePath = path.join(config.root, "dist/client/assets", clientSprite)
   await fsp.writeFile(spritePath, `<svg xmlns="http://www.w3.org/2000/svg"></svg>`)
 
-  await buildEntry(config.root, "a", cacheDir)
+  await buildEntry(config.root, "a", { cacheDir })
 
   await assertServerIconsAreServed(config.root, "a")
 })
@@ -1120,6 +1191,48 @@ test("a built id keeps a dollar pattern in the file name", async (t) => {
   assert.ok(spriteFile)
   let sprite = await fsp.readFile(path.join(root, "dist/assets", spriteFile), "utf8")
   assert.ok(sprite.includes(`id="${symbolId.replaceAll("&", "&amp;")}"`))
+})
+
+test("ASCII builds resolve SVG URLs and preserve unrelated full ID strings", async (t) => {
+  let original = `icon-ascii-${symbolDigest("ascii.svg")}`
+  let { config } = await createFixture(t, {
+    "entry.js": `
+      import umlaut from "./ä.svg";
+      import ascii from "./ascii.svg";
+      export let hrefs = [umlaut, ascii];
+      export let text = ${JSON.stringify(original)};
+    `,
+    "ä.svg": svg,
+    "ascii.svg": svg,
+  })
+  let result = await build({
+    ...config,
+    plugins: svgSprite(),
+    build: {
+      ssr: true,
+      rollupOptions: {
+        ...config.build.rollupOptions,
+        output: { charset: "ascii" },
+      },
+    },
+  })
+  assert.ok("output" in result)
+  let chunk = result.output.find((file) => file.type === "chunk" && file.isEntry)
+  let sprite = result.output.find((file) => file.type === "asset" && file.fileName.endsWith(".svg"))
+  assert.ok(chunk?.type === "chunk" && sprite?.type === "asset")
+  let entryPath = path.join(config.root, "dist", chunk.fileName)
+  assert.doesNotMatch(await fsp.readFile(entryPath, "utf8"), /[^\u0000-\u007f]/)
+  let { hrefs, text } = await import(pathToFileURL(entryPath).href)
+  assert.equal(text, original)
+  assert.deepEqual(
+    hrefs,
+    ["ä", "ascii"].map(
+      (name) => `/${sprite.fileName}#icon-${name}-${symbolDigest(`${name}.svg`).slice(0, 8)}`,
+    ),
+  )
+  for (let href of hrefs) {
+    assert.ok(String(sprite.source).includes(`id="${href.split("#")[1]}"`))
+  }
 })
 
 test("en_US and sv_SE builds produce the same sprite", async (t) => {

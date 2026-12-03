@@ -29,6 +29,11 @@ async function main() {
     String(sprite.source).includes(`id="${symbolId}"`),
     "the sprite contains the expected symbol",
   )
+  let chunk = result.output.find((file) => file.type === "chunk" && file.isEntry)
+  assert.ok(
+    chunk?.code.includes(`/${sprite.fileName}#${symbolId}`),
+    "the import points to the sprite",
+  )
   let esmPlugin = await import("@mcansh/vite-plugin-svg-sprite")
   assert.equal(esmPlugin.svgSprite.name, "svgSprite")
   let viteVersion = require("vite/package.json").version

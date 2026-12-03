@@ -73,15 +73,13 @@ function planSprite(
   isServer: boolean,
   icons: Array<[string, string]>,
   client: ClientBuildRecord | null,
-  covered: Set<string>,
 ): BuildMode {
   if (!isServer) return { kind: "client", icons }
   if (!client) return { kind: "server-standalone", icons }
 
-  let extra = icons.filter(([symbolId]) => !covered.has(symbolId))
-  if (extra.length === 0) return { kind: "server-reuses-client", client }
+  if (icons.length === 0) return { kind: "server-reuses-client", client }
 
-  return { kind: "server-extends-client", client, icons: extra }
+  return { kind: "server-extends-client", client, icons }
 }
 
 type EnvironmentLike =
@@ -446,26 +444,28 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
         let clientOwners = new Map(Array.from(clientIdsByPath, ([file, id]) => [id, file]))
         let digests = collected.map((icon) => icon.digest)
         let spriteIcons = new Map<string, { relativePath: string; content: string }>()
-        let symbolIdsByPath = new Map<string, string>()
         let resolvedIcons = collected.map((icon) => {
           let clientId = clientIdsByPath.get(icon.relativePath)
-          let inClient = clientId !== undefined && clientIds.has(clientId)
-          let symbolId = inClient
-            ? clientId
-            : symbolIdFor(icon.relativePath, uniqueHashPrefix(icon.digest, digests))
-          if (!inClient) {
-            let owner = spriteIcons.get(symbolId)?.relativePath ?? clientOwners.get(symbolId)
-            if (owner !== undefined && owner !== icon.relativePath) {
-              this.warn(duplicateSymbolWarning(symbolId, icon.relativePath, owner))
-            }
-            spriteIcons.set(symbolId, icon)
+          if (clientId !== undefined && clientIds.has(clientId)) {
+            return { digest: icon.digest, symbolId: clientId, inClient: true }
           }
-          symbolIdsByPath.set(icon.relativePath, symbolId)
-          return { digest: icon.digest, symbolId, inClient }
+          let symbolId = symbolIdFor(icon.relativePath, uniqueHashPrefix(icon.digest, digests))
+          let owner = spriteIcons.get(symbolId)?.relativePath ?? clientOwners.get(symbolId)
+          if (owner !== undefined && owner !== icon.relativePath) {
+            this.warn(
+              duplicateSymbolWarning(
+                symbolId,
+                path.resolve(config.root, icon.relativePath),
+                path.resolve(config.root, owner),
+              ),
+            )
+          }
+          spriteIcons.set(symbolId, icon)
+          return { digest: icon.digest, symbolId, inClient: false }
         })
         let covered = new Set(Array.from(clientIds).filter((id) => !spriteIcons.has(id)))
         let entries = Array.from(spriteIcons, ([id, icon]): [string, string] => [id, icon.content])
-        let plan = planSprite(isServer, entries, client, covered)
+        let plan = planSprite(isServer, entries, client)
         let knownIds = new Set(spriteIcons.keys())
         if (plan.kind === "server-reuses-client" || plan.kind === "server-extends-client") {
           for (let symbolId of plan.client.symbolIds) knownIds.add(symbolId)
@@ -507,7 +507,9 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
             state = {
               kind: "client",
               sprite,
-              symbolIdsByPath,
+              symbolIdsByPath: new Map(
+                Array.from(spriteIcons, ([id, icon]) => [icon.relativePath, id]),
+              ),
               rewrite: createSpriteUrlRewriter(knownIds, () => fileName, relative),
               rewrites: new Map(),
             }
@@ -522,15 +524,12 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
         }
 
         let base = config.base === "./" ? "/" : config.base
+        let defaultFileName =
+          "sprite" in state ? state.sprite.fileName : state.client.spriteFileName
         let iconUrls = new Map<string, string>()
         for (let { digest, symbolId, inClient } of resolvedIcons) {
           let fragment = `#${symbolId}`
-          let fileName =
-            inClient && client
-              ? client.spriteFileName
-              : "sprite" in state
-                ? state.sprite.fileName
-                : state.client.spriteFileName
+          let fileName = inClient && client ? client.spriteFileName : defaultFileName
           let url = relative ? fragment : spriteAssetUrl(base, fileName) + fragment
           // The bundler may place the marker inside any JavaScript string delimiter.
           let escapedUrl = JSON.stringify(url)
