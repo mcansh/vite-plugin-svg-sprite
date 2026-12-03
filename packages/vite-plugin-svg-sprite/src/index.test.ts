@@ -235,17 +235,19 @@ test(
 function buildEntry(
   root: string,
   name: string,
-  options: Pick<InlineConfig, "cacheDir" | "customLogger" | "plugins"> = {},
+  options: Pick<InlineConfig, "cacheDir" | "customLogger" | "plugins"> & { assetsDir?: string } = {},
 ) {
+  let { assetsDir = "assets", ...extra } = options
   return build({
     root,
     configFile: false,
     logLevel: "silent",
     plugins: svgSprite({ symbolId: "icon-[name]" }),
-    ...options,
+    ...extra,
     build: {
       ssr: name !== "client",
       outDir: `dist/${name}`,
+      assetsDir,
       modulePreload: { polyfill: false },
       rollupOptions: {
         input: path.join(root, `${name}.js`),
@@ -356,7 +358,7 @@ test("split client loaders return URLs for icons in the client sprite", async (t
       },
     },
   })
-  await buildEntry(config.root, "a")
+  await buildEntry(config.root, "a", { assetsDir: "server-assets" })
 
   let { hrefs: serverIcons } = await import(
     pathToFileURL(path.join(config.root, "dist/a/a.mjs")).href
@@ -366,8 +368,9 @@ test("split client loaders return URLs for icons in the client sprite", async (t
   )
   let hrefs = await loadIcons({ serverLoader: async () => serverIcons })
 
-  assert.equal(hrefsp.length, 2)
+  assert.equal(hrefs.length, 2)
   assert.equal(hrefs[0], serverIcons[0])
+  assert.match(hrefs[0], /^\/server-assets\/.*#icon-server-only$/)
   assert.match(hrefs[1], /#icon-client-only$/)
   for (let href of hrefs) {
     let [url, symbolId] = href.split("#")
@@ -1030,7 +1033,7 @@ test("distinct files do not silently share a symbol id", async () => {
             },
           })
           let { hrefs } = await import(pathToFileURL(path.join(root, "dist/entry.js")).href)
-          let [idA, idB] = hrefsp.map((href: string) => href.slice(href.indexOf("#") + 1))
+          let [idA, idB] = hrefs.map((href: string) => href.slice(href.indexOf("#") + 1))
           if (nameA === nameB) {
             assert.ok(warnings.some((warning) => warning.includes("duplicate symbol id")))
           } else {
