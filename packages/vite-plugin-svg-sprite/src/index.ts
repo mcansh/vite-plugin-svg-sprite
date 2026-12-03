@@ -43,15 +43,40 @@ type SpriteIcon = {
   content: string
 }
 
+type EmittedSprite = {
+  fileName: string
+}
+
+type BuildMode =
+  | { kind: "client"; icons: Array<[string, string]> }
+  | { kind: "server-standalone"; icons: Array<[string, string]> }
+  | { kind: "server-reuses-client"; client: ClientBuildRecord }
+  | { kind: "server-extends-client"; client: ClientBuildRecord; icons: Array<[string, string]> }
+
 type BuildState = {
-  isServer: boolean
-  /** the sprite this build emitted, if any */
-  spriteFileName: string | undefined
-  symbolIds: Array<string>
-  clientBuild: ClientBuildRecord | null
   rewrite: (content: string) => string
   /** output file name -> content with the sprite url replaced */
   rewrites: Map<string, string>
+} & (
+  | { kind: "client"; sprite: EmittedSprite; symbolIds: Array<string> }
+  | { kind: "server-standalone"; sprite: EmittedSprite }
+  | { kind: "server-reuses-client"; client: ClientBuildRecord }
+  | { kind: "server-extends-client"; client: ClientBuildRecord; sprite: EmittedSprite }
+)
+
+function planSprite(
+  isServer: boolean,
+  icons: Array<[string, string]>,
+  client: ClientBuildRecord | null,
+): BuildMode {
+  if (!isServer) return { kind: "client", icons }
+  if (!client) return { kind: "server-standalone", icons }
+
+  let covered = new Set(client.symbolIds)
+  let extra = icons.filter(([symbolId]) => !covered.has(symbolId))
+  if (extra.length === 0) return { kind: "server-reuses-client", client }
+
+  return { kind: "server-extends-client", client, icons: extra }
 }
 
 type EnvironmentLike =
@@ -102,6 +127,30 @@ function isClientBuildRecord(value: unknown): value is ClientBuildRecord {
   )
 }
 /* oxlint-enable anti-slop/no-unknown-parameters, anti-slop/no-runtime-typeof */
+
+function symbolIdsInSprite(sprite: string) {
+  let ids = new Set<string>()
+  try {
+    svgo.optimize(sprite, {
+      plugins: [
+        {
+          name: "collectSymbolIds",
+          fn: () => ({
+            element: {
+              enter(node) {
+                if (node.name === "symbol" && node.attributes.id) ids.add(node.attributes.id)
+              },
+            },
+          }),
+        },
+      ],
+    })
+  } catch {
+    // A malformed sprite cannot supply any reusable symbols.
+    ids.clear()
+  }
+  return ids
+}
 
 // what an id that isn't known can contain. A known id only matches where an unknown one would
 // end, so it can't claim the start of a longer id that is completed at runtime.
@@ -206,7 +255,27 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
       )
       return null
     }
-    return record
+
+    let sprite: string
+    try {
+      sprite = await fse.readFile(clientSprite, "utf8")
+    } catch (error) {
+      if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) {
+        config.logger.warn(`[${PLUGIN_NAME}] ignoring unreadable ${clientSprite}: ${String(error)}`)
+      }
+      return null
+    }
+
+    // The file can outlive the build that wrote the record. Only symbol ids
+    // that are actually in it are safe to reuse; the server emits the rest.
+    let present = symbolIdsInSprite(sprite)
+    let symbolIds = record.symbolIds.filter((symbolId) => present.has(symbolId))
+    if (symbolIds.length !== record.symbolIds.length) {
+      config.logger.warn(
+        `[${PLUGIN_NAME}] ignoring symbol ids missing from ${clientSprite} in ${recordPath}`,
+      )
+    }
+    return { ...record, symbolIds }
   }
 
   async function addIconToSprite(id: string): Promise<SpriteIcon> {
@@ -334,55 +403,73 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
         // server build points at the client sprite for the icons it has and
         // emits a second sprite with the rest, which is copied into the
         // client build in writeBundle.
-        let clientBuild = isServer ? await readClientBuildRecord() : null
-        let clientSymbolIds = new Set(clientBuild?.symbolIds)
-        let spriteIcons = Array.from(buildIcons).filter(
-          ([symbolId]) => !clientSymbolIds.has(symbolId),
-        )
-
-        let spriteFileName: string | undefined
-        if (!clientBuild || spriteIcons.length > 0) {
-          let referenceId = this.emitFile({
-            type: "asset",
-            source: renderSprite(spriteIcons),
-            name: options.spriteOutputName,
-          })
-          spriteFileName = this.getFileName(referenceId)
+        let client = isServer ? await readClientBuildRecord() : null
+        let plan = planSprite(isServer, Array.from(buildIcons), client)
+        let knownIds = new Set(buildIcons.keys())
+        if (plan.kind === "server-reuses-client" || plan.kind === "server-extends-client") {
+          for (let symbolId of plan.client.symbolIds) knownIds.add(symbolId)
         }
 
-        let knownIds = new Set([...buildIcons.keys(), ...clientSymbolIds])
-        let rewrite = createSpriteUrlRewriter(knownIds, (symbolId) => {
-          if (
-            clientBuild &&
-            (!spriteFileName || symbolId === undefined || clientSymbolIds.has(symbolId))
-          ) {
-            return clientBuild.spriteFileName
+        let state: BuildState
+        if (plan.kind === "server-reuses-client") {
+          state = {
+            kind: "server-reuses-client",
+            client: plan.client,
+            rewrite: createSpriteUrlRewriter(knownIds, () => plan.client.spriteFileName),
+            rewrites: new Map(),
           }
-          // SAFETY: A missing spriteFileName always uses the client sprite above.
-          return spriteFileName as string
-        })
+        } else {
+          let referenceId = this.emitFile({
+            type: "asset",
+            source: renderSprite(plan.icons),
+            name: options.spriteOutputName,
+          })
+          let fileName = this.getFileName(referenceId)
+          let sprite = { fileName }
+          if (plan.kind === "server-extends-client") {
+            let covered = new Set(plan.client.symbolIds)
+            state = {
+              kind: "server-extends-client",
+              client: plan.client,
+              sprite,
+              rewrite: createSpriteUrlRewriter(knownIds, (symbolId) =>
+                symbolId === undefined || covered.has(symbolId)
+                  ? plan.client.spriteFileName
+                  : fileName,
+              ),
+              rewrites: new Map(),
+            }
+          } else if (plan.kind === "client") {
+            state = {
+              kind: "client",
+              sprite,
+              symbolIds: Array.from(buildIcons.keys()),
+              rewrite: createSpriteUrlRewriter(knownIds, () => fileName),
+              rewrites: new Map(),
+            }
+          } else {
+            state = {
+              kind: "server-standalone",
+              sprite,
+              rewrite: createSpriteUrlRewriter(knownIds, () => fileName),
+              rewrites: new Map(),
+            }
+          }
+        }
 
-        let rewrites = new Map<string, string>()
         for (let chunk of Object.values(bundle)) {
           if (chunk.type !== "chunk") continue
-          let content = rewrite(chunk.code)
+          let content = state.rewrite(chunk.code)
           if (content === chunk.code) continue
-          rewrites.set(chunk.fileName, content)
+          state.rewrites.set(chunk.fileName, content)
           this.debug(`found sprite url in ${chunk.fileName}`)
         }
 
-        builds.set(outDir, {
-          isServer,
-          spriteFileName,
-          symbolIds: Array.from(buildIcons.keys()),
-          clientBuild,
-          rewrite,
-          rewrites,
-        })
+        builds.set(outDir, state)
       },
 
       async writeBundle() {
-        let { isServer, outDir } = getBuildTarget(this.environment)
+        let { outDir } = getBuildTarget(this.environment)
         let build = builds.get(outDir)
         if (!build) {
           this.warn(`no sprite found for ${outDir}, skipping`)
@@ -405,12 +492,11 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
           this.debug(`replaced sprite url in ${filePath}`)
         }
 
-        if (!isServer) {
-          if (!build.spriteFileName) return
+        if (build.kind === "client") {
           let record: ClientBuildRecord = {
             root: config.root,
             outDir,
-            spriteFileName: build.spriteFileName,
+            spriteFileName: build.sprite.fileName,
             symbolIds: build.symbolIds,
           }
           await fse.outputJson(getClientBuildRecordPath(), record)
@@ -418,22 +504,28 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
         }
 
         // The server-only sprite has to be served by the client build. Its
-        // name is content hashed, so if another server build (e.g. a parallel
-        // server bundle) already copied it, it has the same content. Client
-        // files and the client sprite are never changed.
-        if (build.clientBuild && build.spriteFileName) {
-          let target = path.join(build.clientBuild.outDir, build.spriteFileName)
-          if (!(await fse.pathExists(target))) {
+        // name is content hashed, so another server build that already copied
+        // these bytes can keep its file. A file at that path with different
+        // bytes is the old sprite reused under the same hash, and has to be
+        // replaced. Other client files are left alone.
+        if (build.kind === "server-extends-client") {
+          let source = path.join(outDir, build.sprite.fileName)
+          let target = path.join(build.client.outDir, build.sprite.fileName)
+          let buffer = await fse.readFile(source)
+          let sourceBytes = new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength)
+          let existing = await fse.readFile(target).catch(() => null)
+          if (!existing?.equals(sourceBytes)) {
             let temp = `${target}.${randomUUID()}.tmp`
             try {
-              await fse.copy(path.join(outDir, build.spriteFileName), temp)
+              await fse.copy(source, temp)
               // not fse.move, which deletes the target before replacing it
               await fse.rename(temp, target)
-              this.debug(`copied ${build.spriteFileName} to the client build`)
+              this.debug(`copied ${build.sprite.fileName} to the client build`)
             } catch (error) {
               // Windows can refuse to replace a file another build just put
-              // there, which is fine because it has the same content
-              if (!(await fse.pathExists(target))) throw error
+              // there. Keep it when it is the sprite we emitted.
+              let published = await fse.readFile(target).catch(() => null)
+              if (!published?.equals(sourceBytes)) throw error
             } finally {
               await fse.remove(temp)
             }

@@ -7,6 +7,7 @@ import { test } from "node:test"
 import { pathToFileURL } from "node:url"
 
 import fse from "fs-extra"
+import { optimize, querySelectorAll } from "svgo"
 import type { InlineConfig } from "vite"
 import { build, createBuilder, createLogger } from "vite"
 
@@ -202,9 +203,10 @@ test(
   },
 )
 
-function buildEntry(root: string, name: string) {
+function buildEntry(root: string, name: string, cacheDir?: string) {
   return build({
     root,
+    cacheDir,
     configFile: false,
     logLevel: "silent",
     plugins: svgSprite({ symbolId: "icon-[name]" }),
@@ -268,9 +270,26 @@ test("split client loaders return URLs for icons in the client sprite", async (t
     let [url, symbolId] = href.split("#")
     assert.notEqual(url, "/assets/sprite.svg")
     let sprite = await fsp.readFile(path.join(config.root, "dist/client", url), "utf8")
-    assert.ok(sprite.includes(`id="${symbolId}"`), `${url} has no symbol ${symbolId}`)
+    assert.ok(symbolId && spriteSymbolIds(sprite).has(symbolId), `${url} has no symbol ${symbolId}`)
   }
 })
+
+function spriteSymbolIds(sprite: string) {
+  let ids = new Set<string>()
+  optimize(sprite, {
+    plugins: [
+      {
+        name: "readSpriteSymbols",
+        fn(root) {
+          for (let node of querySelectorAll(root, "symbol[id]")) {
+            if (node.type === "element" && node.attributes.id) ids.add(node.attributes.id)
+          }
+        },
+      },
+    ],
+  })
+  return ids
+}
 
 async function assertServerIconsAreServed(root: string, name: string) {
   let { hrefs } = await import(pathToFileURL(path.join(root, `dist/${name}/${name}.mjs`)).href)
@@ -278,9 +297,200 @@ async function assertServerIconsAreServed(root: string, name: string) {
   for (let href of hrefs) {
     let [url, symbolId] = href.split("#")
     let sprite = await fsp.readFile(path.join(root, "dist/client", url), "utf8")
-    assert.ok(sprite.includes(`id="${symbolId}"`), `${url} has no symbol ${symbolId}`)
+    assert.ok(symbolId && spriteSymbolIds(sprite).has(symbolId), `${url} has no symbol ${symbolId}`)
   }
 }
+
+test("a server build does not trust a symbol id missing from the client sprite", async (t) => {
+  let { config } = await createFixture(t, {
+    "server.js": `
+      import kept from "./kept.svg";
+      import shared from "./shared.svg";
+      export let hrefs = [kept, shared];
+    `,
+    "kept.svg": svg,
+    "shared.svg": svg,
+  })
+  let clientOut = path.join(config.root, "dist/client")
+  await fsp.mkdir(path.join(clientOut, "assets"), { recursive: true })
+  // The recorded sprite is a real file, but it only contains one of the ids
+  // client-build.json claims. A later client build can leave that file in
+  // place while the manifest still names icons from the previous one.
+  await fsp.writeFile(
+    path.join(clientOut, "assets/client.svg"),
+    `<svg xmlns="http://www.w3.org/2000/svg"><symbol id="icon-shared"></symbol></svg>`,
+  )
+  let cacheDir = path.join(config.root, "cache")
+  let recordDir = path.join(cacheDir, "@mcansh/vite-plugin-svg-sprite")
+  await fsp.mkdir(recordDir, { recursive: true })
+  await fsp.writeFile(
+    path.join(recordDir, "client-build.json"),
+    JSON.stringify({
+      root: config.root,
+      outDir: clientOut,
+      spriteFileName: "assets/client.svg",
+      symbolIds: ["icon-kept", "icon-shared"],
+    }),
+  )
+  let warnings: string[] = []
+  let customLogger = createLogger("silent")
+  customLogger.warn = (message) => {
+    warnings.push(message)
+  }
+
+  await build({
+    root: config.root,
+    cacheDir,
+    customLogger,
+    configFile: false,
+    logLevel: "silent",
+    plugins: svgSprite({ symbolId: "icon-[name]" }),
+    build: {
+      ssr: true,
+      ssrEmitAssets: true,
+      outDir: "dist/server",
+      modulePreload: { polyfill: false },
+      rollupOptions: {
+        input: path.join(config.root, "server.js"),
+        output: { entryFileNames: "server.mjs" },
+      },
+    },
+  })
+
+  let { hrefs } = await import(pathToFileURL(path.join(config.root, "dist/server/server.mjs")).href)
+  assert.equal(hrefs[1], "/assets/client.svg#icon-shared")
+  assert.ok(warnings.some((warning) => warning.includes("ignoring symbol ids missing")))
+  await assertServerIconsAreServed(config.root, "server")
+})
+
+test("a path id or a commented-out symbol does not count as the sprite symbol", async (t) => {
+  let { config } = await createFixture(t, {
+    "server.js": 'import kept from "./kept.svg"; export let hrefs = [kept];',
+    "kept.svg": svg,
+  })
+  let clientOut = path.join(config.root, "dist/client")
+  await fsp.mkdir(path.join(clientOut, "assets"), { recursive: true })
+  await fsp.writeFile(
+    path.join(clientOut, "assets/client.svg"),
+    `<svg xmlns="http://www.w3.org/2000/svg"><path id="icon-kept"/><!-- <symbol id="icon-kept"/> --></svg>`,
+  )
+  let cacheDir = path.join(config.root, "cache")
+  await fsp.mkdir(path.join(cacheDir, "@mcansh/vite-plugin-svg-sprite"), { recursive: true })
+  await fsp.writeFile(
+    path.join(cacheDir, "@mcansh/vite-plugin-svg-sprite/client-build.json"),
+    JSON.stringify({
+      root: config.root,
+      outDir: clientOut,
+      spriteFileName: "assets/client.svg",
+      symbolIds: ["icon-kept"],
+    }),
+  )
+
+  await build({
+    root: config.root,
+    cacheDir,
+    configFile: false,
+    logLevel: "silent",
+    plugins: svgSprite({ symbolId: "icon-[name]" }),
+    build: {
+      ssr: true,
+      ssrEmitAssets: true,
+      outDir: "dist/server",
+      modulePreload: { polyfill: false },
+      rollupOptions: {
+        input: path.join(config.root, "server.js"),
+        output: { entryFileNames: "server.mjs" },
+      },
+    },
+  })
+
+  let { hrefs } = await import(pathToFileURL(path.join(config.root, "dist/server/server.mjs")).href)
+  assert.notEqual(hrefs[0], "/assets/client.svg#icon-kept")
+  await assertServerIconsAreServed(config.root, "server")
+})
+
+test("a shared icon whose id contains & keeps the client sprite", async (t) => {
+  let name = "a&b"
+  let { config } = await createFixture(t, {
+    "client.js": `import shared from "./${name}.svg"; console.log(shared);`,
+    "a.js": `import shared from "./${name}.svg"; export let hrefs = [shared];`,
+    [`${name}.svg`]: svg,
+  })
+
+  let cacheDir = path.join(config.root, "cache")
+  await buildEntry(config.root, "client", cacheDir)
+  let clientSprite = (await fsp.readdir(path.join(config.root, "dist/client/assets"))).find(
+    (file) => file.endsWith(".svg"),
+  )
+  assert.ok(clientSprite)
+
+  await buildEntry(config.root, "a", cacheDir)
+
+  let { hrefs } = await import(pathToFileURL(path.join(config.root, "dist/a/a.mjs")).href)
+  assert.equal(hrefs[0], `/assets/${clientSprite}#icon-${name}`)
+  let serverAssets = await fsp.readdir(path.join(config.root, "dist/a/assets")).catch(() => [])
+  assert.deepEqual(
+    serverAssets.filter((file) => file.endsWith(".svg")),
+    [],
+  )
+  await assertServerIconsAreServed(config.root, "a")
+})
+
+test("a server build replaces a hashed client sprite that lost its symbols", async (t) => {
+  let { config } = await createFixture(t, {
+    "client.js": 'import kept from "./kept.svg"; console.log(kept);',
+    "a.js": 'import kept from "./kept.svg"; export let hrefs = [kept];',
+    "kept.svg": svg,
+  })
+
+  let cacheDir = path.join(config.root, "cache")
+  await buildEntry(config.root, "client", cacheDir)
+  let clientSprite = (await fsp.readdir(path.join(config.root, "dist/client/assets"))).find(
+    (file) => file.endsWith(".svg"),
+  )
+  assert.ok(clientSprite)
+  let spritePath = path.join(config.root, "dist/client/assets", clientSprite)
+  await fsp.writeFile(spritePath, `<svg xmlns="http://www.w3.org/2000/svg"></svg>`)
+
+  await buildEntry(config.root, "a", cacheDir)
+
+  await assertServerIconsAreServed(config.root, "a")
+})
+
+test("a server build ignores a client sprite that disappears while it is read", async (t) => {
+  let { config, readSprite } = await createFixture(t, {
+    "entry.js": 'import icon from "./kept.svg"; console.log(icon);',
+    "kept.svg": svg,
+  })
+  let cacheDir = path.join(config.root, "cache")
+  let spritePath = path.join(config.root, "client-sprite.svg")
+  await fsp.writeFile(spritePath, svg)
+  await fsp.mkdir(path.join(cacheDir, "@mcansh/vite-plugin-svg-sprite"), { recursive: true })
+  await fsp.writeFile(
+    path.join(cacheDir, "@mcansh/vite-plugin-svg-sprite/client-build.json"),
+    JSON.stringify({
+      root: config.root,
+      outDir: config.root,
+      spriteFileName: "client-sprite.svg",
+      symbolIds: ["icon-kept"],
+    }),
+  )
+  let readFile = fse.readFile
+  t.mock.method(fse, "readFile", async (...args: Parameters<typeof fse.readFile>) => {
+    if (String(args[0]) === spritePath) {
+      throw Object.assign(new Error("ENOENT: no such file or directory"), { code: "ENOENT" })
+    }
+    return readFile(...args)
+  })
+
+  await build({
+    ...config,
+    cacheDir,
+    build: { ...config.build, ssr: true, ssrEmitAssets: true },
+  })
+
+  assert.match(await readSprite(), /<symbol[^>]*\sid="icon-kept"/)
+})
 
 async function findTempFiles(root: string) {
   let files = await fsp.readdir(path.join(root, "dist/client/assets"))
