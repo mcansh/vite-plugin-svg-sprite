@@ -285,11 +285,7 @@ test("eager and lazy SVG globs return sprite symbol URLs", async (t) => {
   })
 
   let built = await import(pathToFileURL(path.join(config.root, "dist/entry.mjs")).href)
-  assert.deepEqual({ ...built.eager }, { "./eager/check.svg": "/sprite.svg#icon-check" })
-  assert.equal(await built.loadLazy(), "/sprite.svg#icon-arrow")
   let builtSprite = await readSprite()
-  assert.match(builtSprite, /<symbol\b[^>]*id="icon-check"/)
-  assert.match(builtSprite, /<symbol\b[^>]*id="icon-arrow"/)
 
   let server = await createServer({
     ...config,
@@ -299,15 +295,29 @@ test("eager and lazy SVG globs return sprite symbol URLs", async (t) => {
   await server.listen()
 
   let dev = await server.ssrLoadModule("/entry.js")
-  assert.deepEqual({ ...dev.eager }, { "./eager/check.svg": "/assets/sprite.svg#icon-check" })
-  assert.equal(await dev.loadLazy(), "/assets/sprite.svg#icon-arrow")
   let serverUrl = server.resolvedUrls?.local[0]
   assert.ok(serverUrl)
-  let response = await fetch(new URL("/assets/sprite.svg", serverUrl))
-  assert.equal(response.status, 200)
-  let devSprite = await response.text()
-  assert.match(devSprite, /<symbol\b[^>]*id="icon-check"/)
-  assert.match(devSprite, /<symbol\b[^>]*id="icon-arrow"/)
+  let devSpriteUrl = new URL("/assets/sprite.svg", serverUrl)
+
+  await t.test("eager glob returns a sprite symbol URL", async () => {
+    assert.deepEqual({ ...built.eager }, { "./eager/check.svg": "/sprite.svg#icon-check" })
+    assert.match(builtSprite, /<symbol\b[^>]*id="icon-check"/)
+
+    assert.deepEqual({ ...dev.eager }, { "./eager/check.svg": "/assets/sprite.svg#icon-check" })
+    let response = await fetch(devSpriteUrl)
+    assert.equal(response.status, 200)
+    assert.match(await response.text(), /<symbol\b[^>]*id="icon-check"/)
+  })
+
+  await t.test("lazy glob loader resolves to a sprite symbol URL", async () => {
+    assert.equal(await built.loadLazy(), "/sprite.svg#icon-arrow")
+    assert.match(builtSprite, /<symbol\b[^>]*id="icon-arrow"/)
+
+    assert.equal(await dev.loadLazy(), "/assets/sprite.svg#icon-arrow")
+    let response = await fetch(devSpriteUrl)
+    assert.equal(response.status, 200)
+    assert.match(await response.text(), /<symbol\b[^>]*id="icon-arrow"/)
+  })
 })
 
 test("an external SVG stays out of its environment's sprite", async (t) => {
