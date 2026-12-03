@@ -147,10 +147,11 @@ The peer dependency accepts Vite 5, Vite 6, Vite 7, or Vite 8, including prerele
 
 React Router and Remix build the client before the server. The client build writes `<cacheDir>/@mcansh/vite-plugin-svg-sprite/client-build.json`. The default `cacheDir` is `node_modules/.vite`.
 
-The record stores the project root, the client output directory, the emitted sprite file name, and the symbol ids. The server build reads that record.
+The record stores the project root, the client output directory, the emitted sprite file name, and the symbol ids with their source paths. The server build reads that record. Older records without source paths still match icons by symbol id.
 
 - An icon that is already in the client sprite keeps the client sprite URL. Server HTML and the client bundle then point at the same file.
 - An icon imported only by server code goes into a second sprite. The server build copies that sprite into the client output directory.
+- If different client and server files produce the same symbol id, the server build warns and puts its icon in the second sprite.
 - The server build does not change client files or the client sprite.
 
 The plugin uses the record only when the JSON has the expected fields, the root matches this project, and the recorded sprite is still a file it can read. A recorded id counts only when a `<symbol>` element has that id (XML escapes decoded). Anything else is ignored, and the plugin logs a warning; the server build emits that icon itself. If the client output already has a file at the emitted sprite's name but the bytes differ, that file is replaced. A new client build deletes the previous record at the start of the build, then writes a new record. The plugin ignores an unreadable or invalid record and logs a warning.

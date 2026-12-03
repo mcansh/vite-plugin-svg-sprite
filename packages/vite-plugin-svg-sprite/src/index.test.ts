@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
+import { createHash } from "node:crypto"
 import fsp from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
@@ -171,7 +172,13 @@ test(
       "entry.js": `import "./kept.svg"; ${entry}`,
       "kept.svg": svg,
       "added.svg": svg,
+      "other/kept.svg": svg.replace('viewBox="0 0 1 1"', 'viewBox="0 0 2 2"'),
     })
+    let warnings: string[] = []
+    let customLogger = createLogger("silent")
+    customLogger.warn = (message) => {
+      warnings.push(message)
+    }
     // SAFETY: Vite 8.3 reads build.watch.chokidar and overwrites watch.watcher
     // with it. Rolldown's WatcherOptions type does not declare chokidar.
     let watch = {
@@ -179,6 +186,7 @@ test(
     } as NonNullable<NonNullable<InlineConfig["build"]>["watch"]>
     let watcher = await build({
       ...config,
+      customLogger,
       build: { ...config.build, watch },
     })
     assert.ok("on" in watcher, "Expected a Vite build watcher")
@@ -202,13 +210,33 @@ test(
     sprite = await readSprite()
     assert.match(sprite, /id="icon-kept"/)
     assert.doesNotMatch(sprite, /id="icon-added"/)
+
+    rebuilt = nextBuild(watcher)
+    await writeEntry(`import "./other/kept.svg"; ${entry}`)
+    await rebuilt
+    assert.match(await readSprite(), /viewBox="0 0 2 2"/)
+    assert.deepEqual(
+      warnings.filter((warning) => warning.includes("duplicate symbol id")),
+      [],
+    )
+
+    rebuilt = nextBuild(watcher)
+    await writeEntry(`import "./other/kept.svg"; import "./kept.svg"; ${entry}`)
+    await rebuilt
+    assert.ok(warnings.some((warning) => warning.includes('duplicate symbol id "icon-kept"')))
   },
 )
 
-function buildEntry(root: string, name: string, cacheDir?: string) {
+function buildEntry(
+  root: string,
+  name: string,
+  cacheDir?: string,
+  customLogger?: InlineConfig["customLogger"],
+) {
   return build({
     root,
     cacheDir,
+    customLogger,
     configFile: false,
     logLevel: "silent",
     plugins: svgSprite({ symbolId: "icon-[name]" }),
@@ -436,6 +464,56 @@ test("a shared icon whose id contains & keeps the client sprite", async (t) => {
     [],
   )
   await assertServerIconsAreServed(config.root, "a")
+})
+
+test("a shared quoted icon keeps the client sprite when SSR emits a second sprite", async (t) => {
+  let name = `say"hi`
+  let sharedImport = `import shared from ${JSON.stringify(`./${name}.svg`)};`
+  let { config } = await createFixture(t, {
+    "client.js": `${sharedImport} console.log(shared);`,
+    "server.js": `${sharedImport} import only from "./only.svg"; export let hrefs = [shared, only];`,
+    [`${name}.svg`]: svg,
+    "only.svg": svg,
+  })
+
+  await buildEntry(config.root, "client")
+  await buildEntry(config.root, "server")
+  let { hrefs } = await import(pathToFileURL(path.join(config.root, "dist/server/server.mjs")).href)
+  assert.equal(hrefs[0].split("#")[1], `icon-${name}`)
+  assert.equal(hrefs[1].split("#")[1], "icon-only")
+  await assertServerIconsAreServed(config.root, "server")
+})
+
+test("SSR warns and serves its own icon when a client icon has the same id", async (t) => {
+  let { config } = await createFixture(t, {
+    "client.js": `import arrow from "./client/arrow.svg"; import shared from "./shared.svg"; console.log(arrow, shared);`,
+    "server.js": `import arrow from "./server/arrow.svg"; import shared from "./shared.svg"; export let hrefs = [arrow, shared];`,
+    "client/arrow.svg": svg,
+    "server/arrow.svg": svg.replace('viewBox="0 0 1 1"', 'viewBox="0 0 2 2"'),
+    "shared.svg": svg,
+  })
+  let warnings: string[] = []
+  let customLogger = createLogger("silent")
+  customLogger.warn = (message) => {
+    warnings.push(message)
+  }
+
+  await buildEntry(config.root, "client")
+  await buildEntry(config.root, "server", undefined, customLogger)
+  let duplicates = warnings.filter((warning) => warning.includes("duplicate symbol id"))
+  assert.equal(duplicates.length, 1)
+  assert.match(duplicates[0], /icon-arrow/)
+  assert.ok(duplicates[0].includes(path.join(config.root, "client/arrow.svg")))
+  assert.ok(duplicates[0].includes(path.join(config.root, "server/arrow.svg")))
+
+  let { hrefs } = await import(pathToFileURL(path.join(config.root, "dist/server/server.mjs")).href)
+  let arrowSprite = await fsp.readFile(
+    path.join(config.root, "dist/client", hrefs[0].split("#")[0]),
+    "utf8",
+  )
+  assert.match(arrowSprite, /viewBox="0 0 2 2"/)
+  assert.deepEqual(spriteSymbolIds(arrowSprite), new Set(["icon-arrow"]))
+  await assertServerIconsAreServed(config.root, "server")
 })
 
 test("a server build replaces a hashed client sprite that lost its symbols", async (t) => {
@@ -768,6 +846,15 @@ test("a file name with a quote still produces a module Vite can parse", async (t
 test("a file name with $& stays literal in the symbol id", async (t) => {
   let { href } = await buildIconModule(t, "$&", "icon-[name]")
   assert.equal(href.split("#")[1], "icon-$&")
+})
+
+test("the first template tokens expand without replacing tokens inside the file name", async (t) => {
+  let name = "logo[hash]"
+  let { href, root } = await buildIconModule(t, name, "icon-[name]-[hash]-[name]-[hash]")
+  let digest = createHash("sha512")
+    .update(path.join(root, `${name}.svg`))
+    .digest("hex")
+  assert.equal(href.split("#")[1], `icon-${name}-${digest}-[name]-[hash]`)
 })
 
 test("two icons with the same name warn instead of colliding silently", async (t) => {
