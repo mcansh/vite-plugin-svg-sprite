@@ -178,15 +178,13 @@ overrides:
   '@remix-run/dev>cacache': ^21.0.2
   '@remix-run/dev>minimatch': ^11.0.9
   '@remix-run/dev>remark-mdx-frontmatter': ^6.0.0
-  '@remix-run/router@1.23.3': 1.23.4
   esbuild@<0.25.0: ^0.25.12
-  react-router-dom@6.30.4: 6.30.6
+  '@remix-run/router@1.23.3': 1.23.4
   react-router@6.30.4: 6.30.6
+  react-router-dom@6.30.4: 6.30.6
 
 patchedDependencies:
-  '@remix-run/dev@2.17.5':
-    hash: 38dde4d84d6d5dca058ca23e0afa7132db2a7af35a1f894b1946fd50a69fc9f5
-    path: patches/@remix-run__dev@2.17.5.patch
+  '@remix-run/dev@2.17.5': 38dde4d84d6d5dca058ca23e0afa7132db2a7af35a1f894b1946fd50a69fc9f5
 
 importers:
 
@@ -427,6 +425,9 @@ importers:
       '@types/fs-extra':
         specifier: ^11.0.4
         version: 11.0.4
+      fast-check:
+        specifier: ^4.11.0
+        version: 4.11.0
       vite:
         specifier: ^8.3.8
         version: 8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1)
@@ -2853,7 +2854,7 @@ packages:
     resolution: {integrity: sha512-DSWWgkQUkavjuyvuaTSd7FpOOZgMpsgmzANoNCCDtOt6NeK5k5bxrn/kSGxnEyiRfSvfIlwgYfOL7s6RRLaxKw==}
     engines: {node: '>=14.0.0'}
     peerDependencies:
-      esbuild: '>=0.14.0 <=0.28.x'
+      esbuild: ^0.25.12
 
   esbuild@0.25.12:
     resolution: {integrity: sha512-bbPBYYrtZbkt6Os6FiTLCTFxvq4tt3JKall1vRwshA3fdVztsLAatFaZobhkBC8/BrPetoa0oksYoKXoG4ryJg==}
@@ -2931,6 +2932,10 @@ packages:
 
   extend@3.0.2:
     resolution: {integrity: sha512-fjquC59cD7CyW6urNXK0FBufkZcoiGG80wTuPujX590cB5Ttln20E2UB4S/WARVqhXffZl2LNgS+gQdPIIim/g==}
+
+  fast-check@4.11.0:
+    resolution: {integrity: sha512-V4Uc238rhQOdQlc+Gz7JG6SGBtrWnWL8d/6RyiBeCMcNKMhF6DZ0KkAVHJSyNV5r4lA0PmIpZ6iRpTVoz4qjoA==}
+    engines: {node: '>=12.17.0'}
 
   fast-string-truncated-width@3.0.3:
     resolution: {integrity: sha512-0jjjIEL6+0jag3l2XWWizO64/aZVtpiGE3t0Zgqxv0DPuxiMjvB3M24fCyhZUO4KomJQPj3LTSUnDP3GpdwC0g==}
@@ -4057,6 +4062,9 @@ packages:
   pumpify@1.5.1:
     resolution: {integrity: sha512-oClZI37HvuUJJxSKKrC17bZ9Cu0ZYhEAGPsPUy9KlMUmv9dKX2o77RUmq7f3XjIxbwyGwYzbzQ1L2Ks8sIradQ==}
 
+  pure-rand@8.4.2:
+    resolution: {integrity: sha512-vvuOGgcuPJAirlHvuQw1TrOiw7ptaIXXmIbNuiNOY6lNGJJH49PQ1Kj4nd783nPdQhQdicgOjVI2yI/9BD6/Ng==}
+
   qs@6.16.2:
     resolution: {integrity: sha512-VYdnB5S7/0IeXzBacUtwNAaM6d7Y/PgYnNC7bJCI6meqA/OgnsQbZMtVW8Dt2D1PHgbHGtYmhSoEIgvt7xZ2ZA==}
     engines: {node: '>=0.6'}
@@ -5002,7 +5010,7 @@ snapshots:
       '@babel/code-frame': 7.29.7
       '@babel/generator': 7.29.15
       '@babel/helper-compilation-targets': 7.29.13
-      '@babel/helper-module-transforms': 7.29.14(@babel/core@7.29.13)(supports-color@7.2.0)
+      '@babel/helper-module-transforms': 7.29.14(@babel/core@7.29.13(supports-color@7.2.0))(supports-color@7.2.0)
       '@babel/helpers': 7.29.15
       '@babel/parser': 7.29.15
       '@babel/template': 7.29.7
@@ -5014,6 +5022,8 @@ snapshots:
       gensync: 1.0.0-beta.2
       json5: 2.2.3
       semver: 6.3.2
+    transitivePeerDependencies:
+      - supports-color
 
   '@babel/generator@7.29.15':
     dependencies:
@@ -5053,11 +5063,24 @@ snapshots:
       '@babel/helper-skip-transparent-expression-wrappers': 7.29.13(supports-color@7.2.0)
       '@babel/traverse': 7.29.15(supports-color@7.2.0)
       '@babel/types': 7.29.15
+    transitivePeerDependencies:
+      - supports-color
 
   '@babel/helper-module-imports@7.29.7(supports-color@7.2.0)':
     dependencies:
       '@babel/traverse': 7.29.15(supports-color@7.2.0)
       '@babel/types': 7.29.15
+    transitivePeerDependencies:
+      - supports-color
+
+  '@babel/helper-module-transforms@7.29.14(@babel/core@7.29.13(supports-color@7.2.0))(supports-color@7.2.0)':
+    dependencies:
+      '@babel/core': 7.29.13(supports-color@7.2.0)
+      '@babel/helper-module-imports': 7.29.7(supports-color@7.2.0)
+      '@babel/helper-validator-identifier': 7.29.7
+      '@babel/traverse': 7.29.15(supports-color@7.2.0)
+    transitivePeerDependencies:
+      - supports-color
 
   '@babel/helper-module-transforms@7.29.14(@babel/core@7.29.13)(supports-color@7.2.0)':
     dependencies:
@@ -5083,6 +5106,8 @@ snapshots:
     dependencies:
       '@babel/traverse': 7.29.15(supports-color@7.2.0)
       '@babel/types': 7.29.15
+    transitivePeerDependencies:
+      - supports-color
 
   '@babel/helper-string-parser@7.29.15': {}
 
@@ -5105,6 +5130,11 @@ snapshots:
       '@babel/helper-plugin-utils': 7.29.7
 
   '@babel/plugin-syntax-jsx@7.29.7(@babel/core@7.29.13)(supports-color@7.2.0)':
+    dependencies:
+      '@babel/core': 7.29.13(supports-color@7.2.0)
+      '@babel/helper-plugin-utils': 7.29.7
+
+  '@babel/plugin-syntax-typescript@7.29.7(@babel/core@7.29.13(supports-color@7.2.0))':
     dependencies:
       '@babel/core': 7.29.13(supports-color@7.2.0)
       '@babel/helper-plugin-utils': 7.29.7
@@ -5155,6 +5185,8 @@ snapshots:
       '@babel/template': 7.29.7
       '@babel/types': 7.29.15
       debug: 4.4.3(supports-color@7.2.0)
+    transitivePeerDependencies:
+      - supports-color
 
   '@babel/types@7.29.15':
     dependencies:
@@ -5283,7 +5315,7 @@ snapshots:
   '@colors/colors@1.5.0':
     optional: true
 
-  '@devframes/hub@1.4.0(crossws@0.4.17(srvx@1.0.8))(devframe@1.4.0(cac@7.1.1))(srvx@1.0.8)':
+  '@devframes/hub@1.4.0(crossws@0.4.17(srvx@1.0.8))(devframe@1.4.0(cac@7.1.1)(srvx@1.0.8))':
     dependencies:
       destr: 2.0.5
       devframe: 1.4.0(cac@7.1.1)(srvx@1.0.8)
@@ -5292,15 +5324,16 @@ snapshots:
       tinyexec: 1.4.0
       zigpty: 0.2.1
     transitivePeerDependencies:
+      - crossws
       - ocache
 
-  '@devframes/json-render@1.4.0(@devframes/hub@1.4.0(devframe@1.4.0(cac@7.1.1)))(crossws@0.4.17(srvx@1.0.8))(devframe@1.4.0(cac@7.1.1))(srvx@1.0.8)':
+  '@devframes/json-render@1.4.0(@devframes/hub@1.4.0(crossws@0.4.17(srvx@1.0.8))(devframe@1.4.0(cac@7.1.1)(srvx@1.0.8)))(devframe@1.4.0(cac@7.1.1)(srvx@1.0.8))':
     dependencies:
       '@json-render/core': 0.23.2(zod@4.6.7)
       devframe: 1.4.0(cac@7.1.1)(srvx@1.0.8)
       zod: 4.6.7
     optionalDependencies:
-      '@devframes/hub': 1.4.0(crossws@0.4.17(srvx@1.0.8))(devframe@1.4.0(cac@7.1.1))(srvx@1.0.8)
+      '@devframes/hub': 1.4.0(crossws@0.4.17(srvx@1.0.8))(devframe@1.4.0(cac@7.1.1)(srvx@1.0.8))
 
   '@emnapi/core@2.0.0-beta.2':
     dependencies:
@@ -5467,6 +5500,8 @@ snapshots:
       unist-util-stringify-position: 3.0.3
       unist-util-visit: 4.1.2
       vfile: 5.3.7
+    transitivePeerDependencies:
+      - supports-color
 
   '@napi-rs/wasm-runtime@1.2.6(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)':
     dependencies:
@@ -5559,6 +5594,9 @@ snapshots:
   '@oxc-transform/binding-wasm32-wasi@0.121.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)':
     dependencies:
       '@napi-rs/wasm-runtime': 1.2.6(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)
+    transitivePeerDependencies:
+      - '@emnapi/core'
+      - '@emnapi/runtime'
     optional: true
 
   '@oxc-transform/binding-win32-arm64-msvc@0.121.0':
@@ -5854,7 +5892,7 @@ snapshots:
       - tsx
       - utf-8-validate
 
-  '@remix-run/express@2.17.5(express@4.22.3)(supports-color@7.2.0)(typescript@5.9.3)':
+  '@remix-run/express@2.17.5(express@4.22.3(supports-color@7.2.0))(typescript@5.9.3)':
     dependencies:
       '@remix-run/node': 2.17.5(typescript@5.9.3)
       express: 4.22.3(supports-color@7.2.0)
@@ -5867,6 +5905,9 @@ snapshots:
     dependencies:
       get-tsconfig: 4.14.3
       oxc-transform: 0.121.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)
+    transitivePeerDependencies:
+      - '@emnapi/core'
+      - '@emnapi/runtime'
 
   '@remix-run/node@2.17.5(typescript@5.9.3)':
     dependencies:
@@ -5898,7 +5939,7 @@ snapshots:
 
   '@remix-run/serve@2.17.5(supports-color@7.2.0)(typescript@5.9.3)':
     dependencies:
-      '@remix-run/express': 2.17.5(express@4.22.3)(supports-color@7.2.0)(typescript@5.9.3)
+      '@remix-run/express': 2.17.5(express@4.22.3(supports-color@7.2.0))(typescript@5.9.3)
       '@remix-run/node': 2.17.5(typescript@5.9.3)
       chokidar: 3.6.0
       compression: 1.8.2(supports-color@7.2.0)
@@ -5906,6 +5947,9 @@ snapshots:
       get-port: 5.1.1
       morgan: 1.12.1(supports-color@7.2.0)
       source-map-support: 0.5.21
+    transitivePeerDependencies:
+      - supports-color
+      - typescript
 
   '@remix-run/server-runtime@2.17.5(typescript@5.9.3)':
     dependencies:
@@ -6030,8 +6074,6 @@ snapshots:
       '@emnapi/core': 2.0.0-beta.2
       '@emnapi/runtime': 2.0.0-beta.2
       '@napi-rs/wasm-runtime': 1.2.6(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)
-    optionalDependencies:
-      '@oxc-project/types': 0.156.0
     optional: true
 
   '@rolldown/binding-wasm32-wasi@1.3.3':
@@ -6039,8 +6081,6 @@ snapshots:
       '@emnapi/core': 2.0.0-beta.2
       '@emnapi/runtime': 2.0.0-beta.2
       '@napi-rs/wasm-runtime': 1.2.6(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)
-    optionalDependencies:
-      '@oxc-project/types': 0.159.0
     optional: true
 
   '@rolldown/binding-win32-arm64-msvc@1.2.19':
@@ -6236,13 +6276,6 @@ snapshots:
 
   '@tailwindcss/oxide-wasm32-wasi@4.3.5':
     optional: true
-    bundledDependencies:
-      - '@emnapi/core'
-      - '@emnapi/runtime'
-      - '@emnapi/wasi-threads'
-      - '@napi-rs/wasm-runtime'
-      - '@tybys/wasm-util'
-      - tslib
 
   '@tailwindcss/oxide-win32-arm64-msvc@4.3.5':
     optional: true
@@ -6422,6 +6455,8 @@ snapshots:
   '@vanilla-extract/babel-plugin-debug-ids@1.2.2(supports-color@7.2.0)':
     dependencies:
       '@babel/core': 7.29.13(supports-color@7.2.0)
+    transitivePeerDependencies:
+      - supports-color
 
   '@vanilla-extract/css@1.21.3':
     dependencies:
@@ -6442,7 +6477,7 @@ snapshots:
   '@vanilla-extract/integration@8.0.11(supports-color@7.2.0)':
     dependencies:
       '@babel/core': 7.29.13(supports-color@7.2.0)
-      '@babel/plugin-syntax-typescript': 7.29.7(@babel/core@7.29.13)(supports-color@7.2.0)
+      '@babel/plugin-syntax-typescript': 7.29.7(@babel/core@7.29.13(supports-color@7.2.0))
       '@vanilla-extract/babel-plugin-debug-ids': 1.2.2(supports-color@7.2.0)
       '@vanilla-extract/css': 1.21.3
       dedent: 1.7.2
@@ -6453,13 +6488,14 @@ snapshots:
       mlly: 1.8.2
     transitivePeerDependencies:
       - babel-plugin-macros
+      - supports-color
 
   '@vanilla-extract/private@1.0.9': {}
 
   '@vitejs/devtools-kit@0.7.6(cac@7.1.1)(crossws@0.4.17(srvx@1.0.8))(srvx@1.0.8)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1))':
     dependencies:
-      '@devframes/hub': 1.4.0(crossws@0.4.17(srvx@1.0.8))(devframe@1.4.0(cac@7.1.1))(srvx@1.0.8)
-      '@devframes/json-render': 1.4.0(@devframes/hub@1.4.0(devframe@1.4.0(cac@7.1.1)))(crossws@0.4.17(srvx@1.0.8))(devframe@1.4.0(cac@7.1.1))(srvx@1.0.8)
+      '@devframes/hub': 1.4.0(crossws@0.4.17(srvx@1.0.8))(devframe@1.4.0(cac@7.1.1)(srvx@1.0.8))
+      '@devframes/json-render': 1.4.0(@devframes/hub@1.4.0(crossws@0.4.17(srvx@1.0.8))(devframe@1.4.0(cac@7.1.1)(srvx@1.0.8)))(devframe@1.4.0(cac@7.1.1)(srvx@1.0.8))
       devframe: 1.4.0(cac@7.1.1)(srvx@1.0.8)
       local-pkg: 1.2.1
       nostics: 1.4.0
@@ -6467,12 +6503,15 @@ snapshots:
       vite: 8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1)
     transitivePeerDependencies:
       - '@devframes/agentic'
+      - cac
+      - crossws
       - ocache
+      - srvx
 
   '@vitejs/devtools-kit@0.7.6(cac@7.1.1)(crossws@0.4.17(srvx@1.0.8))(srvx@1.0.8)(vite@8.3.8(@types/node@26.6.7)(jiti@2.7.0)(yaml@2.9.1))':
     dependencies:
-      '@devframes/hub': 1.4.0(crossws@0.4.17(srvx@1.0.8))(devframe@1.4.0(cac@7.1.1))(srvx@1.0.8)
-      '@devframes/json-render': 1.4.0(@devframes/hub@1.4.0(devframe@1.4.0(cac@7.1.1)))(crossws@0.4.17(srvx@1.0.8))(devframe@1.4.0(cac@7.1.1))(srvx@1.0.8)
+      '@devframes/hub': 1.4.0(crossws@0.4.17(srvx@1.0.8))(devframe@1.4.0(cac@7.1.1)(srvx@1.0.8))
+      '@devframes/json-render': 1.4.0(@devframes/hub@1.4.0(crossws@0.4.17(srvx@1.0.8))(devframe@1.4.0(cac@7.1.1)(srvx@1.0.8)))(devframe@1.4.0(cac@7.1.1)(srvx@1.0.8))
       devframe: 1.4.0(cac@7.1.1)(srvx@1.0.8)
       local-pkg: 1.2.1
       nostics: 1.4.0
@@ -6480,7 +6519,10 @@ snapshots:
       vite: 8.3.8(@types/node@26.6.7)(jiti@2.7.0)(yaml@2.9.1)
     transitivePeerDependencies:
       - '@devframes/agentic'
+      - cac
+      - crossws
       - ocache
+      - srvx
 
   '@vitejs/plugin-react-swc@4.3.3(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1))':
     dependencies:
@@ -6572,6 +6614,8 @@ snapshots:
       '@babel/parser': 7.29.15
       '@babel/traverse': 7.29.15(supports-color@7.2.0)
       '@babel/types': 7.29.15
+    transitivePeerDependencies:
+      - supports-color
 
   bail@2.0.2: {}
 
@@ -6609,6 +6653,8 @@ snapshots:
       raw-body: 2.5.3
       type-is: 1.6.18
       unpipe: 1.0.0
+    transitivePeerDependencies:
+      - supports-color
 
   body-parser@2.4.0(supports-color@7.2.0):
     dependencies:
@@ -6621,6 +6667,8 @@ snapshots:
       qs: 6.17.1
       raw-body: 3.0.2
       type-is: 2.1.0
+    transitivePeerDependencies:
+      - supports-color
 
   boolbase@1.0.0: {}
 
@@ -6809,6 +6857,8 @@ snapshots:
       on-headers: 1.1.0
       safe-buffer: 5.2.1
       vary: 1.1.2
+    transitivePeerDependencies:
+      - supports-color
 
   confbox@0.1.8: {}
 
@@ -6947,6 +6997,7 @@ snapshots:
       cac: 7.1.1
     transitivePeerDependencies:
       - ocache
+      - srvx
 
   devlop@1.1.0:
     dependencies:
@@ -7184,6 +7235,8 @@ snapshots:
       type-is: 1.6.18
       utils-merge: 1.0.1
       vary: 1.1.2
+    transitivePeerDependencies:
+      - supports-color
 
   express@5.3.0(supports-color@7.2.0):
     dependencies:
@@ -7215,10 +7268,16 @@ snapshots:
       statuses: 2.0.2
       type-is: 2.1.0
       vary: 1.1.2
+    transitivePeerDependencies:
+      - supports-color
 
   exsolve@1.2.0: {}
 
   extend@3.0.2: {}
+
+  fast-check@4.11.0:
+    dependencies:
+      pure-rand: 8.4.2
 
   fast-string-truncated-width@3.0.3: {}
 
@@ -7253,6 +7312,8 @@ snapshots:
       parseurl: 1.3.3
       statuses: 2.0.2
       unpipe: 1.0.0
+    transitivePeerDependencies:
+      - supports-color
 
   finalhandler@2.1.1(supports-color@7.2.0):
     dependencies:
@@ -7262,6 +7323,8 @@ snapshots:
       on-finished: 2.4.2
       parseurl: 1.3.3
       statuses: 2.0.2
+    transitivePeerDependencies:
+      - supports-color
 
   find-up@5.0.0:
     dependencies:
@@ -7408,6 +7471,8 @@ snapshots:
       style-to-object: 0.4.4
       unist-util-position: 4.0.4
       zwitch: 2.0.4
+    transitivePeerDependencies:
+      - supports-color
 
   hast-util-whitespace@2.0.1: {}
 
@@ -7719,6 +7784,8 @@ snapshots:
       micromark-util-types: 1.1.0
       unist-util-stringify-position: 3.0.3
       uvu: 0.5.6
+    transitivePeerDependencies:
+      - supports-color
 
   mdast-util-frontmatter@1.0.1:
     dependencies:
@@ -7733,6 +7800,8 @@ snapshots:
       '@types/mdast': 3.0.15
       mdast-util-from-markdown: 1.3.1(supports-color@7.2.0)
       mdast-util-to-markdown: 1.5.0
+    transitivePeerDependencies:
+      - supports-color
 
   mdast-util-mdx-jsx@2.1.4(supports-color@7.2.0):
     dependencies:
@@ -7748,6 +7817,8 @@ snapshots:
       unist-util-remove-position: 4.0.2
       unist-util-stringify-position: 3.0.3
       vfile-message: 3.1.4
+    transitivePeerDependencies:
+      - supports-color
 
   mdast-util-mdx@2.0.1(supports-color@7.2.0):
     dependencies:
@@ -7756,6 +7827,8 @@ snapshots:
       mdast-util-mdx-jsx: 2.1.4(supports-color@7.2.0)
       mdast-util-mdxjs-esm: 1.3.1(supports-color@7.2.0)
       mdast-util-to-markdown: 1.5.0
+    transitivePeerDependencies:
+      - supports-color
 
   mdast-util-mdxjs-esm@1.3.1(supports-color@7.2.0):
     dependencies:
@@ -7764,6 +7837,8 @@ snapshots:
       '@types/mdast': 3.0.15
       mdast-util-from-markdown: 1.3.1(supports-color@7.2.0)
       mdast-util-to-markdown: 1.5.0
+    transitivePeerDependencies:
+      - supports-color
 
   mdast-util-phrasing@3.0.1:
     dependencies:
@@ -8028,6 +8103,8 @@ snapshots:
       micromark-util-symbol: 1.1.0
       micromark-util-types: 1.1.0
       uvu: 0.5.6
+    transitivePeerDependencies:
+      - supports-color
 
   mime-db@1.52.0: {}
 
@@ -8088,6 +8165,8 @@ snapshots:
       depd: 2.0.0
       on-finished: 2.4.2
       on-headers: 1.1.0
+    transitivePeerDependencies:
+      - supports-color
 
   mri@1.2.0: {}
 
@@ -8223,6 +8302,9 @@ snapshots:
       '@oxc-transform/binding-win32-arm64-msvc': 0.121.0
       '@oxc-transform/binding-win32-ia32-msvc': 0.121.0
       '@oxc-transform/binding-win32-x64-msvc': 0.121.0
+    transitivePeerDependencies:
+      - '@emnapi/core'
+      - '@emnapi/runtime'
 
   oxfmt@0.79.0:
     dependencies:
@@ -8469,6 +8551,8 @@ snapshots:
       inherits: 2.0.4
       pump: 2.0.1
 
+  pure-rand@8.4.2: {}
+
   qs@6.16.2:
     dependencies:
       es-define-property: 1.0.1
@@ -8586,16 +8670,16 @@ snapshots:
     dependencies:
       mdast-util-mdx: 2.0.1(supports-color@7.2.0)
       micromark-extension-mdxjs: 1.0.1
-    optionalDependencies:
-      unified: 10.1.2
+    transitivePeerDependencies:
+      - supports-color
 
   remark-parse@10.0.2(supports-color@7.2.0):
     dependencies:
       '@types/mdast': 3.0.15
       mdast-util-from-markdown: 1.3.1(supports-color@7.2.0)
       unified: 10.1.2
-    optionalDependencies:
-      vfile: 5.3.7
+    transitivePeerDependencies:
+      - supports-color
 
   remark-rehype@10.1.0:
     dependencies:
@@ -8715,6 +8799,8 @@ snapshots:
       is-promise: 4.0.0
       parseurl: 1.3.3
       path-to-regexp: 8.4.2
+    transitivePeerDependencies:
+      - supports-color
 
   run-applescript@7.1.0: {}
 
@@ -8761,6 +8847,8 @@ snapshots:
       on-finished: 2.4.2
       range-parser: 1.2.1
       statuses: 2.0.2
+    transitivePeerDependencies:
+      - supports-color
 
   send@1.2.1(supports-color@7.2.0):
     dependencies:
@@ -8775,6 +8863,8 @@ snapshots:
       on-finished: 2.4.2
       range-parser: 1.3.0
       statuses: 2.0.2
+    transitivePeerDependencies:
+      - supports-color
 
   serve-static@1.16.3(supports-color@7.2.0):
     dependencies:
@@ -8782,6 +8872,8 @@ snapshots:
       escape-html: 1.0.3
       parseurl: 1.3.3
       send: 0.19.2(supports-color@7.2.0)
+    transitivePeerDependencies:
+      - supports-color
 
   serve-static@2.2.1(supports-color@7.2.0):
     dependencies:
@@ -8789,6 +8881,8 @@ snapshots:
       escape-html: 1.0.3
       parseurl: 1.3.3
       send: 1.2.1(supports-color@7.2.0)
+    transitivePeerDependencies:
+      - supports-color
 
   set-cookie-parser@2.7.3: {}
 
@@ -9263,13 +9357,18 @@ snapshots:
       pathe: 2.0.3
       vite: 6.4.6(@types/node@24.19.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)
     transitivePeerDependencies:
+      - '@types/node'
+      - jiti
       - less
+      - lightningcss
       - sass
       - sass-embedded
       - stylus
       - sugarss
+      - supports-color
       - terser
       - tsx
+      - yaml
 
   vite-plugin-inspect@11.4.1(vite@6.4.6(@types/node@24.19.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)):
     dependencies:
@@ -9298,7 +9397,10 @@ snapshots:
       vite: 8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1)
     transitivePeerDependencies:
       - '@devframes/agentic'
+      - cac
+      - crossws
       - ocache
+      - srvx
 
   vite-plugin-inspect@12.1.0(cac@7.1.1)(crossws@0.4.17(srvx@1.0.8))(srvx@1.0.8)(vite@8.3.8(@types/node@26.6.7)(jiti@2.7.0)(yaml@2.9.1)):
     dependencies:
@@ -9314,7 +9416,10 @@ snapshots:
       vite: 8.3.8(@types/node@26.6.7)(jiti@2.7.0)(yaml@2.9.1)
     transitivePeerDependencies:
       - '@devframes/agentic'
+      - cac
+      - crossws
       - ocache
+      - srvx
 
   vite-tsconfig-paths@6.1.1(supports-color@7.2.0)(typescript@5.9.3)(vite@6.4.6(@types/node@24.19.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)):
     dependencies:
@@ -9322,6 +9427,9 @@ snapshots:
       globrex: 0.1.2
       tsconfck: 3.1.6(typescript@5.9.3)
       vite: 6.4.6(@types/node@24.19.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)
+    transitivePeerDependencies:
+      - supports-color
+      - typescript
 
   vite-tsconfig-paths@6.1.1(supports-color@7.2.0)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.7)(jiti@2.7.0)(yaml@2.9.1)):
     dependencies:
@@ -9329,6 +9437,9 @@ snapshots:
       globrex: 0.1.2
       tsconfck: 3.1.6(typescript@7.0.2)
       vite: 8.3.8(@types/node@26.6.7)(jiti@2.7.0)(yaml@2.9.1)
+    transitivePeerDependencies:
+      - supports-color
+      - typescript
 
   vite@5.4.21(@types/node@18.0.0)(lightningcss@1.33.0):
     dependencies:

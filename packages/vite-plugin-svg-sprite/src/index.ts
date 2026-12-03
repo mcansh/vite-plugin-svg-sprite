@@ -13,6 +13,7 @@ const PLUGIN_NAME = "@mcansh/vite-plugin-svg-sprite"
 
 const virtualModuleId = `virtual:${PLUGIN_NAME}`
 const resolvedVirtualModuleId = "\0" + virtualModuleId
+const symbolMarker = "~vite-svg-sprite:"
 
 const js = String.raw
 
@@ -36,6 +37,7 @@ type ClientBuildRecord = {
   outDir: string
   spriteFileName: string
   symbolIds: Array<string>
+  symbolOwners?: Array<[string, string]>
 }
 
 type SpriteIcon = {
@@ -58,7 +60,7 @@ type BuildState = {
   /** output file name -> content with the sprite url replaced */
   rewrites: Map<string, string>
 } & (
-  | { kind: "client"; sprite: EmittedSprite; symbolIds: Array<string> }
+  | { kind: "client"; sprite: EmittedSprite; symbolOwners: Array<[string, string]> }
   | { kind: "server-standalone"; sprite: EmittedSprite }
   | { kind: "server-reuses-client"; client: ClientBuildRecord }
   | { kind: "server-extends-client"; client: ClientBuildRecord; sprite: EmittedSprite }
@@ -68,11 +70,11 @@ function planSprite(
   isServer: boolean,
   icons: Array<[string, string]>,
   client: ClientBuildRecord | null,
+  covered: Set<string>,
 ): BuildMode {
   if (!isServer) return { kind: "client", icons }
   if (!client) return { kind: "server-standalone", icons }
 
-  let covered = new Set(client.symbolIds)
   let extra = icons.filter(([symbolId]) => !covered.has(symbolId))
   if (extra.length === 0) return { kind: "server-reuses-client", client }
 
@@ -123,7 +125,15 @@ function isClientBuildRecord(value: unknown): value is ClientBuildRecord {
     typeof value.spriteFileName === "string" &&
     "symbolIds" in value &&
     Array.isArray(value.symbolIds) &&
-    value.symbolIds.every((symbolId) => typeof symbolId === "string")
+    value.symbolIds.every((symbolId) => typeof symbolId === "string") &&
+    (!("symbolOwners" in value) ||
+      (Array.isArray(value.symbolOwners) &&
+        value.symbolOwners.every(
+          (entry) =>
+            Array.isArray(entry) &&
+            entry.length === 2 &&
+            entry.every((part) => typeof part === "string"),
+        )))
   )
 }
 /* oxlint-enable anti-slop/no-unknown-parameters, anti-slop/no-runtime-typeof */
@@ -182,6 +192,10 @@ function readSymbolId(
   return unknownId.exec(content)?.[0]
 }
 
+function duplicateSymbolWarning(symbolId: string, id: string, owner: string) {
+  return `[${PLUGIN_NAME}] duplicate symbol id "${symbolId}" for ${id} and ${owner}`
+}
+
 export function svgSprite(configOptions?: Config): Array<Plugin> {
   let config: ResolvedConfig
   let options: Required<Config> = {
@@ -206,8 +220,9 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
     ...options.svgstoreOptions,
   }
 
-  // every icon seen so far, used by the dev server
+  // Every icon and its original owner seen so far by the dev server.
   let icons = new Map<string, string>()
+  let devSymbolOwners = new Map<string, string>()
   // state handed from generateBundle to writeBundle, keyed by outDir
   let builds = new Map<string, BuildState>()
 
@@ -289,21 +304,16 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
     return { ...record, symbolIds }
   }
 
-  async function addIconToSprite(id: string): Promise<SpriteIcon> {
+  async function readIcon(id: string): Promise<SpriteIcon> {
     let content = await fse.readFile(id, "utf-8")
-
-    let basename = path.basename(id, ".svg")
-    let symbolId = options.symbolId
-    if (options.symbolId.includes("[name]")) {
-      symbolId = symbolId.replace("[name]", basename)
-    }
-    if (options.symbolId.includes("[hash]")) {
-      let pathHash = createHash("sha512").update(id).digest("hex")
-      symbolId = symbolId.replace("[hash]", pathHash)
-    }
-
-    icons.set(symbolId, content)
-
+    let replaced = new Set<string>()
+    let symbolId = options.symbolId.replace(/\[(?:name|hash)\]/g, (token) => {
+      if (replaced.has(token)) return token
+      replaced.add(token)
+      return token === "[name]"
+        ? path.basename(id, ".svg")
+        : createHash("sha512").update(id).digest("hex")
+    })
     return { symbolId, content }
   }
 
@@ -342,16 +352,21 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
     resolveFileName: (symbolId: string | undefined) => string,
     relative: boolean,
   ) {
-    let placeholder = getSpriteUrlPlaceholder()
+    let placeholder = getSpriteUrlPlaceholder().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    let spriteUrl = new RegExp(`${placeholder}(?:${symbolMarker}([\\w-]*)~(?=#))?`, "g")
     let base = config.base === "./" ? "/" : config.base
     let knownIdLengths = Array.from(new Set(Array.from(knownIds, (id) => id.length))).sort(
       (a, b) => b - a,
     )
 
-    // only the url is replaced, whatever follows it is left as written
+    // The SSR marker identifies generated imports even if the bundler changes the
+    // fragment's JS escaping. The fragment is kept verbatim in the output code.
     return (content: string, chunkFileName: string) =>
-      content.replaceAll(placeholder, (url: string, index: number) => {
-        let symbolId = readSymbolId(content, index + url.length, knownIds, knownIdLengths)
+      content.replaceAll(spriteUrl, (url: string, encodedId: string | undefined, index: number) => {
+        let symbolId =
+          encodedId === undefined
+            ? readSymbolId(content, index + url.length, knownIds, knownIdLengths)
+            : Buffer.from(encodedId, "base64url").toString("utf16le")
         let fileName = resolveFileName(symbolId)
         if (relative) return path.posix.relative(path.posix.dirname(chunkFileName), fileName)
         return spriteAssetUrl(base, fileName)
@@ -395,11 +410,21 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
 
       async transform(_code, id) {
         if (svgRegex.test(id)) {
-          let icon = await addIconToSprite(id)
+          let icon = await readIcon(id)
+          let spriteUrl = getSpriteUrlPlaceholder()
+          if (config.command === "serve") {
+            let owner = devSymbolOwners.get(icon.symbolId)
+            if (owner === undefined) devSymbolOwners.set(icon.symbolId, id)
+            else if (owner !== id) this.warn(duplicateSymbolWarning(icon.symbolId, id, owner))
+            icons.set(icon.symbolId, icon.content)
+          } else if (getBuildTarget(this.environment).isServer) {
+            spriteUrl += `${symbolMarker}${Buffer.from(icon.symbolId, "utf16le").toString("base64url")}~`
+          }
+
           let fragment = `#${icon.symbolId}`
           let code = usesRelativeSpriteUrl(this.environment)
             ? js`import spriteUrl from ${JSON.stringify(virtualModuleId)}; export default spriteUrl + ${JSON.stringify(fragment)};`
-            : js`export default ${JSON.stringify(getSpriteUrlPlaceholder() + fragment)};`
+            : js`export default ${JSON.stringify(spriteUrl + fragment)};`
 
           return {
             code,
@@ -412,13 +437,16 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
       async generateBundle(_, bundle) {
         let { isServer, outDir } = getBuildTarget(this.environment)
 
-        let buildIcons = new Map<string, string>()
+        let buildIcons = new Map<string, { moduleId: string; content: string }>()
         // The current module graph includes imports used only to register
         // icons, even when tree shaking removes them from the output chunks.
         for (let moduleId of this.getModuleIds()) {
           if (!svgRegex.test(moduleId)) continue
           let icon: SpriteIcon | undefined = this.getModuleInfo(moduleId)?.meta[PLUGIN_NAME]
-          if (icon) buildIcons.set(icon.symbolId, icon.content)
+          if (!icon) continue
+          let owner = buildIcons.get(icon.symbolId)?.moduleId
+          if (owner !== undefined) this.warn(duplicateSymbolWarning(icon.symbolId, moduleId, owner))
+          buildIcons.set(icon.symbolId, { moduleId, content: icon.content })
         }
 
         // The client is built before the server, so its sprite can't contain
@@ -427,7 +455,17 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
         // emits a second sprite with the rest, which is copied into the
         // client build in writeBundle.
         let client = isServer ? await readClientBuildRecord() : null
-        let plan = planSprite(isServer, Array.from(buildIcons), client)
+        let covered = new Set(client?.symbolIds)
+        let clientOwners = new Map(client?.symbolOwners)
+        for (let [symbolId, { moduleId }] of buildIcons) {
+          let owner = clientOwners.get(symbolId)
+          if (covered.has(symbolId) && owner !== undefined && owner !== moduleId) {
+            this.warn(duplicateSymbolWarning(symbolId, moduleId, owner))
+            covered.delete(symbolId)
+          }
+        }
+        let entries = Array.from(buildIcons, ([id, icon]): [string, string] => [id, icon.content])
+        let plan = planSprite(isServer, entries, client, covered)
         let knownIds = new Set(buildIcons.keys())
         if (plan.kind === "server-reuses-client" || plan.kind === "server-extends-client") {
           for (let symbolId of plan.client.symbolIds) knownIds.add(symbolId)
@@ -451,7 +489,6 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
           let fileName = this.getFileName(referenceId)
           let sprite = { fileName }
           if (plan.kind === "server-extends-client") {
-            let covered = new Set(plan.client.symbolIds)
             state = {
               kind: "server-extends-client",
               client: plan.client,
@@ -470,7 +507,7 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
             state = {
               kind: "client",
               sprite,
-              symbolIds: Array.from(buildIcons.keys()),
+              symbolOwners: Array.from(buildIcons, ([id, icon]) => [id, icon.moduleId]),
               rewrite: createSpriteUrlRewriter(knownIds, () => fileName, relative),
               rewrites: new Map(),
             }
@@ -524,7 +561,8 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
             root: config.root,
             outDir,
             spriteFileName: build.sprite.fileName,
-            symbolIds: build.symbolIds,
+            symbolIds: build.symbolOwners.map(([id]) => id),
+            symbolOwners: build.symbolOwners,
           }
           await fse.outputJson(getClientBuildRecordPath(), record)
           return
