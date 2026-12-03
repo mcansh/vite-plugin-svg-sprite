@@ -24,10 +24,15 @@ async function main() {
   })
   let sprite = result.output.find((file) => file.type === "asset" && file.fileName.endsWith(".svg"))
   assert.ok(sprite, "Vite emitted an SVG sprite")
-  let symbolId = `icon-icon-${createHash("sha512").update(icon).digest("hex")}`
+  let symbolId = `icon-icon-${createHash("sha512").update("icon.svg").digest("hex").slice(0, 8)}`
   assert.ok(
     String(sprite.source).includes(`id="${symbolId}"`),
     "the sprite contains the expected symbol",
+  )
+  let chunk = result.output.find((file) => file.type === "chunk" && file.isEntry)
+  assert.ok(
+    chunk?.code.includes(`/${sprite.fileName}#${symbolId}`),
+    "the import points to the sprite",
   )
   let esmPlugin = await import("@mcansh/vite-plugin-svg-sprite")
   assert.equal(esmPlugin.svgSprite.name, "svgSprite")
