@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto"
 import * as fs from "node:fs/promises"
 import path from "node:path"
 
+import * as csstree from "css-tree"
 import * as svgo from "svgo"
 import type { Options as SVGStoreOptions } from "svgstore"
 import svgstore from "svgstore"
@@ -200,6 +201,113 @@ function duplicateSymbolWarning(symbolId: string, id: string, owner: string) {
   return `[${PLUGIN_NAME}] duplicate symbol id "${symbolId}" for ${id} and ${owner}`
 }
 
+/**
+ * Spells out every character other than an ASCII letter, digit or `-` as `_<hex code point>_`, and
+ * with `start` a first character that can't start an id. `_` only ever starts one of those, so
+ * `__` can join two encoded names without two different pairs giving the same result.
+ */
+function encodeName(name: string, start = false) {
+  return name.replace(
+    start ? /^[^A-Za-z]|[^A-Za-z0-9-]/gu : /[^A-Za-z0-9-]/gu,
+    (character) => `_${character.codePointAt(0)?.toString(16)}_`,
+  )
+}
+
+// attributes that hold a space separated list of ids
+const idListAttributes = new Set([
+  "aria-activedescendant",
+  "aria-controls",
+  "aria-describedby",
+  "aria-details",
+  "aria-errormessage",
+  "aria-flowto",
+  "aria-labelledby",
+  "aria-owns",
+])
+
+// `url(#id)`, with the whitespace and quotes CSS allows around the fragment
+const fragmentUrl = /\burl\(\s*(?:(["'])#(.*?)\1|#([^\s"'()\\]*))\s*\)/giu
+
+/**
+ * Renames every id and class name in an icon to `<symbol id>__<name>`, both spelled out with
+ * `encodeName`, along with the references to them (`href`, `url()` in attributes, `style` and
+ * `<style>`, aria id lists, `begin` and `end`, and id, class and attribute selectors), so icons
+ * can't use each other's.
+ */
+function prefixIds(symbolId: string, content: string) {
+  let prefix = `${encodeName(symbolId, true)}__`
+  let rename = (name: string) => prefix + encodeName(name)
+
+  // `$=` and `*=` can match the middle of a name, which doesn't start with the prefix
+  let renameSelectorValue = (matcher: string | null, value: string) =>
+    value.replace(/\S+/g, (name, index: number) =>
+      index === 0 && (matcher === "$=" || matcher === "*=") ? encodeName(name) : rename(name),
+    )
+
+  let renameStyle = (css: string) => {
+    let ast = csstree.parse(css, { parseValue: true, parseCustomProperty: false })
+    csstree.walk(ast, (node) => {
+      if (node.type === "IdSelector" || node.type === "ClassSelector") {
+        node.name = rename(node.name)
+      } else if (
+        node.type === "AttributeSelector" &&
+        (node.name.name === "id" || node.name.name === "class") &&
+        node.value
+      ) {
+        let value = node.value.type === "String" ? node.value.value : node.value.name
+        node.value = { type: "String", value: renameSelectorValue(node.matcher, value) }
+      } else if (node.type === "Url" && node.value.startsWith("#")) {
+        node.value = `#${rename(node.value.slice(1))}`
+      }
+    })
+    return csstree.generate(ast)
+  }
+
+  let renameAttribute = (name: string, value: string) => {
+    if (name === "id") return value && rename(value)
+    if (name === "class") return value.replace(/\S+/g, (className) => rename(className))
+    if (name === "href" || name === "xlink:href") {
+      return value.length > 1 && value.startsWith("#") ? `#${rename(value.slice(1))}` : value
+    }
+    if (idListAttributes.has(name)) return value.replace(/\S+/g, (id) => rename(id))
+    if (name === "begin" || name === "end") {
+      // `id.begin`, `id.end`, `id.click`... in a `;` separated list
+      return value.replace(
+        /(^|;)(\s*)([A-Za-z_]\w*)\.(?=[A-Za-z])/g,
+        (_, separator: string, space: string, id: string) => `${separator}${space}${rename(id)}.`,
+      )
+    }
+    return value.replace(fragmentUrl, (url, _quote, quoted?: string, unquoted?: string) => {
+      let id = quoted ?? unquoted
+      return id ? `url(#${rename(id)})` : url
+    })
+  }
+
+  return svgo.optimize(content, {
+    plugins: [
+      {
+        name: "prefixIconIds",
+        fn: () => ({
+          element: {
+            enter(node) {
+              if (node.name === "style") {
+                for (let child of node.children) {
+                  if (child.type === "text" || child.type === "cdata") {
+                    child.value = renameStyle(child.value)
+                  }
+                }
+              }
+              for (let [name, value] of Object.entries(node.attributes)) {
+                node.attributes[name] = renameAttribute(name, value)
+              }
+            },
+          },
+        }),
+      },
+    ],
+  }).data
+}
+
 export function svgSprite(configOptions?: Config): Array<Plugin> {
   let config: ResolvedConfig
   let options: Required<Config> = {
@@ -219,9 +327,10 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
   }
 
   let svgstoreOptions: SVGStoreOptions = {
-    renameDefs: true,
     copyAttrs: DEFAULT_COPY_ATTRS,
     ...options.svgstoreOptions,
+    // renderSprite prefixes every id, renaming them again would break the references
+    renameDefs: false,
   }
 
   // Every icon and its original owner seen so far by the dev server.
@@ -371,7 +480,7 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
     let sorted = Array.from(entries).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
 
     for (let [id, content] of sorted) {
-      store.add(id, content)
+      store.add(id, prefixIds(id, content))
     }
 
     let optimized = svgo.optimize(store.toString(), {

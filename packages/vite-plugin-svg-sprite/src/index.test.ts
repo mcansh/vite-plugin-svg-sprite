@@ -91,6 +91,186 @@ test("build includes icons from side-effect imports and unused eager SVG globs",
   assert.match(sprite, /id="icon-eager"/)
 })
 
+const gradient = (id: string, color: string) =>
+  `<linearGradient id="${id}"><stop stop-color="${color}"/><stop offset="1" stop-color="#fff"/></linearGradient>`
+
+const iconsWithReferences = {
+  "a stroke gradient resolves": {
+    "stroke.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><defs>${gradient("g", "red")}</defs><path d="M2 2 22 22" stroke="url(#g)" stroke-width="4"/></svg>`,
+  },
+  "a clip-path, mask and filter resolve": {
+    "masked.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><defs><clipPath id="c"><rect width="20" height="20"/></clipPath><mask id="m"><rect width="12" height="24" fill="white"/></mask><filter id="f"><feGaussianBlur stdDeviation="1"/></filter></defs><g clip-path="url(#c)"><rect width="24" height="24" fill="green" mask="url(#m)"/><circle cx="12" cy="12" r="5" filter="url(#f)"/></g></svg>`,
+  },
+  "a url() in a style attribute resolves": {
+    "styled.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><defs>${gradient("g", "green")}</defs><rect width="24" height="24" style="fill:url(#g)"/></svg>`,
+  },
+  "icons don't share an id outside <defs>": {
+    "one.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${gradient("a", "red")}<rect width="24" height="24" fill="url(#a)"/></svg>`,
+    "two.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${gradient("a", "blue")}<rect width="24" height="24" fill="url(#a)"/></svg>`,
+  },
+  "icons don't share a class": {
+    "red.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><style>.cls-1{fill:red}</style><rect class="cls-1" width="12" height="24"/><rect class="cls-1" x="12" width="12" height="24"/></svg>`,
+    "blue.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><style>.cls-1{fill:#00f}</style><rect class="cls-1" width="12" height="24"/><rect class="cls-1" x="12" width="12" height="24"/></svg>`,
+  },
+  "icons named with spaces and dots get valid ids and classes": {
+    "arrow left.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><style>.cls-1{fill:url(#g)}</style>${gradient("g", "red")}<rect class="cls-1" width="12" height="24"/><rect class="cls-1" x="12" width="12" height="24"/></svg>`,
+    "arrow.left.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><style>.cls-1{fill:url(#g)}</style>${gradient("g", "blue")}<rect class="cls-1" width="12" height="24"/><rect class="cls-1" x="12" width="12" height="24"/></svg>`,
+  },
+  "icons whose names would join to the same id keep their own": {
+    "arrow left.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${gradient("paint", "red")}<rect width="24" height="24" fill="url(#paint)"/></svg>`,
+    "arrow_20_left.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${gradient("paint", "blue")}<rect width="24" height="24" fill="url(#paint)"/></svg>`,
+    "a.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${gradient("b_paint", "red")}<rect width="24" height="24" fill="url(#b_paint)"/></svg>`,
+    "a_b.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${gradient("paint", "blue")}<rect width="24" height="24" fill="url(#paint)"/></svg>`,
+    "example.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${gradient("paint", "red")}${gradient("icon-example_paint", "blue")}<rect width="12" height="24" fill="url(#paint)"/><rect x="12" width="12" height="24" fill="url(#icon-example_paint)"/></svg>`,
+  },
+  "aria id references resolve": {
+    "labelled.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" role="img" aria-labelledby="label extra" aria-describedby="desc"><title id="label">Label</title><desc id="desc">Description</desc><text id="extra">Extra</text><rect width="24" height="24" aria-labelledby=" extra  label "/></svg>`,
+  },
+  "attribute selectors match the classes and ids they styled": {
+    // each selector matches twice, so svgo can't inline it
+    "accent.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><style>[class~="accent"]{fill:red}[id^=dot]{fill:green}rect[class="a b"]{stroke:blue}[class$="-1"]{stroke-width:2}</style><rect class="accent" width="12" height="12"/><rect class="accent" y="12" width="12" height="12"/><circle id="dot-1" cx="18" cy="6" r="4"/><circle id="dot-2" cx="18" cy="18" r="4"/><rect class="a b" width="4" height="4"/><rect class="a b" y="4" width="4" height="4"/><rect class="cls-1" y="8" width="4" height="4"/><rect class="b-1" y="12" width="4" height="4"/></svg>`,
+  },
+  "url() with whitespace and quotes resolves": {
+    "spaced.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${gradient("paint", "red")}${gradient("stroke", "blue")}<rect width="12" height="24" style="fill:url( #paint )"/><rect x="12" width="12" height="24" fill="url( '#paint' )" style="stroke: URL( &quot;#stroke&quot; )"/><path d="M0 0h24" stroke="url(&#9;#stroke&#10;)"/></svg>`,
+  },
+} satisfies Record<string, Record<string, string>>
+
+const cssIdentifier = /^-?[A-Za-z_][\w-]*$/
+
+/**
+ * Checks that the references in each icon resolve, and that no id or class
+ * name is shared with another icon.
+ */
+function assertIconsAreSelfContained(sprite: string, icons: Record<string, string>) {
+  let symbols = Array.from(
+    sprite.matchAll(/<symbol\b[^>]*?\sid="([^"]+)"[^>]*>([\s\S]*?)<\/symbol>/g),
+  )
+  let symbolIds = symbols.map((symbol) => symbol[1] ?? "")
+  assert.deepEqual(
+    [...symbolIds].sort(),
+    Object.keys(icons)
+      .map((file) => `icon-${path.basename(file, ".svg")}`)
+      .sort(),
+  )
+
+  let ids = Array.from(sprite.matchAll(/\sid="([^"]+)"/g), (match) => match[1] ?? "")
+  assert.deepEqual(ids, Array.from(new Set(ids)), "an id is used twice")
+  for (let id of ids) {
+    if (!symbolIds.includes(id)) assert.match(id, cssIdentifier)
+  }
+
+  let idOwners = new Map<string, string>()
+  let classOwners = new Map<string, string>()
+  function own(owners: Map<string, string>, name: string, symbolId: string) {
+    let owner = owners.get(name) ?? symbolId
+    assert.equal(owner, symbolId, `${name} is used by ${owner} and ${symbolId}`)
+    owners.set(name, symbolId)
+  }
+
+  for (let [symbol = "", symbolId = "", body = ""] of symbols) {
+    let references = Array.from(
+      body.matchAll(/url\(#([^)]+)\)|href="#([^"]+)"/g),
+      (match) => match[1] ?? match[2] ?? "",
+    )
+    assert.equal(
+      references.filter(Boolean).length,
+      body.split(/url\(|href="#/i).length - 1,
+      `${symbolId} has a reference that wasn't parsed`,
+    )
+    // aria id references on the symbol (copied from the icon's <svg>) and in it
+    for (let [, list = ""] of symbol.matchAll(/\saria-(?:labelledby|describedby)="([^"]*)"/g)) {
+      references.push(...list.split(/\s+/).filter(Boolean))
+    }
+    for (let id of references) {
+      assert.ok(ids.includes(id), `${symbolId} references #${id}, which doesn't exist`)
+      own(idOwners, `#${id}`, symbolId)
+    }
+
+    for (let [, classes = ""] of body.matchAll(/\sclass="([^"]+)"/g)) {
+      for (let className of classes.split(/\s+/)) {
+        assert.match(className, cssIdentifier)
+        own(classOwners, className, symbolId)
+      }
+    }
+  }
+
+  // the styles of all icons end up in one sheet
+  let attributeSelector = /\[(class|id)([~|^$*]?=)"?([^"\]]*)"?\]/g
+  let attributeSelectors = 0
+  for (let [, style = ""] of sprite.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)) {
+    let css = style.replaceAll("&quot;", '"')
+    for (let [, className = ""] of css.matchAll(/\.([^\s{},.:#[>+~]+)/g)) {
+      assert.ok(classOwners.has(className), `.${className} is not used by any icon`)
+    }
+    for (let [, id = ""] of css.matchAll(/url\(#([^)]+)\)/g)) {
+      assert.ok(ids.includes(id), `a style references #${id}, which doesn't exist`)
+    }
+    for (let [, name, matcher, value = ""] of css.matchAll(attributeSelector)) {
+      attributeSelectors++
+      let names = name === "id" ? ids : Array.from(classOwners.keys())
+      let tokens = value.split(/\s+/)
+      assert.ok(
+        tokens.every((token) =>
+          names.some((n) =>
+            matcher === "^="
+              ? n.startsWith(token)
+              : matcher === "$="
+                ? n.endsWith(token)
+                : n === token,
+          ),
+        ),
+        `[${name}${matcher}${value}] doesn't match any ${name}`,
+      )
+    }
+  }
+  assert.equal(
+    attributeSelectors,
+    Object.values(icons).join("").match(attributeSelector)?.length ?? 0,
+    "an attribute selector was dropped",
+  )
+}
+
+for (let [name, icons] of Object.entries(iconsWithReferences)) {
+  let imports = Object.keys(icons)
+    .map((file) => `import ${JSON.stringify(`./${file}`)};`)
+    .join("\n")
+
+  test(`${name} in the build sprite`, async (t) => {
+    let { config, readSprite } = await createFixture(t, { ...icons, "entry.js": imports })
+    await build(config)
+    assertIconsAreSelfContained(await readSprite(), icons)
+  })
+
+  test(`${name} in the dev sprite`, async (t) => {
+    let { config } = await createFixture(t, { ...icons, "entry.js": imports })
+    let server = await createServer({ ...config, server: { host: "127.0.0.1", port: 0 } })
+    t.after(() => server.close())
+    await server.listen()
+    for (let file of Object.keys(icons)) {
+      await server.transformRequest(`/${file}`)
+    }
+
+    let response = await fetch(new URL("/assets/sprite.svg", server.resolvedUrls?.local[0]))
+    assertIconsAreSelfContained(await response.text(), icons)
+  })
+}
+
+test("an explicit renameDefs doesn't prefix ids twice", async (t) => {
+  let icons = iconsWithReferences["a stroke gradient resolves"]
+  let { config, readSprite } = await createFixture(t, {
+    ...icons,
+    "entry.js": 'import "./stroke.svg";',
+  })
+  await build({
+    ...config,
+    plugins: svgSprite({ symbolId: "icon-[name]", svgstoreOptions: { renameDefs: true } }),
+  })
+
+  let sprite = await readSprite()
+  assertIconsAreSelfContained(sprite, icons)
+  assert.match(sprite, /id="icon-stroke__g"/)
+})
+
 test("an external SVG stays out of its environment's sprite", async (t) => {
   let { config, readSprite, writeEntry } = await createFixture(t, {
     "kept.svg": svg,

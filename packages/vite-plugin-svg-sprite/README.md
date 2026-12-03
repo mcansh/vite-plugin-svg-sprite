@@ -85,7 +85,7 @@ An absolute URL such as `https://app.example.com/static/` works when the page an
 
 `symbolId` accepts `[name]` and `[hash]`. `[name]` is the SVG file name without `.svg`, copied literally, so a `$` in the name stays. `$&` does not expand. `[hash]` is a prefix of the SHA-512 hex digest of the icon path relative to the Vite root, with POSIX separators. The prefix is 8 characters, and longer only when that is what keeps every id in the sprite unique. The plugin replaces the first `[name]` and the first `[hash]`. Symbols are sorted by Unicode code unit, so the sprite does not change under another locale. These ids differ from 0.7.2 and earlier, which hashed the absolute path and used the full digest. A rebuild from another directory now matches. The generated module escapes the URL, so a file name may contain quotes. When two files produce the same symbol id, the plugin logs a warning.
 
-`svgstoreOptions` is applied on top of `{ renameDefs: true, copyAttrs: DEFAULT_COPY_ATTRS }`. `DEFAULT_COPY_ATTRS` lists `fill`, `stroke`, `stroke-width`, `stroke-linecap`, `stroke-linejoin`, `stroke-dasharray`, and `stroke-dashoffset`. If you set `copyAttrs`, your array replaces that list. Spread `DEFAULT_COPY_ATTRS` when you still want those attributes. svgstore always copies `viewBox`, `aria-labelledby`, and `role`. The published package ships those svgstore types, so fields such as `copyAttrs` are typed.
+`svgstoreOptions` is applied on top of `{ copyAttrs: DEFAULT_COPY_ATTRS }`. `DEFAULT_COPY_ATTRS` lists `fill`, `stroke`, `stroke-width`, `stroke-linecap`, `stroke-linejoin`, `stroke-dasharray`, and `stroke-dashoffset`. If you set `copyAttrs`, your array replaces that list. Spread `DEFAULT_COPY_ATTRS` when you still want those attributes. svgstore always copies `viewBox`, `aria-labelledby`, and `role`. The published package ships those svgstore types, so fields such as `copyAttrs` are typed.
 
 ```ts
 import { DEFAULT_COPY_ATTRS, svgSprite } from "@mcansh/vite-plugin-svg-sprite"
@@ -98,6 +98,8 @@ svgSprite({
   },
 })
 ```
+
+The plugin renames every id and class name in an icon to its symbol id and the name joined by `__`. It updates the references to them: `href`, `url()` in attributes, `style` attributes, and `<style>` elements, `aria-labelledby`, `aria-describedby` and the other ARIA id lists, `begin` and `end`, and id, class, and `[id]` or `[class]` attribute selectors. Icons can't use each other's gradients, clip paths, masks, filters, or styles. With `symbolId: "icon-[name]"`, `id="g"` in `arrow.svg` becomes `id="icon-arrow__g"`. Both parts spell out every character other than an ASCII letter, digit, or `-` as its hex code point between underscores, so two icons or two names never get the same id: `id="my_g"` in `arrow left.svg` becomes `id="icon-arrow_20_left__my_5f_g"`. svgstore's `renameDefs` is always turned off: it only renamed ids in `<defs>` and only updated `fill` and `<use>` references, and it would rename the prefixed ids again.
 
 When `logging` is `true`, the plugin warns that the option is deprecated.
 
