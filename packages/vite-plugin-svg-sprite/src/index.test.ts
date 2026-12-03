@@ -235,7 +235,9 @@ test(
 function buildEntry(
   root: string,
   name: string,
-  options: Pick<InlineConfig, "cacheDir" | "customLogger" | "plugins"> & { assetsDir?: string } = {},
+  options: Pick<InlineConfig, "cacheDir" | "customLogger" | "plugins"> & {
+    assetsDir?: string
+  } = {},
 ) {
   let { assetsDir = "assets", ...extra } = options
   return build({
