@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto"
+import { createHash, randomUUID } from "node:crypto"
 import path from "node:path"
 
 import fse from "fs-extra"
@@ -6,7 +6,7 @@ import * as svgo from "svgo"
 import type { Options as SVGStoreOptions } from "svgstore"
 import svgstore from "svgstore"
 import type { Plugin, ResolvedConfig } from "vite"
-import { createLogger } from "vite"
+import { createLogger, normalizePath } from "vite"
 
 import { relativePosixPath, symbolDigest, uniqueHashPrefix } from "./symbol-id.ts"
 
@@ -219,9 +219,12 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
   }
 
   // Every icon and its original owner seen so far by the dev server.
-  let icons = new Map<string, string>()
+  // Content is keyed by file so a deleted file can leave the sprite.
   let devSymbolOwners = new Map<string, string>()
   let devIconsByPath = new Map<string, { digest: string; symbolId: string }>()
+  let devIcons = new Map<string, { symbolId: string; content: string }>()
+  let pendingDevReads = new Map<string, { count: number }>()
+  let devSprite: { body: string; etag: string } | undefined
   // state handed from generateBundle to writeBundle, keyed by outDir
   let builds = new Map<string, BuildState>()
 
@@ -314,6 +317,49 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
     })
   }
 
+  async function readDevIcon(id: string) {
+    let file = normalizePath(path.resolve(id))
+    let pending = pendingDevReads.get(file) ?? { count: 0 }
+    pendingDevReads.set(file, pending)
+    pending.count++
+    try {
+      let content = await fse.readFile(id, "utf-8")
+      let relativePath = relativePosixPath(config.root, id)
+      let digest = symbolDigest(relativePath)
+      let known = devIconsByPath.get(relativePath)
+      if (!known) {
+        let others = Array.from(devIconsByPath.values(), (entry) => entry.digest)
+        known = { digest, symbolId: symbolIdFor(id, uniqueHashPrefix(digest, others)) }
+        devIconsByPath.set(relativePath, known)
+      }
+      if (pendingDevReads.get(file) === pending) {
+        // Move this file to the end so the last transform wins when IDs collide.
+        devIcons.delete(file)
+        devIcons.set(file, { symbolId: known.symbolId, content })
+        devSprite = undefined
+      }
+      return { symbolId: known.symbolId, content }
+    } finally {
+      pending.count--
+      if (pending.count === 0 && pendingDevReads.get(file) === pending) {
+        pendingDevReads.delete(file)
+      }
+    }
+  }
+
+  function getDevSprite() {
+    if (!devSprite) {
+      let entries = new Map<string, string>()
+      for (let icon of devIcons.values()) entries.set(icon.symbolId, icon.content)
+      let body = renderSprite(entries)
+      devSprite = {
+        body,
+        etag: `"${createHash("sha256").update(body).digest("hex")}"`,
+      }
+    }
+    return devSprite
+  }
+
   function renderSprite(entries: Iterable<[string, string]>) {
     let store = svgstore(svgstoreOptions)
     let sorted = Array.from(entries).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
@@ -402,10 +448,10 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
 
       async transform(_code, id) {
         if (!svgRegex.test(id)) return
-        let content = await fse.readFile(id, "utf-8")
-        let relativePath = relativePosixPath(config.root, id)
-        let digest = symbolDigest(relativePath)
         if (config.command === "build") {
+          let content = await fse.readFile(id, "utf-8")
+          let relativePath = relativePosixPath(config.root, id)
+          let digest = symbolDigest(relativePath)
           let icon: SpriteIcon = { relativePath, digest, content }
           let marker = JSON.stringify(`__VITE_SVG_SPRITE_${digest}__`)
           let code = usesRelativeSpriteUrl(this.environment)
@@ -414,16 +460,10 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
           return { code, map: { mappings: "" }, meta: { [PLUGIN_NAME]: icon } }
         }
 
-        let icon = devIconsByPath.get(relativePath)
-        if (!icon) {
-          let others = Array.from(devIconsByPath.values(), (known) => known.digest)
-          icon = { digest, symbolId: symbolIdFor(id, uniqueHashPrefix(digest, others)) }
-          devIconsByPath.set(relativePath, icon)
-        }
+        let icon = await readDevIcon(id)
         let owner = devSymbolOwners.get(icon.symbolId)
         if (owner === undefined) devSymbolOwners.set(icon.symbolId, id)
         else if (owner !== id) this.warn(duplicateSymbolWarning(icon.symbolId, id, owner))
-        icons.set(icon.symbolId, content)
         let url = `${getSpriteUrlPlaceholder()}#${icon.symbolId}`
         return { code: js`export default ${JSON.stringify(url)};`, map: { mappings: "" } }
       },
@@ -632,13 +672,30 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
         return env.command === "serve"
       },
       configureServer(server) {
-        server.middlewares.use(async (req, res, next) => {
-          if (req.url === getSpriteUrlPlaceholder()) {
-            res.setHeader("Content-Type", "image/svg+xml")
-            return res.end(renderSprite(icons))
-          }
+        let watchCwd = server.config.server.watch?.cwd ?? process.cwd()
+        server.watcher.on("unlink", (file) => {
+          let key = normalizePath(path.resolve(watchCwd, file))
+          // Forget pending reads so completions from before unlink cannot publish.
+          pendingDevReads.delete(key)
+          if (devIcons.delete(key)) devSprite = undefined
+        })
 
-          return next()
+        server.middlewares.use((req, res, next) => {
+          let url = req.url?.split("?")[0]
+          if (url !== getSpriteUrlPlaceholder()) return next()
+
+          let sprite = getDevSprite()
+          res.setHeader("Content-Type", "image/svg+xml")
+          res.setHeader("ETag", sprite.etag)
+          let ifNoneMatch = [req.headers["if-none-match"]].flat().join(",").trim()
+          if (
+            ifNoneMatch === "*" ||
+            ifNoneMatch.split(",").some((part) => part.trim().replace(/^W\//, "") === sprite.etag)
+          ) {
+            res.statusCode = req.method === "GET" || req.method === "HEAD" ? 304 : 412
+            return res.end()
+          }
+          return res.end(sprite.body)
         })
       },
     },

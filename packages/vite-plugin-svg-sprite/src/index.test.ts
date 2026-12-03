@@ -1281,3 +1281,120 @@ test("en_US and sv_SE builds produce the same sprite", async (t) => {
   let swedish = await spriteFor("sv_SE.UTF-8")
   assert.deepEqual(english, swedish)
 })
+
+test("dev cache handles duplicate IDs and relative unlinks", { timeout: 10_000 }, async (t) => {
+  let { config } = await createFixture(t, {
+    "kept.svg": svg,
+    "gone.svg": svg,
+    "other/kept.svg": svg.replace("h1v1", "h1v3"),
+    "entry.js": `import "./kept.svg"; import "./gone.svg";`,
+  })
+  let server = await createServer({
+    ...config,
+    server: {
+      host: "127.0.0.1",
+      port: 0,
+      watch: { cwd: config.root, usePolling: true, interval: 30 },
+    },
+  })
+  t.after(() => server.close())
+  await server.listen()
+  await server.transformRequest("/kept.svg")
+  await server.transformRequest("/gone.svg")
+
+  let url = `http://127.0.0.1:${server.config.server.port}/assets/sprite.svg`
+  let first = await fetch(url)
+  let etag = first.headers.get("ETag")
+  let body = await first.text()
+  assert.equal(first.status, 200)
+  assert.match(body, /id="icon-kept"/)
+  assert.match(body, /id="icon-gone"/)
+  assert.ok(etag)
+
+  for (let method of ["GET", "HEAD"]) {
+    let cached = await fetch(url, { method, headers: { "If-None-Match": `"other", W/${etag}` } })
+    assert.equal(cached.status, 304)
+    assert.equal(await cached.text(), "")
+  }
+  let post = await fetch(url, { method: "POST", headers: { "If-None-Match": "*" } })
+  assert.equal(post.status, 412)
+
+  let again = await fetch(url)
+  assert.equal(await again.text(), body)
+
+  await server.transformRequest("/other/kept.svg")
+  let duplicate = await fetch(url)
+  let duplicateEtag = duplicate.headers.get("ETag")
+  assert.ok(duplicateEtag)
+  assert.match(await duplicate.text(), /h1v3/)
+
+  let keptPath = path.join(config.root, "kept.svg")
+  await fsp.writeFile(keptPath, svg.replace("h1v1", "h1v2"))
+  let keptModule = server.moduleGraph.getModuleById(keptPath)
+  if (keptModule) server.moduleGraph.invalidateModule(keptModule)
+  await server.transformRequest("/kept.svg")
+  let changed = await fetch(url, { headers: { "If-None-Match": duplicateEtag } })
+  assert.equal(changed.status, 200)
+  let changedBody = await changed.text()
+  assert.match(changedBody, /h1v2/)
+  assert.notEqual(changed.headers.get("ETag"), duplicateEtag)
+
+  let removed = new Promise<string>((resolve) => {
+    server.watcher.once("unlink", resolve)
+  })
+  await fsp.rm(path.join(config.root, "gone.svg"))
+  assert.equal(await removed, "gone.svg")
+  let after = await (await fetch(url)).text()
+  assert.match(after, /id="icon-kept"/)
+  assert.doesNotMatch(after, /id="icon-gone"/)
+})
+
+test("dev ignores an icon read that started before unlink", { timeout: 10_000 }, async (t) => {
+  let { config } = await createFixture(t, { "icon.svg": svg })
+  let server = await createServer({
+    ...config,
+    server: { host: "127.0.0.1", port: 0, watch: null },
+  })
+  t.after(() => server.close())
+  await server.listen()
+
+  let iconPath = path.join(config.root, "icon.svg")
+  let startRead = () => {}
+  let finishRead = () => {}
+  let readStarted = new Promise<void>((resolve) => {
+    startRead = resolve
+  })
+  let readFinished = new Promise<void>((resolve) => {
+    finishRead = resolve
+  })
+  let paused = false
+  t.mock.method(fse, "readFile", async (file: string, encoding: BufferEncoding) => {
+    let content = await fsp.readFile(file, encoding)
+    if (file === iconPath && !paused) {
+      paused = true
+      startRead()
+      await readFinished
+    }
+    return content
+  })
+
+  let oldTransform = server.transformRequest("/icon.svg")
+  let changedSvg = svg.replace("h1v1", "h1v2")
+  try {
+    await Promise.race([readStarted, oldTransform])
+    let iconModule = await server.moduleGraph.getModuleByUrl("/icon.svg")
+    assert.ok(iconModule)
+    await fsp.rm(iconPath)
+    server.watcher.emit("unlink", iconPath)
+    server.moduleGraph.invalidateModule(iconModule)
+    await fsp.writeFile(iconPath, changedSvg)
+    await server.transformRequest("/icon.svg")
+  } finally {
+    finishRead()
+    await oldTransform
+  }
+
+  let response = await fetch(`http://127.0.0.1:${server.config.server.port}/assets/sprite.svg`)
+  assert.equal(response.status, 200)
+  assert.match(await response.text(), /h1v2/)
+})

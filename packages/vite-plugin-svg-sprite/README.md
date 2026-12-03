@@ -75,6 +75,8 @@ By default, `clientLoader` runs on client navigations. To run it during initial 
 
 `spriteOutputName` is the file name Vite gives the sprite asset. During `vite dev`, the plugin serves the sprite at `/${assetsDir}/${spriteOutputName}`. The default `assetsDir` is `assets`. A production build can add Vite's asset hash to that file name.
 
+`vite dev` keeps that response until an icon is added, edited, or deleted, and sends an `ETag`. A matching `If-None-Match` gets `304`. Deleting an icon removes it from the dev sprite.
+
 A production build uses Vite's resolved `base`. `base: "/app/"` emits `/app/assets/sprite-[hash].svg`. With `base: "./"` or `base: ""`, client code resolves the sprite URL from the built JavaScript file, so it also works on nested pages. For server-rendered apps deployed under a subpath, use a rooted base such as `/app/` so the server can emit the public sprite URL.
 
 An absolute URL such as `https://app.example.com/static/` works when the page and the sprite share an origin. SVG `<use>` requires a same-origin sprite, including when a CDN sends CORS headers.
