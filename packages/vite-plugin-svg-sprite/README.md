@@ -75,6 +75,10 @@ By default, `clientLoader` runs on client navigations. To run it during initial 
 
 `spriteOutputName` is the file name Vite gives the sprite asset. During `vite dev`, the plugin serves the sprite at `/${assetsDir}/${spriteOutputName}`. The default `assetsDir` is `assets`. A production build can add Vite's asset hash to that file name.
 
+A production build uses Vite's resolved `base`. `base: "/app/"` emits `/app/assets/sprite-[hash].svg`. With `base: "./"` or `base: ""`, client code resolves the sprite URL from the built JavaScript file, so it also works on nested pages. For server-rendered apps deployed under a subpath, use a rooted base such as `/app/` so the server can emit the public sprite URL.
+
+An absolute URL such as `https://app.example.com/static/` works when the page and the sprite share an origin. SVG `<use>` requires a same-origin sprite, including when a CDN sends CORS headers.
+
 `symbolId` accepts `[name]` and `[hash]`. `[name]` is the SVG file name without `.svg`. `[hash]` is the SHA-512 hex digest of the module id. The plugin replaces the first `[name]` and the first `[hash]`.
 
 `svgstoreOptions` is applied on top of `{ renameDefs: true, copyAttrs: DEFAULT_COPY_ATTRS }`. `DEFAULT_COPY_ATTRS` lists `fill`, `stroke`, `stroke-width`, `stroke-linecap`, `stroke-linejoin`, `stroke-dasharray`, and `stroke-dashoffset`. If you set `copyAttrs`, your array replaces that list. Spread `DEFAULT_COPY_ATTRS` when you still want those attributes. svgstore always copies `viewBox`, `aria-labelledby`, and `role`. The published package ships those svgstore types, so fields such as `copyAttrs` are typed.
