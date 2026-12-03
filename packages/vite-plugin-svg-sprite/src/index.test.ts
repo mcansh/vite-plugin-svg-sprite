@@ -258,6 +258,58 @@ test("svgstore options still control root attributes and opt out of ID rewriting
   assert.doesNotMatch(output, /style=/)
 })
 
+test("eager and lazy SVG globs return sprite symbol URLs", async (t) => {
+  let { config, readSprite } = await createFixture(t, {
+    "entry.js": `
+      export let eager = import.meta.glob("./eager/*.svg", { eager: true, import: "default" })
+      let lazy = import.meta.glob("./lazy/*.svg", { import: "default" })
+      export let loadLazy = () => lazy["./lazy/arrow.svg"]()
+    `,
+    "eager/check.svg": svg,
+    "lazy/arrow.svg": svg,
+  })
+
+  await build({
+    ...config,
+    build: {
+      rollupOptions: {
+        ...config.build.rollupOptions,
+        preserveEntrySignatures: "strict",
+        output: {
+          ...config.build.rollupOptions.output,
+          entryFileNames: "entry.mjs",
+          chunkFileNames: "chunks/[name].mjs",
+        },
+      },
+    },
+  })
+
+  let built = await import(pathToFileURL(path.join(config.root, "dist/entry.mjs")).href)
+  assert.deepEqual({ ...built.eager }, { "./eager/check.svg": "/sprite.svg#icon-check" })
+  assert.equal(await built.loadLazy(), "/sprite.svg#icon-arrow")
+  let builtSprite = await readSprite()
+  assert.match(builtSprite, /<symbol\b[^>]*id="icon-check"/)
+  assert.match(builtSprite, /<symbol\b[^>]*id="icon-arrow"/)
+
+  let server = await createServer({
+    ...config,
+    server: { host: "127.0.0.1", port: 0, hmr: false, watch: null },
+  })
+  t.after(() => server.close())
+  await server.listen()
+
+  let dev = await server.ssrLoadModule("/entry.js")
+  assert.deepEqual({ ...dev.eager }, { "./eager/check.svg": "/assets/sprite.svg#icon-check" })
+  assert.equal(await dev.loadLazy(), "/assets/sprite.svg#icon-arrow")
+  let serverUrl = server.resolvedUrls?.local[0]
+  assert.ok(serverUrl)
+  let response = await fetch(new URL("/assets/sprite.svg", serverUrl))
+  assert.equal(response.status, 200)
+  let devSprite = await response.text()
+  assert.match(devSprite, /<symbol\b[^>]*id="icon-check"/)
+  assert.match(devSprite, /<symbol\b[^>]*id="icon-arrow"/)
+})
+
 test("an external SVG stays out of its environment's sprite", async (t) => {
   let { config, readSprite, writeEntry } = await createFixture(t, {
     "kept.svg": svg,
