@@ -1,5 +1,21 @@
 # @mcansh/vite-plugin-svg-sprite
 
+## 0.8.0
+
+### Minor Changes
+
+- 5c02321: Symbol ids changed. `[hash]` is now an 8 character prefix of the SHA-512 of the root-relative POSIX path, longer only when two icons in the sprite would otherwise collide. Sprite symbols are sorted by code unit. The same project built in another directory, or under another locale, produces the same sprite bytes and the same ids. Ids from 0.7.2 and earlier will not match.
+
+### Patch Changes
+
+- 22a5fc4: Cache the dev sprite until an icon is added, edited, or deleted. The response sends an ETag, and a matching If-None-Match returns 304. Deleting an icon removes it from the dev sprite.
+- b1c2dc9: Read and write sprite files with Node's `node:fs/promises`. `fs-extra` is no longer a dependency.
+- d79a15a: fix: don't fail when parallel server builds copy the same sprite, and point icons with spaces, parentheses, apostrophes or backticks in their names at the right sprite
+- d2c1847: Fix the CommonJS entry point by using Node's built-in SHA-512 hashing for SVG symbol IDs. Update `fs-extra` to 11.4 and remove the unused Chokidar dependency.
+- 5ffad2a: fix: reuse a client sprite only when its symbol elements contain the recorded ids, and replace a hashed sprite whose bytes no longer match
+- 5f19445: Escape generated icon modules so file names can contain quotes, copy `[name]` literally so `$` patterns stay, and warn when two files share a symbol id.
+- 37bb82c: Honor Vite's production base for same-origin sprite URLs, and resolve relative bases from the built client JavaScript so icons work on nested pages.
+
 ## 0.7.2
 
 ### Patch Changes
