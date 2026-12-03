@@ -7,6 +7,7 @@ import { test } from "node:test"
 import { pathToFileURL } from "node:url"
 
 import fse from "fs-extra"
+import { optimize, querySelectorAll } from "svgo"
 import type { InlineConfig } from "vite"
 import { build, createBuilder, createLogger } from "vite"
 
@@ -273,24 +274,20 @@ test("split client loaders return URLs for icons in the client sprite", async (t
   }
 })
 
-function decodeXmlAttribute(value: string) {
-  return value.replace(/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/g, (_, code: string) => {
-    if (code === "amp") return "&"
-    if (code === "lt") return "<"
-    if (code === "gt") return ">"
-    if (code === "quot") return '"'
-    if (code === "apos") return "'"
-    if (code.startsWith("#x")) return String.fromCodePoint(Number.parseInt(code.slice(2), 16))
-    return String.fromCodePoint(Number.parseInt(code.slice(1), 10))
-  })
-}
-
 function spriteSymbolIds(sprite: string) {
   let ids = new Set<string>()
-  for (let match of sprite.matchAll(/<symbol\b[^>]*?\sid=(["'])([\s\S]*?)\1/g)) {
-    let id = match[2]
-    if (id) ids.add(decodeXmlAttribute(id))
-  }
+  optimize(sprite, {
+    plugins: [
+      {
+        name: "readSpriteSymbols",
+        fn(root) {
+          for (let node of querySelectorAll(root, "symbol[id]")) {
+            if (node.type === "element" && node.attributes.id) ids.add(node.attributes.id)
+          }
+        },
+      },
+    ],
+  })
   return ids
 }
 
@@ -366,7 +363,7 @@ test("a server build does not trust a symbol id missing from the client sprite",
   await assertServerIconsAreServed(config.root, "server")
 })
 
-test("a path id does not count as the sprite symbol", async (t) => {
+test("a path id or a commented-out symbol does not count as the sprite symbol", async (t) => {
   let { config } = await createFixture(t, {
     "server.js": 'import kept from "./kept.svg"; export let hrefs = [kept];',
     "kept.svg": svg,
@@ -375,7 +372,7 @@ test("a path id does not count as the sprite symbol", async (t) => {
   await fsp.mkdir(path.join(clientOut, "assets"), { recursive: true })
   await fsp.writeFile(
     path.join(clientOut, "assets/client.svg"),
-    `<svg xmlns="http://www.w3.org/2000/svg"><path id="icon-kept"/></svg>`,
+    `<svg xmlns="http://www.w3.org/2000/svg"><path id="icon-kept"/><!-- <symbol id="icon-kept"/> --></svg>`,
   )
   let cacheDir = path.join(config.root, "cache")
   await fsp.mkdir(path.join(cacheDir, "@mcansh/vite-plugin-svg-sprite"), { recursive: true })

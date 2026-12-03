@@ -128,24 +128,26 @@ function isClientBuildRecord(value: unknown): value is ClientBuildRecord {
 }
 /* oxlint-enable anti-slop/no-unknown-parameters, anti-slop/no-runtime-typeof */
 
-function decodeXmlAttribute(value: string) {
-  return value.replace(/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/g, (_, code: string) => {
-    if (code === "amp") return "&"
-    if (code === "lt") return "<"
-    if (code === "gt") return ">"
-    if (code === "quot") return '"'
-    if (code === "apos") return "'"
-    if (code.startsWith("#x")) return String.fromCodePoint(Number.parseInt(code.slice(2), 16))
-    return String.fromCodePoint(Number.parseInt(code.slice(1), 10))
-  })
-}
-
-/** Ids of `<symbol>` elements. A path or other element with the same id does not count. */
 function symbolIdsInSprite(sprite: string) {
   let ids = new Set<string>()
-  for (let match of sprite.matchAll(/<symbol\b[^>]*?\sid=(["'])([\s\S]*?)\1/g)) {
-    let id = match[2]
-    if (id) ids.add(decodeXmlAttribute(id))
+  try {
+    svgo.optimize(sprite, {
+      plugins: [
+        {
+          name: "collectSymbolIds",
+          fn: () => ({
+            element: {
+              enter(node) {
+                if (node.name === "symbol" && node.attributes.id) ids.add(node.attributes.id)
+              },
+            },
+          }),
+        },
+      ],
+    })
+  } catch {
+    // A malformed sprite cannot supply any reusable symbols.
+    ids.clear()
   }
   return ids
 }
@@ -509,9 +511,10 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
         if (build.kind === "server-extends-client") {
           let source = path.join(outDir, build.sprite.fileName)
           let target = path.join(build.client.outDir, build.sprite.fileName)
-          let sourceText = await fse.readFile(source, "utf8")
-          let existing = await fse.readFile(target, "utf8").catch(() => null)
-          if (existing !== sourceText) {
+          let buffer = await fse.readFile(source)
+          let sourceBytes = new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength)
+          let existing = await fse.readFile(target).catch(() => null)
+          if (!existing?.equals(sourceBytes)) {
             let temp = `${target}.${randomUUID()}.tmp`
             try {
               await fse.copy(source, temp)
@@ -521,8 +524,8 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
             } catch (error) {
               // Windows can refuse to replace a file another build just put
               // there. Keep it when it is the sprite we emitted.
-              let published = await fse.readFile(target, "utf8").catch(() => null)
-              if (published !== sourceText) throw error
+              let published = await fse.readFile(target).catch(() => null)
+              if (!published?.equals(sourceBytes)) throw error
             } finally {
               await fse.remove(temp)
             }
