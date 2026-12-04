@@ -6,7 +6,7 @@ import type { SpriteOptions } from "@mcansh/svg-sprite-assembler"
 import { renderSprite } from "@mcansh/svg-sprite-assembler"
 import * as svgo from "svgo"
 import type { Plugin, ResolvedConfig } from "vite"
-import { createLogger, normalizePath } from "vite"
+import { normalizePath } from "vite"
 
 import { fileOps } from "./file-ops.ts"
 import { relativePosixPath, symbolDigest, uniqueHashPrefix } from "./symbol-id.ts"
@@ -28,11 +28,6 @@ async function outputFile(file: string, content: string) {
 export type Config = Partial<{
   spriteOutputName: string
   symbolId: string
-  /**
-   * @deprecated - use Vite's built in --logLevel instead
-   * @see https://vite.dev/config/shared-options.html#loglevel
-   */
-  logging: boolean
   svgstoreOptions: SpriteOptions
 }>
 
@@ -94,21 +89,6 @@ type EnvironmentLike =
       config: { consumer?: string; build: { outDir: string; write: boolean } }
     }
   | undefined
-
-export function createSvgSpritePlugin(configOptions?: Config): Array<Plugin> {
-  let logger = createLogger(configOptions?.logging ? "info" : undefined)
-  return [
-    {
-      name: `${PLUGIN_NAME}:deprecation`,
-      buildStart() {
-        logger.warnOnce(
-          `createSvgSpritePlugin has been renamed to svgSprite, please update your imports as this will be removed in a future release.`,
-        )
-      },
-    },
-    ...svgSprite(configOptions),
-  ]
-}
 
 export const DEFAULT_COPY_ATTRS = [
   "fill",
@@ -205,17 +185,8 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
   let options: Required<Config> = {
     spriteOutputName: "sprite.svg",
     symbolId: "icon-[name]-[hash]",
-    logging: false,
     svgstoreOptions: {},
     ...configOptions,
-  }
-
-  let logger = createLogger(options.logging ? "info" : undefined)
-
-  if (options.logging) {
-    logger.warnOnce(
-      `[${PLUGIN_NAME}]: the \`logging\` has been deprecated and will be removed in a future release. Please use Vite's built-in logLevel instead.`,
-    )
   }
 
   let svgstoreOptions: SpriteOptions = {
