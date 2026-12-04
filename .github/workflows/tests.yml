@@ -50,7 +50,7 @@ jobs:
 
       - name: Type-check against Node 18
         if: matrix.node == '18.0.0'
-        run: pnpm exec tsc --project tests/compat/tsconfig.json
+        run: pnpm --dir tests/compat exec tsc --project tsconfig.json
 
       # Vite 8 needs Node 20.19 or newer, so the Node 18 jobs skip these tests.
       # The matrix Node runs them. setup-toolchain's Node is always 24.
