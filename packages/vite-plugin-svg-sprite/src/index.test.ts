@@ -977,6 +977,27 @@ test("a production build prefixes sprite URLs with an absolute base", async (t) 
   )
 })
 
+test("svgstoreOptions.copyAttrs replaces DEFAULT_COPY_ATTRS", async (t) => {
+  let icon =
+    '<svg xmlns="http://www.w3.org/2000/svg" fill="red" class="icon" viewBox="0 0 1 1"><path d="M0 0h1v1z"/></svg>'
+  let { config, readSprite } = await createFixture(t, {
+    "entry.js": 'import "./kept.svg";',
+    "kept.svg": icon,
+  })
+
+  await build({
+    ...config,
+    plugins: svgSprite({
+      symbolId: "icon-[name]",
+      svgstoreOptions: { copyAttrs: ["class"] },
+    }),
+  })
+
+  let sprite = await readSprite()
+  assert.match(sprite, /class="icon"/)
+  assert.doesNotMatch(sprite, /fill="red"/)
+})
+
 test("a nested page resolves relative sprite URLs from the built module", async (t) => {
   let page = "account/settings/index.html"
   let { config, readSprite } = await createFixture(t, {
