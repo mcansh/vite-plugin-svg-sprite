@@ -171,6 +171,63 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+catalogs:
+  default:
+    '@arethetypeswrong/cli':
+      specifier: ^0.18.5
+      version: 0.18.5
+    '@changesets/cli':
+      specifier: ^3.0.3
+      version: 3.0.3
+    '@manypkg/get-packages':
+      specifier: ^3.1.0
+      version: 3.1.0
+    '@npmcli/package-json':
+      specifier: ^8.0.1
+      version: 8.0.1
+    '@oxlint/plugins':
+      specifier: ^1.94.0
+      version: 1.95.0
+    '@total-typescript/tsconfig':
+      specifier: ^1.0.4
+      version: 1.0.4
+    '@types/css-tree':
+      specifier: ^3.2.0
+      version: 3.2.0
+    '@types/node':
+      specifier: ^24.19.2
+      version: 24.19.2
+    '@types/npmcli__package-json':
+      specifier: ^4.0.4
+      version: 4.0.4
+    css-tree:
+      specifier: ^3.2.1
+      version: 3.2.1
+    oxfmt:
+      specifier: ^0.79.0
+      version: 0.79.0
+    oxlint:
+      specifier: ^1.94.0
+      version: 1.95.0
+    oxlint-tsgolint:
+      specifier: ^7.0.2007
+      version: 7.0.2008
+    pkg-pr-new:
+      specifier: ^0.0.94
+      version: 0.0.94
+    publint:
+      specifier: ^0.3.25
+      version: 0.3.25
+    svgo:
+      specifier: ^4.1.0
+      version: 4.1.0
+    tsdown:
+      specifier: ^0.23.7
+      version: 0.23.7
+    typescript:
+      specifier: ^7.0.2
+      version: 7.0.2
+
 overrides:
   '@mcansh/vite-plugin-svg-sprite': 'workspace:'
   '@remix-run/dev>@npmcli/package-json': ^8.0.1
@@ -190,54 +247,39 @@ importers:
 
   .:
     dependencies:
-      '@arethetypeswrong/cli':
-        specifier: ^0.18.5
-        version: 0.18.5
       '@changesets/cli':
-        specifier: ^3.0.3
+        specifier: 'catalog:'
         version: 3.0.3
       '@manypkg/get-packages':
-        specifier: ^3.1.0
+        specifier: 'catalog:'
         version: 3.1.0
       '@npmcli/package-json':
-        specifier: ^8.0.1
+        specifier: 'catalog:'
         version: 8.0.1
       '@oxlint/plugins':
-        specifier: ^1.94.0
+        specifier: 'catalog:'
         version: 1.95.0
       '@total-typescript/tsconfig':
-        specifier: ^1.0.4
+        specifier: 'catalog:'
         version: 1.0.4
       '@types/node':
-        specifier: ^24.19.2
+        specifier: 'catalog:'
         version: 24.19.2
       '@types/npmcli__package-json':
-        specifier: ^4.0.4
+        specifier: 'catalog:'
         version: 4.0.4
-      glob:
-        specifier: ^14.0.2
-        version: 14.0.6
       oxfmt:
-        specifier: ^0.79.0
+        specifier: 'catalog:'
         version: 0.79.0
       oxlint:
-        specifier: ^1.94.0
+        specifier: 'catalog:'
         version: 1.95.0(oxlint-tsgolint@7.0.2008)
       oxlint-tsgolint:
-        specifier: ^7.0.2007
+        specifier: 'catalog:'
         version: 7.0.2008
       pkg-pr-new:
-        specifier: ^0.0.94
+        specifier: 'catalog:'
         version: 0.0.94
-      publint:
-        specifier: ^0.3.25
-        version: 0.3.25
-      tsdown:
-        specifier: ^0.23.7
-        version: 0.23.7(@arethetypeswrong/core@0.18.5)(publint@0.3.25)(typescript@7.0.2)
-      typescript:
-        specifier: ^7.0.2
-        version: 7.0.2
 
   examples/basic-vite:
     dependencies:
@@ -386,24 +428,76 @@ importers:
         specifier: ^11.3.0
         version: 11.4.1(vite@6.4.6(@types/node@24.19.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))
 
+  packages/svg-sprite-assembler:
+    dependencies:
+      css-tree:
+        specifier: 'catalog:'
+        version: 3.2.1
+      svgo:
+        specifier: 'catalog:'
+        version: 4.1.0
+    devDependencies:
+      '@arethetypeswrong/cli':
+        specifier: 'catalog:'
+        version: 0.18.5
+      '@total-typescript/tsconfig':
+        specifier: 'catalog:'
+        version: 1.0.4
+      '@types/css-tree':
+        specifier: 'catalog:'
+        version: 3.2.0
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.2
+      publint:
+        specifier: 'catalog:'
+        version: 0.3.25
+      tsdown:
+        specifier: 'catalog:'
+        version: 0.23.7(@arethetypeswrong/core@0.18.5)(publint@0.3.25)(typescript@7.0.2)
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
   packages/vite-plugin-svg-sprite:
     dependencies:
       css-tree:
-        specifier: ^3.2.1
+        specifier: 'catalog:'
         version: 3.2.1
       svgo:
-        specifier: ^4.1.0
+        specifier: 'catalog:'
         version: 4.1.0
     devDependencies:
+      '@arethetypeswrong/cli':
+        specifier: 'catalog:'
+        version: 0.18.5
+      '@mcansh/svg-sprite-assembler':
+        specifier: workspace:*
+        version: link:../svg-sprite-assembler
       '@remix-run/node-tsx':
         specifier: ^1.0.0
         version: 1.0.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)
+      '@total-typescript/tsconfig':
+        specifier: 'catalog:'
+        version: 1.0.4
       '@types/css-tree':
-        specifier: ^3.2.0
+        specifier: 'catalog:'
         version: 3.2.0
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.2
       fast-check:
         specifier: ^4.11.0
         version: 4.11.0
+      publint:
+        specifier: 'catalog:'
+        version: 0.3.25
+      tsdown:
+        specifier: 'catalog:'
+        version: 0.23.7(@arethetypeswrong/core@0.18.5)(publint@0.3.25)(typescript@7.0.2)
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
       vite:
         specifier: ^8.3.8
         version: 8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
@@ -9280,7 +9374,8 @@ snapshots:
       - tsrs
       - vue-tsc
 
-  tslib@2.9.1: {}
+  tslib@2.9.1:
+    optional: true
 
   turbo-stream@2.4.1: {}
 

@@ -1,6 +1,6 @@
 type AttributeValue = string | null | ((previous: string | undefined) => string | null | undefined)
 
-export type SVGStoreOptions = {
+export type SpriteOptions = {
   /**
    * Remove style attributes from SVG definitions, or a list of attributes to remove.
    *

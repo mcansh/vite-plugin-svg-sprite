@@ -1,10 +1,28 @@
 import * as css from "css-tree"
 import * as svgo from "svgo"
 
-import type { SVGStoreOptions } from "./svgstore-options.ts"
+import type { AnimationNames } from "./sprite-animation.ts"
+import {
+  animationAliases,
+  animationProperty,
+  cssName,
+  keyframeName,
+  rewriteAnimation,
+} from "./sprite-animation.ts"
+import type { SpriteOptions } from "./sprite-options.ts"
+import { applyStyleFallback, styleText } from "./sprite-style-fallback.ts"
+
+export type { SpriteOptions } from "./sprite-options.ts"
 
 const scopeAttribute = "data-vite-svg-sprite"
-const originalIdAttribute = "data-vite-svg-id"
+const originalAttributes = new Map([
+  ["id", "data-vite-svg-id"],
+  ["href", "data-vite-svg-href"],
+  ["xlink:href", "data-vite-svg-xlink-href"],
+  ["xlink|href", "data-vite-svg-xlink-href"],
+])
+const xmlns = "http://www.w3.org/2000/svg"
+const xlink = "http://www.w3.org/1999/xlink"
 const ariaReferences = new Set([
   "aria-activedescendant",
   "aria-controls",
@@ -29,9 +47,8 @@ const fragmentAttributes = new Set([
   "stroke",
 ])
 
-type Icon = {
+type Icon = AnimationNames & {
   ids: Map<string, string>
-  keyframes: Map<string, string>
   scope: string
 }
 
@@ -62,21 +79,49 @@ function scopeSelector(selector: css.Selector, scope: string) {
   selector.children.insert(selector.children.createItem(parsed.children.first), before)
 }
 
-function keyframeName(rule: css.Atrule) {
-  if (
-    rule.name.toLowerCase().replace(/^-webkit-/, "") === "keyframes" &&
-    rule.prelude?.type === "AtrulePrelude"
-  ) {
-    let name = rule.prelude.children.first
-    if (name?.type === "Identifier" || name?.type === "String") return name
-  }
+function layerNames(node: css.CssNode) {
+  if (node.type !== "Atrule" || node.name.toLowerCase() !== "layer") return []
+  let prelude = node.prelude
+  let layers = prelude?.type === "AtrulePrelude" ? prelude.children.first : undefined
+  if (layers?.type !== "LayerList") return []
+  return [...layers.children].flatMap((layer) => (layer.type === "Layer" ? [layer.name] : []))
 }
 
-function cssName(node: css.Identifier | css.StringNode) {
-  return node.type === "String" ? node.value : css.ident.decode(node.name)
+function orderLayerBlocks(ast: css.StyleSheet) {
+  let rules = ast.children.toArray()
+  for (let [index, rule] of rules.entries()) {
+    if (rule.type !== "Atrule" || rule.block) continue
+    let order = layerNames(rule)
+    if (order.length < 2 || order.some((name) => name.includes("."))) continue
+
+    let blocks: Array<{ rule: css.Atrule; position: number }> = []
+    for (let following of rules.slice(index + 1)) {
+      if (following.type !== "Atrule" || !following.block) break
+      let [name] = layerNames(following)
+      let position = name === undefined ? -1 : order.indexOf(name)
+      if (position === -1) break
+      blocks.push({ rule: following, position })
+    }
+    if (
+      blocks.length < 2 ||
+      blocks.some(({ rule }) =>
+        css.find(rule, (node) => node.type === "Declaration" && node.important === true),
+      )
+    )
+      continue
+
+    // Chromium's SVG use clone can ignore layer order statements when applying these rules.
+    rules.splice(
+      index + 1,
+      blocks.length,
+      ...blocks.sort((a, b) => a.position - b.position).map(({ rule }) => rule),
+    )
+  }
+  ast.children.fromArray(rules)
 }
 
 function rewriteCss(ast: css.CssNode, icon: Icon) {
+  if (ast.type === "StyleSheet") orderLayerBlocks(ast)
   let scope = `[${scopeAttribute}=${css.string.encode(icon.scope)}]`
   css.walk(ast, function (node, item, list) {
     switch (node.type) {
@@ -98,19 +143,18 @@ function rewriteCss(ast: css.CssNode, icon: Icon) {
         break
       }
       case "Declaration": {
-        let property = node.property.toLowerCase().replace(/^-webkit-/, "")
-        if (icon.keyframes.size && (property === "animation" || property === "animation-name")) {
-          let match = css.lexer.matchProperty(property, node.value)
-          css.walk(node.value, (value) => {
-            if (
-              (value.type === "Identifier" || value.type === "String") &&
-              match.isType(value, "keyframes-name")
-            ) {
-              let name = icon.keyframes.get(cssName(value))
-              if (name && value.type === "Identifier") value.name = name
-              if (name && value.type === "String") value.value = name
-            }
-          })
+        if (!icon.keyframes.size) break
+        let property = animationProperty(node.property)
+        if (property) rewriteAnimation(node.value, icon, property)
+        let alias = icon.animationVariables.get(css.ident.decode(node.property))
+        if (alias && item && list) {
+          // The original variable can still be used by non-animation declarations.
+          let declaration = css.clone(node)
+          if (declaration.type === "Declaration") {
+            declaration.property = alias
+            rewriteAnimation(declaration.value, icon)
+            list.insertData(declaration, item)
+          }
         }
         break
       }
@@ -119,8 +163,13 @@ function rewriteCss(ast: css.CssNode, icon: Icon) {
         if (id !== undefined) node.name = css.ident.encode(id)
         break
       }
-      case "AttributeSelector":
-        if (css.ident.decode(node.name.name) === "id") node.name.name = originalIdAttribute
+      case "AttributeSelector": {
+        let name = originalAttributes.get(css.ident.decode(node.name.name))
+        if (name) node.name.name = name
+        break
+      }
+      case "Layer":
+        node.name = `${icon.scope}_${node.name}`
         break
       case "TypeSelector":
       case "PseudoClassSelector": {
@@ -143,39 +192,23 @@ function rewriteCss(ast: css.CssNode, icon: Icon) {
   return css.generate(ast)
 }
 
-function styleText(node: svgo.XastElement) {
-  return node.children
-    .flatMap((child) => (child.type === "text" || child.type === "cdata" ? [child.value] : []))
-    .join("")
+function cleanIcon(root: svgo.XastRoot, options: SpriteOptions) {
+  let cleanDefs = options.cleanDefs === true ? ["style"] : options.cleanDefs || []
+  let cleanSymbols = options.cleanSymbols === true ? ["style"] : options.cleanSymbols || []
+
+  function cleanChildren(parent: svgo.XastParent, inDefs: boolean) {
+    for (let child of parent.children) {
+      if (child.type !== "element") continue
+      if (parent.type !== "root") {
+        for (let name of inDefs ? cleanDefs : cleanSymbols) delete child.attributes[name]
+      }
+      cleanChildren(child, inDefs || child.name === "defs")
+    }
+  }
+  if (cleanDefs.length || cleanSymbols.length) cleanChildren(root, false)
 }
 
-const inlineStyles = svgo.builtinPlugins.find((plugin) => plugin.name === "inlineStyles")
-
-function hasStaticStyles(root: svgo.XastRoot) {
-  let styles = svgo.querySelectorAll(root, "style")
-  return (
-    styles.length > 0 &&
-    styles.every(
-      (node) =>
-        node.type === "element" &&
-        !css.find(
-          css.parse(styleText(node)),
-          (part) =>
-            part.type === "Atrule" ||
-            part.type === "PseudoClassSelector" ||
-            part.type === "PseudoElementSelector" ||
-            part.type === "NestingSelector" ||
-            part.type === "Raw",
-        ),
-    )
-  )
-}
-
-function cleanedAttributes(option: SVGStoreOptions["cleanDefs"]) {
-  return option === true ? ["style"] : option || []
-}
-
-function setAttributes(target: Record<string, string>, option: SVGStoreOptions["symbolAttrs"]) {
+function setAttributes(target: Record<string, string>, option: SpriteOptions["symbolAttrs"]) {
   if (option === undefined || option === true || option === false) return
   for (let [name, value] of Object.entries(option)) {
     // oxlint-disable-next-line anti-slop/no-runtime-typeof -- Legacy attribute options accept function values.
@@ -185,7 +218,7 @@ function setAttributes(target: Record<string, string>, option: SVGStoreOptions["
   }
 }
 
-function createSymbol(source: svgo.XastElement, publicId: string, options: SVGStoreOptions) {
+function createSymbol(source: svgo.XastElement, publicId: string, options: SpriteOptions) {
   let symbol: svgo.XastElement = {
     ...source,
     name: "symbol",
@@ -204,24 +237,20 @@ function createSymbol(source: svgo.XastElement, publicId: string, options: SVGSt
 function prepareIcon(
   symbol: svgo.XastElement,
   originalRootId: string | undefined,
-  options: SVGStoreOptions,
+  options: SpriteOptions,
   allocate: () => string,
 ) {
-  let definitions = cleanedAttributes(options.cleanDefs)
-  let descendants = cleanedAttributes(options.cleanSymbols)
   let ids = new Map<string, string>()
   let keyframes = new Map<string, string>()
   let styles = new Map<svgo.XastElement, css.CssNode>()
+  let inlineStyles = new Map<svgo.XastElement, css.CssNode>()
   let nodes: Array<{ element: svgo.XastElement; originalId: string | undefined }> = []
   let localIds = options.renameDefs !== false
 
   let symbolId = symbol.attributes.id
   if (originalRootId && symbolId !== undefined) ids.set(originalRootId, symbolId)
 
-  function collect(node: svgo.XastElement, inDefs: boolean, root = false) {
-    if (!root) {
-      for (let name of inDefs ? definitions : descendants) delete node.attributes[name]
-    }
+  function collect(node: svgo.XastElement, root = false) {
     let originalId = root ? originalRootId : node.attributes.id
     nodes.push({ element: node, originalId })
     if (originalId && !ids.has(originalId)) ids.set(originalId, localIds ? allocate() : originalId)
@@ -240,25 +269,43 @@ function prepareIcon(
         },
       })
     }
+    if (node.attributes.style !== undefined) {
+      inlineStyles.set(
+        node,
+        css.parse(node.attributes.style, {
+          context: "declarationList",
+          parseCustomProperty: true,
+        }),
+      )
+    }
     for (let child of node.children) {
-      if (child.type === "element") collect(child, inDefs || node.name === "defs")
+      if (child.type === "element") collect(child)
     }
   }
 
-  collect(symbol, false, true)
-  let icon: Icon = { ids, keyframes, scope: styles.size ? allocate() : "" }
+  collect(symbol, true)
+  let icon: Icon = {
+    ids,
+    keyframes,
+    scope: styles.size ? allocate() : "",
+    animationVariables: keyframes.size
+      ? animationAliases([...styles.values(), ...inlineStyles.values()], allocate)
+      : new Map(),
+  }
   if (icon.scope) symbol.attributes[scopeAttribute] = icon.scope
 
   for (let { element, originalId } of nodes) {
     if (originalId !== undefined) {
-      if (icon.scope) element.attributes[originalIdAttribute] = originalId
       if (element !== symbol) element.attributes.id = ids.get(originalId) ?? originalId
     }
+    if (icon.scope && originalId !== undefined) element.attributes["data-vite-svg-id"] = originalId
     let ast = styles.get(element)
     if (ast) element.children = [{ type: "text", value: rewriteCss(ast, icon) }]
 
     for (let [name, value] of Object.entries(element.attributes)) {
       if (name === "href" || name === "xlink:href") {
+        let original = originalAttributes.get(name)
+        if (icon.scope && original) element.attributes[original] = value
         element.attributes[name] = fragmentId(value, ids)
       } else if (ariaReferences.has(name)) {
         element.attributes[name] = value.replace(/\S+/g, (id) => ids.get(id) ?? id)
@@ -275,45 +322,57 @@ function prepareIcon(
             ),
           )
           .join(";")
-      } else if (name === "style" || (fragmentAttributes.has(name) && /url\(/i.test(value))) {
-        let ast = css.parse(value, {
-          context: name === "style" ? "declarationList" : "value",
-          parseCustomProperty: true,
-        })
-        element.attributes[name] = rewriteCss(ast, icon)
+      } else if (
+        element.attributes.attributeName &&
+        ["from", "to", "by", "values"].includes(name)
+      ) {
+        let animated = element.attributes.attributeName
+        if (animated === "href" || animated === "xlink:href" || fragmentAttributes.has(animated)) {
+          element.attributes[name] = value
+            .split(";")
+            .map((part) => {
+              let trimmed = part.trim()
+              if (animated === "href" || animated === "xlink:href") {
+                return part.replace(trimmed, () => fragmentId(trimmed, ids))
+              }
+              return /url\(/i.test(part)
+                ? rewriteCss(css.parse(part, { context: "value" }), icon)
+                : part
+            })
+            .join(";")
+        }
+      } else if (name === "style") {
+        let inlineStyle = inlineStyles.get(element)
+        if (inlineStyle) element.attributes.style = rewriteCss(inlineStyle, icon)
+      } else if (fragmentAttributes.has(name) && /url\(/i.test(value)) {
+        element.attributes[name] = rewriteCss(css.parse(value, { context: "value" }), icon)
       }
     }
   }
 }
 
-export function renderSprite(entries: Iterable<[string, string]>, options: SVGStoreOptions) {
+export function renderSprite(
+  entries: Iterable<readonly [symbolId: string, source: string]>,
+  options: SpriteOptions,
+) {
   let sorted = Array.from(entries).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
   let spriteAttributes = {
-    xmlns: "http://www.w3.org/2000/svg",
-    "xmlns:xlink": "http://www.w3.org/1999/xlink",
+    xmlns,
+    "xmlns:xlink": xlink,
   } satisfies Record<string, string>
   setAttributes(spriteAttributes, options.svgAttrs)
+  spriteAttributes.xmlns ||= xmlns
+  spriteAttributes["xmlns:xlink"] ||= xlink
 
   let icons: Array<{ symbol: svgo.XastElement; originalId: string | undefined }> = []
   for (let [id, content] of sorted) {
     svgo.optimize(content, {
       plugins: [
         {
-          name: "inlineStaticStyles",
+          name: "prepareStyles",
           fn(root, _, info) {
-            // Firefox and WebKit can ignore stylesheets in external <use> references.
-            // Keep conditional styles in CSS so inlining cannot change their cascade.
-            if (hasStaticStyles(root)) {
-              return inlineStyles?.fn(
-                root,
-                {
-                  onlyMatchedOnce: false,
-                  removeMatchedSelectors: false,
-                  useMqs: [""],
-                },
-                info,
-              )
-            }
+            cleanIcon(root, options)
+            return applyStyleFallback(root, info)
           },
         },
         {
@@ -353,11 +412,12 @@ export function renderSprite(entries: Iterable<[string, string]>, options: SVGSt
     return symbol
   })
 
-  // A structural optimization such as converting rects to paths can change which CSS rules match.
-  let hasStyles = symbols.some((symbol) => scopeAttribute in symbol.attributes)
-  let optimizeSprite: svgo.Config["plugins"] = hasStyles
-    ? ["removeComments", "removeUnusedNS", "sortAttrs"]
-    : [
+  // Optimize icons without selectors as a separate group so styled neighbors cannot disable it.
+  let unstyled = symbols.filter((symbol) => !(scopeAttribute in symbol.attributes))
+  if (unstyled.length) {
+    svgo.optimize("<svg/>", {
+      plugins: [
+        assembleSprite(spriteAttributes, unstyled),
         {
           name: "preset-default",
           params: {
@@ -370,21 +430,29 @@ export function renderSprite(entries: Iterable<[string, string]>, options: SVGSt
             },
           },
         },
-      ]
+      ],
+    })
+  }
 
   return svgo.optimize("<svg/>", {
     plugins: [
-      {
-        name: "assembleSprite",
-        fn: (root) => {
-          let sprite = root.children.find((node) => node.type === "element")
-          if (sprite) {
-            sprite.attributes = spriteAttributes
-            sprite.children = symbols
-          }
-        },
-      },
-      ...optimizeSprite,
+      assembleSprite(spriteAttributes, symbols),
+      "removeComments",
+      "removeUnusedNS",
+      "sortAttrs",
     ],
   }).data
+}
+
+function assembleSprite(attributes: Record<string, string>, symbols: svgo.XastElement[]) {
+  return {
+    name: "assembleSprite",
+    fn(root: svgo.XastRoot) {
+      let sprite = root.children.find((node) => node.type === "element")
+      if (sprite) {
+        sprite.attributes = { ...attributes }
+        sprite.children = symbols
+      }
+    },
+  }
 }

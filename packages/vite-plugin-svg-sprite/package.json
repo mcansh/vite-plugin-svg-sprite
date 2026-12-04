@@ -13,7 +13,7 @@
   "license": "MIT",
   "author": "Logan McAnsh <logan@mcan.sh> (https://mcan.sh)",
   "repository": {
-    "url": "mcansh/vite-plugin-svg-sprite",
+    "url": "git+https://github.com/mcansh/vite-plugin-svg-sprite.git",
     "directory": "packages/vite-plugin-svg-sprite"
   },
   "funding": [
@@ -29,14 +29,15 @@
     "README.md"
   ],
   "type": "module",
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.cts",
   "exports": {
-    "./package.json": "./package.json",
     ".": {
-      "require": "./dist/index.cjs",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
     },
+    "./package.json": "./package.json",
     "./client": {
       "types": "./client.d.ts"
     }
@@ -52,13 +53,20 @@
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
-    "css-tree": "^3.2.1",
-    "svgo": "^4.1.0"
+    "css-tree": "catalog:",
+    "svgo": "catalog:"
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "catalog:",
+    "@mcansh/svg-sprite-assembler": "workspace:*",
     "@remix-run/node-tsx": "^1.0.0",
-    "@types/css-tree": "^3.2.0",
+    "@total-typescript/tsconfig": "catalog:",
+    "@types/css-tree": "catalog:",
+    "@types/node": "catalog:",
     "fast-check": "^4.11.0",
+    "publint": "catalog:",
+    "tsdown": "catalog:",
+    "typescript": "catalog:",
     "vite": "^8.3.8"
   },
   "peerDependencies": {

@@ -2,13 +2,13 @@ import { createHash, randomUUID } from "node:crypto"
 import * as fs from "node:fs/promises"
 import path from "node:path"
 
+import type { SpriteOptions } from "@mcansh/svg-sprite-assembler"
+import { renderSprite } from "@mcansh/svg-sprite-assembler"
 import * as svgo from "svgo"
 import type { Plugin, ResolvedConfig } from "vite"
 import { createLogger, normalizePath } from "vite"
 
 import { fileOps } from "./file-ops.ts"
-import { renderSprite } from "./render-sprite.ts"
-import type { SVGStoreOptions } from "./svgstore-options.ts"
 import { relativePosixPath, symbolDigest, uniqueHashPrefix } from "./symbol-id.ts"
 
 const svgRegex = /\.svg$/
@@ -33,7 +33,7 @@ export type Config = Partial<{
    * @see https://vite.dev/config/shared-options.html#loglevel
    */
   logging: boolean
-  svgstoreOptions: SVGStoreOptions
+  svgstoreOptions: SpriteOptions
 }>
 
 /**
@@ -218,7 +218,7 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
     )
   }
 
-  let svgstoreOptions: SVGStoreOptions = {
+  let svgstoreOptions: SpriteOptions = {
     renameDefs: true,
     copyAttrs: DEFAULT_COPY_ATTRS,
     ...options.svgstoreOptions,
