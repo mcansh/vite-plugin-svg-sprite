@@ -280,6 +280,9 @@ importers:
       pkg-pr-new:
         specifier: 'catalog:'
         version: 0.0.94
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
 
   examples/basic-vite:
     dependencies:
