@@ -10,7 +10,6 @@ export default defineConfig({
   plugins: [
     remix(),
     svgSprite({
-      logging: true,
       spriteOutputName: "mysvgsprite.svg",
     }),
     inspect(),

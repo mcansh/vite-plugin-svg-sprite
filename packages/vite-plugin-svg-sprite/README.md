@@ -73,7 +73,6 @@ By default, `clientLoader` runs on client navigations. To run it during initial 
 | `spriteOutputName` | `"sprite.svg"`         | Asset name of the sprite file.                                             |
 | `symbolId`         | `"icon-[name]-[hash]"` | Id pattern for each symbol.                                                |
 | `svgstoreOptions`  | `{}`                   | Options for assembling the sprite. Your keys override the plugin defaults. |
-| `logging`          | `false`                | Deprecated. Use Vite's `logLevel` instead.                                 |
 
 `spriteOutputName` is the file name Vite gives the sprite asset. During `vite dev`, the plugin serves the sprite at `/${assetsDir}/${spriteOutputName}`. The default `assetsDir` is `assets`. A production build can add Vite's asset hash to that file name.
 
@@ -101,7 +100,7 @@ svgSprite({
 })
 ```
 
-When `logging` is `true`, the plugin warns that the option is deprecated.
+Use Vite's `logLevel` to control plugin logging.
 
 ## Use an icon
 
