@@ -85,7 +85,7 @@ An absolute URL such as `https://app.example.com/static/` works when the page an
 
 `symbolId` accepts `[name]` and `[hash]`. `[name]` is the SVG file name without `.svg`, copied literally, so a `$` in the name stays. `$&` does not expand. `[hash]` is a prefix of the SHA-512 hex digest of the icon path relative to the Vite root, with POSIX separators. The prefix is 8 characters, and longer only when that is what keeps every id in the sprite unique. The plugin replaces the first `[name]` and the first `[hash]`. Symbols are sorted by Unicode code unit, so the sprite does not change under another locale. These ids differ from 0.7.2 and earlier, which hashed the absolute path and used the full digest. A rebuild from another directory now matches. The generated module escapes the URL, so a file name may contain quotes. When two files produce the same symbol id, the plugin logs a warning.
 
-`svgstoreOptions` is applied on top of `{ renameDefs: true, copyAttrs: DEFAULT_COPY_ATTRS }`. `DEFAULT_COPY_ATTRS` lists `fill`, `stroke`, `stroke-width`, `stroke-linecap`, `stroke-linejoin`, `stroke-dasharray`, and `stroke-dashoffset`. If you set `copyAttrs`, your array replaces that list. Spread `DEFAULT_COPY_ATTRS` when you still want those attributes. svgstore always copies `viewBox`, `aria-labelledby`, and `role`. The published package ships those svgstore types, so fields such as `copyAttrs` are typed.
+`svgstoreOptions` is applied on top of `{ renameDefs: true, copyAttrs: DEFAULT_COPY_ATTRS }`. `DEFAULT_COPY_ATTRS` lists `fill`, `stroke`, `stroke-width`, `stroke-linecap`, `stroke-linejoin`, `stroke-dasharray`, and `stroke-dashoffset`. If you set `copyAttrs`, your array replaces that list. Spread `DEFAULT_COPY_ATTRS` when you still want those attributes. svgstore always copies `viewBox`, `aria-labelledby`, and `role`.
 
 ```ts
 import { DEFAULT_COPY_ATTRS, svgSprite } from "@mcansh/vite-plugin-svg-sprite"
@@ -133,7 +133,7 @@ export const links: Route.LinksFunction = () => [
 
 ## Add the client types
 
-`client.d.ts` declares that virtual module. The package exports it from `@mcansh/vite-plugin-svg-sprite/client`. Add that name to `compilerOptions.types`.
+Add `@mcansh/vite-plugin-svg-sprite/client` to `compilerOptions.types` to type the virtual module.
 
 ```json
 {
@@ -141,6 +141,12 @@ export const links: Route.LinksFunction = () => [
     "types": ["vite/client", "@mcansh/vite-plugin-svg-sprite/client"]
   }
 }
+```
+
+You can also add a reference to a declaration file included in your app's TypeScript project, such as `vite-env.d.ts`.
+
+```ts
+/// <reference types="@mcansh/vite-plugin-svg-sprite/client" />
 ```
 
 ## Supported Vite versions
