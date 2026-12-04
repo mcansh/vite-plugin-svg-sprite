@@ -4,7 +4,6 @@ on:
   push:
     branches: [dev, main]
   pull_request:
-    branches: [dev, main]
 
 permissions:
   contents: read
@@ -55,8 +54,26 @@ jobs:
       # Vite 8 needs Node 20.19 or newer, so the Node 18 jobs skip these tests.
       # The matrix Node runs them. setup-toolchain's Node is always 24.
       - name: Run unit tests
-        if: matrix.node == '20' || matrix.node == '22' || matrix.node == '24'
+        if: matrix.node == '20' || matrix.node == '22'
         run: bash tests/run-unit.sh "${{ matrix.node }}"
+
+      - name: Run unit tests with coverage
+        if: matrix.node == '24'
+        run: |
+          bash tests/run-unit.sh 24 \
+            --experimental-test-coverage \
+            --test-coverage-include='packages/*/src/**/*.ts' \
+            --test-coverage-exclude='**/*.test.ts' \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=lcov --test-reporter-destination="$RUNNER_TEMP/lcov.info"
+
+      - name: Save coverage report
+        if: matrix.node == '24' && github.repository == 'mcansh/vite-plugin-svg-sprite'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lcov
+          path: ${{ runner.temp }}/lcov.info
+          if-no-files-found: error
 
       - name: Build the plugin
         run: pnpm --filter @mcansh/vite-plugin-svg-sprite build
@@ -66,3 +83,31 @@ jobs:
           TEST_NODE: ${{ matrix.node }}
           TEST_VITE: ${{ matrix.vite }}
         run: bash tests/compat/check.sh "$TEST_NODE" "$TEST_VITE"
+
+  coverage:
+    name: Upload coverage
+    if: github.repository == 'mcansh/vite-plugin-svg-sprite'
+    needs: compatibility
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download coverage report
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: lcov
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          files: lcov.info
+          disable_search: true
+          fail_ci_if_error: true
+          use_oidc: ${{ github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository }}
