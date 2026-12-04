@@ -133,6 +133,8 @@ const checkHref = icons["./icons/check.svg"]
 
 Omit `eager` to get loader functions that resolve to sprite URLs. See [Vite's glob import guide](https://vite.dev/guide/features.html#glob-import).
 
+In production, changes to a hashed sprite also update the hashes of the JavaScript chunks that link to it.
+
 ## Preload the sprite
 
 `virtual:@mcansh/vite-plugin-svg-sprite` exports the sprite URL with no symbol id.

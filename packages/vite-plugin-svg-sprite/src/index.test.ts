@@ -332,6 +332,55 @@ test("eager and lazy SVG globs return sprite symbol URLs", async (t) => {
   })
 })
 
+test("a lazy chunk gets a new filename when its sprite changes", async (t) => {
+  let { config } = await createFixture(t, {
+    "entry.js": `
+      import "./eager.svg"
+      let icons = import.meta.glob("./lazy/*.svg", { import: "default" })
+      export let load = () => icons["./lazy/arrow.svg"]()
+    `,
+    "eager.svg": svg,
+    "lazy/arrow.svg": svg,
+  })
+  let buildConfig = {
+    ...config,
+    build: {
+      manifest: true,
+      rollupOptions: {
+        ...config.build.rollupOptions,
+        preserveEntrySignatures: "strict",
+        output: { entryFileNames: "entry.mjs", chunkFileNames: "[name]-[hash].mjs" },
+      },
+    },
+  } satisfies InlineConfig
+  let dist = path.join(config.root, "dist")
+  let entryUrl = pathToFileURL(path.join(dist, "entry.mjs"))
+
+  async function buildAndLoad(version: string) {
+    await build(buildConfig)
+    // SAFETY: Vite writes the build manifest in its Manifest format.
+    let manifest = JSON.parse(
+      await fsp.readFile(path.join(dist, ".vite/manifest.json"), "utf8"),
+    ) as Manifest
+    let chunk = manifest["lazy/arrow.svg"]
+    assert.ok(chunk?.isDynamicEntry)
+    let { load } = await import(`${entryUrl.href}?${version}`)
+    let href: string = await load()
+    return { chunk: chunk.file, href }
+  }
+
+  let first = await buildAndLoad("first")
+  await fsp.writeFile(path.join(config.root, "eager.svg"), svg.replace("<path", '<path fill="red"'))
+  let second = await buildAndLoad("second")
+
+  assert.notEqual(second.chunk, first.chunk, "the old lazy module can remain cached")
+  assert.notEqual(second.href, first.href)
+  let [spriteFile, symbol] = second.href.slice(1).split("#")
+  let sprite = await fsp.readFile(path.join(dist, spriteFile), "utf8")
+  assert.equal(symbol, "icon-arrow")
+  assert.match(sprite, /<symbol\b[^>]*id="icon-arrow"/)
+})
+
 test("an external SVG stays out of its environment's sprite", async (t) => {
   let { config, readSprite, writeEntry } = await createFixture(t, {
     "kept.svg": svg,

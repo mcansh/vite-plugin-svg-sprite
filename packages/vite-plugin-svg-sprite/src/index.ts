@@ -51,6 +51,7 @@ type SpriteIcon = {
 
 type EmittedSprite = {
   fileName: string
+  source: string
 }
 
 type BuildMode =
@@ -61,8 +62,6 @@ type BuildMode =
 
 type BuildState = {
   rewrite: (content: string, chunkFileName: string) => string
-  /** output file name -> content with the sprite url replaced */
-  rewrites: Map<string, string>
 } & (
   | { kind: "client"; sprite: EmittedSprite; symbolIdsByPath: Map<string, string> }
   | { kind: "server-standalone"; sprite: EmittedSprite }
@@ -419,8 +418,8 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
         return { code: js`export default ${JSON.stringify(url)};`, map: { mappings: "" } }
       },
 
-      // Emit the sprite before Vite collects assets for its build manifest.
-      async generateBundle(output) {
+      // Emit the sprite before rendering so its URL can participate in chunk hashes.
+      async renderStart(output) {
         let { isServer } = getBuildTarget(this.environment)
         let collected: Array<SpriteIcon> = []
         // Include imports used only to register icons, even if tree shaking removes their code.
@@ -470,16 +469,16 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
             kind: "server-reuses-client",
             client: plan.client,
             rewrite: createSpriteUrlRewriter(knownIds, () => plan.client.spriteFileName, relative),
-            rewrites: new Map(),
           }
         } else {
+          let source = renderSprite(plan.icons, svgstoreOptions)
           let referenceId = this.emitFile({
             type: "asset",
-            source: renderSprite(plan.icons, svgstoreOptions),
+            source,
             name: options.spriteOutputName,
           })
           let fileName = this.getFileName(referenceId)
-          let sprite = { fileName }
+          let sprite = { fileName, source }
           if (plan.kind === "server-extends-client") {
             state = {
               kind: "server-extends-client",
@@ -493,7 +492,6 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
                     : fileName,
                 relative,
               ),
-              rewrites: new Map(),
             }
           } else if (plan.kind === "client") {
             state = {
@@ -503,14 +501,12 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
                 Array.from(spriteIcons, ([id, icon]) => [icon.relativePath, id]),
               ),
               rewrite: createSpriteUrlRewriter(knownIds, () => fileName, relative),
-              rewrites: new Map(),
             }
           } else {
             state = {
               kind: "server-standalone",
               sprite,
               rewrite: createSpriteUrlRewriter(knownIds, () => fileName, relative),
-              rewrites: new Map(),
             }
           }
         }
@@ -541,27 +537,22 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
 
         builds.set(output, state)
       },
-    },
-    {
-      name: `${PLUGIN_NAME}:rewrite`,
-      sharedDuringBuild: true,
-      generateBundle: {
-        // Rewrite URLs after Vite finalizes dynamic import preloads.
-        order: "post",
-        handler(output, bundle) {
-          let state = builds.get(output)
-          if (!state) this.error("missing sprite state for this output")
 
-          let { write } = getBuildTarget(this.environment)
-          for (let chunk of Object.values(bundle)) {
-            if (chunk.type !== "chunk") continue
-            let content = state.rewrite(chunk.code, chunk.fileName)
-            if (content === chunk.code) continue
-            if (write) state.rewrites.set(chunk.fileName, content)
-            else chunk.code = content
-            this.debug(`found sprite url in ${chunk.fileName}`)
-          }
-        },
+      renderChunk(code, chunk, output) {
+        let state = builds.get(output)
+        if (!state) this.error("missing sprite state for this output")
+        let content = state.rewrite(code, chunk.fileName)
+        if (content !== code) return { code: content, map: null }
+      },
+
+      generateBundle(output, bundle) {
+        let state = builds.get(output)
+        if (!state) this.error("missing sprite state for this output")
+        // Vite can drop assets from SSR output. The server sprite is copied to the client.
+        if ("sprite" in state && !bundle[state.sprite.fileName]) {
+          let { fileName, source } = state.sprite
+          this.emitFile({ type: "asset", fileName, source, name: options.spriteOutputName })
+        }
       },
 
       async writeBundle(output) {
@@ -572,21 +563,6 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
           return
         }
         builds.delete(output)
-
-        // compare what was written with what generateBundle saw before
-        // replacing the sprite url, so changes made by other plugins in
-        // between aren't overwritten
-        for (let [fileName, content] of build.rewrites) {
-          let filePath = path.join(outDir, fileName)
-          let written = await fs.readFile(filePath, "utf-8")
-
-          if (build.rewrite(written, fileName) !== content) {
-            this.error(`${filePath} changed after the sprite url was found, not replacing it`)
-          }
-
-          await outputFile(filePath, content)
-          this.debug(`replaced sprite url in ${filePath}`)
-        }
 
         if (build.kind === "client") {
           let record: ClientBuildRecord = {
