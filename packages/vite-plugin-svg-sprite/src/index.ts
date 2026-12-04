@@ -3,12 +3,12 @@ import * as fs from "node:fs/promises"
 import path from "node:path"
 
 import * as svgo from "svgo"
-import type { Options as SVGStoreOptions } from "svgstore"
 import svgstore from "svgstore"
 import type { Plugin, ResolvedConfig } from "vite"
 import { createLogger, normalizePath } from "vite"
 
 import { fileOps } from "./file-ops.ts"
+import type { SVGStoreOptions } from "./svgstore-options.ts"
 import { relativePosixPath, symbolDigest, uniqueHashPrefix } from "./symbol-id.ts"
 
 const svgRegex = /\.svg$/

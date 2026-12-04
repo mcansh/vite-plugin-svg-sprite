@@ -10,6 +10,4 @@ export default defineConfig({
   tsconfig: "tsconfig.json",
   attw: true,
   publint: true,
-  banner: { dts: '/// <reference path="./svgstore.d.ts" />' },
-  copy: ["src/svgstore.d.ts"],
 })
