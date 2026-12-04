@@ -1,0 +1,24 @@
+# @mcansh/svg-sprite-assembler
+
+Build an SVG sprite from SVG strings. Each input becomes a symbol with the ID you supply.
+
+## Install
+
+```sh
+npm install @mcansh/svg-sprite-assembler
+```
+
+## Build a sprite
+
+```js
+import { renderSprite } from "@mcansh/svg-sprite-assembler"
+
+const sprite = renderSprite(
+  [["square", '<svg viewBox="0 0 10 10"><path d="M0 0h10v10H0z"/></svg>']],
+  {},
+)
+```
+
+Write the returned string to `sprite.svg` and reference the symbol with
+`<svg><use href="/sprite.svg#square"></use></svg>`. TypeScript consumers can
+import `SpriteOptions` from the same package.
