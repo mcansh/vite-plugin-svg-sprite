@@ -10,9 +10,6 @@
       "vite": ["./node_modules/vite"]
     }
   },
-  "files": [
-    "../../packages/vite-plugin-svg-sprite/src/index.ts",
-    "../../packages/vite-plugin-svg-sprite/src/svgstore.d.ts"
-  ],
+  "files": ["../../packages/vite-plugin-svg-sprite/src/index.ts"],
   "include": []
 }

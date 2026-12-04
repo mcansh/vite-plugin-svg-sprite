@@ -3,6 +3,7 @@
   "include": ["src"],
   "compilerOptions": {
     "allowImportingTsExtensions": true,
+    "customConditions": ["sprite-source"],
     "forceConsistentCasingInFileNames": true,
     "outDir": "dist",
     "composite": true,

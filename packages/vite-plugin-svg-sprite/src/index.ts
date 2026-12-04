@@ -2,13 +2,13 @@ import { createHash, randomUUID } from "node:crypto"
 import * as fs from "node:fs/promises"
 import path from "node:path"
 
+import type { SpriteOptions } from "@mcansh/svg-sprite-assembler"
+import { renderSprite } from "@mcansh/svg-sprite-assembler"
 import * as svgo from "svgo"
-import svgstore from "svgstore"
 import type { Plugin, ResolvedConfig } from "vite"
 import { createLogger, normalizePath } from "vite"
 
 import { fileOps } from "./file-ops.ts"
-import type { SVGStoreOptions } from "./svgstore-options.ts"
 import { relativePosixPath, symbolDigest, uniqueHashPrefix } from "./symbol-id.ts"
 
 const svgRegex = /\.svg$/
@@ -33,7 +33,7 @@ export type Config = Partial<{
    * @see https://vite.dev/config/shared-options.html#loglevel
    */
   logging: boolean
-  svgstoreOptions: SVGStoreOptions
+  svgstoreOptions: SpriteOptions
 }>
 
 /**
@@ -218,7 +218,7 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
     )
   }
 
-  let svgstoreOptions: SVGStoreOptions = {
+  let svgstoreOptions: SpriteOptions = {
     renameDefs: true,
     copyAttrs: DEFAULT_COPY_ATTRS,
     ...options.svgstoreOptions,
@@ -357,39 +357,13 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
     if (!devSprite) {
       let entries = new Map<string, string>()
       for (let icon of devIcons.values()) entries.set(icon.symbolId, icon.content)
-      let body = renderSprite(entries)
+      let body = renderSprite(entries, svgstoreOptions)
       devSprite = {
         body,
         etag: `"${createHash("sha256").update(body).digest("hex")}"`,
       }
     }
     return devSprite
-  }
-
-  function renderSprite(entries: Iterable<[string, string]>) {
-    let store = svgstore(svgstoreOptions)
-    let sorted = Array.from(entries).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
-
-    for (let [id, content] of sorted) {
-      store.add(id, content)
-    }
-
-    let optimized = svgo.optimize(store.toString(), {
-      plugins: [
-        {
-          name: "preset-default",
-          params: {
-            overrides: {
-              removeHiddenElems: false,
-              removeUselessDefs: false,
-              cleanupIds: false,
-            },
-          },
-        },
-      ],
-    })
-
-    return optimized.data
   }
 
   /**
@@ -529,7 +503,7 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
         } else {
           let referenceId = this.emitFile({
             type: "asset",
-            source: renderSprite(plan.icons),
+            source: renderSprite(plan.icons, svgstoreOptions),
             name: options.spriteOutputName,
           })
           let fileName = this.getFileName(referenceId)
