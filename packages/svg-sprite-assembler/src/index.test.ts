@@ -10,6 +10,11 @@ function spriteIcon(content: string) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">${content}</svg>`
 }
 
+test("renderSprite uses the default options when omitted", () => {
+  let entries = [["icon", spriteIcon('<path d="M0 0h1v1z"/>')]] satisfies [string, string][]
+  assert.equal(renderSprite(entries), renderSprite(entries, {}))
+})
+
 test("standalone sprites restore missing SVG namespaces after applying root options", () => {
   let icon = spriteIcon('<path id="tile" d="M0 0h1v1z"/><use xlink:href="#tile"/>').replace(
     "<svg ",

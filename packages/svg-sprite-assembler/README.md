@@ -13,12 +13,11 @@ npm install @mcansh/svg-sprite-assembler
 ```js
 import { renderSprite } from "@mcansh/svg-sprite-assembler"
 
-const sprite = renderSprite(
-  [["square", '<svg viewBox="0 0 10 10"><path d="M0 0h10v10H0z"/></svg>']],
-  {},
-)
+const sprite = renderSprite([
+  ["square", '<svg viewBox="0 0 10 10"><path d="M0 0h10v10H0z"/></svg>'],
+])
 ```
 
 Write the returned string to `sprite.svg` and reference the symbol with
 `<svg><use href="/sprite.svg#square"></use></svg>`. TypeScript consumers can
-import `SpriteOptions` from the same package.
+import `SpriteOptions` from the same package. The second argument is optional and defaults to `{}`.
