@@ -49,7 +49,7 @@
   "scripts": {
     "build": "tsdown",
     "dev": "tsc --watch",
-    "test": "node --import ./register-node-tsx.js --test src/index.test.ts",
+    "test": "node --conditions=sprite-source --import ./register-node-tsx.js --test src/index.test.ts",
     "prepublishOnly": "npm run build"
   },
   "dependencies": {

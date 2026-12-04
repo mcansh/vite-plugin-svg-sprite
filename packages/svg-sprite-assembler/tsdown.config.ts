@@ -15,5 +15,13 @@ export default defineConfig({
   tsconfig: "tsconfig.json",
   attw: true,
   publint: true,
-  exports: true,
+  exports: {
+    enabled: true,
+    customExports(exports) {
+      return {
+        ...exports,
+        ".": { "sprite-source": "./src/index.ts", ...exports["."] },
+      }
+    },
+  },
 })

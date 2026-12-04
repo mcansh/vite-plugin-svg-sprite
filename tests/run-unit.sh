@@ -18,5 +18,5 @@ esac
 cd packages/vite-plugin-svg-sprite
 # Same command as this package's test script, using the matrix Node binary.
 # Node 20's test runner needs the TypeScript loader and explicit test paths.
-exec "$node_binary" --import ./register-node-tsx.js --test \
+exec "$node_binary" --conditions=sprite-source --import ./register-node-tsx.js --test \
   src/index.test.ts ../svg-sprite-assembler/src/index.test.ts

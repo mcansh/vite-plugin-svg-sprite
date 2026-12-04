@@ -21,6 +21,7 @@
   "types": "./dist/index.d.cts",
   "exports": {
     ".": {
+      "sprite-source": "./src/index.ts",
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
     },

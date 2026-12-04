@@ -7,6 +7,7 @@ export default defineConfig({
   clean: true,
   dts: { tsconfig: "./tsconfig.build.json" },
   deps: { alwaysBundle: ["@mcansh/svg-sprite-assembler"] },
+  inputOptions: { resolve: { conditionNames: ["sprite-source", "node", "import", "default"] } },
   outDir: "dist",
   tsconfig: "tsconfig.json",
   attw: true,

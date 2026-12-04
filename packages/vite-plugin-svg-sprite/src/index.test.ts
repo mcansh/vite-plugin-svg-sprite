@@ -1434,10 +1434,14 @@ test("en_US and sv_SE builds produce the same sprite", async (t) => {
   )
 
   async function spriteFor(locale: string) {
-    let result = spawnSync(process.execPath, ["--import", register, script], {
-      env: { ...process.env, LC_ALL: locale, LANG: locale },
-      encoding: "utf8",
-    })
+    let result = spawnSync(
+      process.execPath,
+      ["--conditions=sprite-source", "--import", register, script],
+      {
+        env: { ...process.env, LC_ALL: locale, LANG: locale },
+        encoding: "utf8",
+      },
+    )
     assert.equal(result.status, 0, result.stderr)
     let spriteFile = (await fsp.readdir(path.join(root, "dist/assets"))).find((file) =>
       file.endsWith(".svg"),
