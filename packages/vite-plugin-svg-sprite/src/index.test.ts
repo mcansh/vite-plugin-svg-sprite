@@ -123,14 +123,17 @@ test("build and dev sprites keep styles and references with their own symbol", a
     ...resolvedConfig,
     server: { host: "127.0.0.1", port: 0, hmr: false, watch: null },
   })
-  t.after(() => server.close())
-  await server.listen()
-  for (let name of ["red", "blue", "_svg0"]) await server.transformRequest(`/${name}.svg`)
-  let serverUrl = server.resolvedUrls?.local[0]
-  assert.ok(serverUrl)
-  let response = await fetch(new URL("/assets/sprite.svg", serverUrl))
-  assert.equal(response.status, 200)
-  assert.equal(await response.text(), output)
+  try {
+    await server.listen()
+    for (let name of ["red", "blue", "_svg0"]) await server.transformRequest(`/${name}.svg`)
+    let serverUrl = server.resolvedUrls?.local[0]
+    assert.ok(serverUrl)
+    let response = await fetch(new URL("/assets/sprite.svg", serverUrl))
+    assert.equal(response.status, 200)
+    assert.equal(await response.text(), output)
+  } finally {
+    await server.close()
+  }
 
   optimize(output, {
     plugins: [
