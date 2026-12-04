@@ -69,6 +69,40 @@ test("attribute selectors still match rewritten fragment links", () => {
   })
 })
 
+test("presentation attribute selectors still match when fragment URLs are rewritten", () => {
+  let icon = spriteIcon(`<style>
+    @supports (fill:red) { [fill="url(#paint)"] { opacity:.25 } [fill="red"] { opacity:.5 } }
+  </style><defs><linearGradient id="paint"/></defs>
+    <rect fill="url(#paint)" width="20" height="20"/><rect fill="red" width="10" height="10"/>`)
+  let output = renderSprite([["icon", icon]], {})
+  optimize(output, {
+    plugins: [
+      {
+        name: "inspectPresentationSelectors",
+        fn(root) {
+          let [gradient] = querySelectorAll(root, "linearGradient")
+          let [first, second] = querySelectorAll(root, "rect")
+          let [style] = querySelectorAll(root, "style")
+          assert.ok(
+            gradient?.type === "element" && first?.type === "element" && style?.type === "element",
+          )
+          assert.equal(first.attributes.fill, `url(#${gradient.attributes.id})`)
+          let source = style.children
+            .map((child) => (child.type === "text" || child.type === "cdata" ? child.value : ""))
+            .join("")
+          let matches = css
+            .findAll(css.parse(source), (node) => node.type === "Rule")
+            .map((node) => {
+              assert.ok(node.type === "Rule" && node.prelude)
+              return querySelectorAll(root, css.generate(node.prelude))
+            })
+          assert.deepEqual(matches, [[first], [second]])
+        },
+      },
+    ],
+  })
+})
+
 test("animation names in local variables and fallbacks resolve to the icon's keyframes", () => {
   let icon = spriteIcon(`<style>
     rect { --motion:pulse; --effect:var(--motion,pulse); animation:1s var(--effect) paused both; }

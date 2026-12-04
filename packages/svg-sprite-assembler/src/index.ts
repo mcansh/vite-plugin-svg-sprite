@@ -50,6 +50,7 @@ const fragmentAttributes = new Set([
 type Icon = AnimationNames & {
   ids: Map<string, string>
   scope: string
+  presentationSelectors: Set<string>
 }
 
 function fragmentId(value: string, ids: Map<string, string>) {
@@ -164,8 +165,11 @@ function rewriteCss(ast: css.CssNode, icon: Icon) {
         break
       }
       case "AttributeSelector": {
-        let name = originalAttributes.get(css.ident.decode(node.name.name))
+        let original = css.ident.decode(node.name.name)
+        let name = originalAttributes.get(original)
         if (name) node.name.name = name
+        else if (icon.presentationSelectors.has(original))
+          node.name.name = `data-vite-svg-${original}`
         break
       }
       case "Layer":
@@ -244,6 +248,7 @@ function prepareIcon(
   let keyframes = new Map<string, string>()
   let styles = new Map<svgo.XastElement, css.CssNode>()
   let inlineStyles = new Map<svgo.XastElement, css.CssNode>()
+  let presentationSelectors = new Set<string>()
   let nodes: Array<{ element: svgo.XastElement; originalId: string | undefined }> = []
   let localIds = options.renameDefs !== false
 
@@ -258,15 +263,17 @@ function prepareIcon(
     if (node.name === "style" && (!node.attributes.type || node.attributes.type === "text/css")) {
       let ast = css.parse(styleText(node), { parseCustomProperty: true })
       styles.set(node, ast)
-      css.walk(ast, {
-        visit: "Atrule",
-        enter(rule) {
-          let name = keyframeName(rule)
+      css.walk(ast, (part) => {
+        if (part.type === "Atrule") {
+          let name = keyframeName(part)
           if (name) {
             let old = cssName(name)
             if (!keyframes.has(old)) keyframes.set(old, allocate())
           }
-        },
+        } else if (part.type === "AttributeSelector") {
+          let name = css.ident.decode(part.name.name)
+          if (fragmentAttributes.has(name)) presentationSelectors.add(name)
+        }
       })
     }
     if (node.attributes.style !== undefined) {
@@ -287,6 +294,7 @@ function prepareIcon(
   let icon: Icon = {
     ids,
     keyframes,
+    presentationSelectors,
     scope: styles.size ? allocate() : "",
     animationVariables: keyframes.size
       ? animationAliases([...styles.values(), ...inlineStyles.values()], allocate)
@@ -303,6 +311,7 @@ function prepareIcon(
     if (ast) element.children = [{ type: "text", value: rewriteCss(ast, icon) }]
 
     for (let [name, value] of Object.entries(element.attributes)) {
+      if (presentationSelectors.has(name)) element.attributes[`data-vite-svg-${name}`] = value
       if (name === "href" || name === "xlink:href") {
         let original = originalAttributes.get(name)
         if (icon.scope && original) element.attributes[original] = value
