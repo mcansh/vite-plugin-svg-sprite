@@ -87,7 +87,7 @@ An absolute URL such as `https://app.example.com/static/` works when the page an
 
 `svgstoreOptions` is applied on top of `{ renameDefs: true, copyAttrs: DEFAULT_COPY_ATTRS }`. `DEFAULT_COPY_ATTRS` lists `fill`, `stroke`, `stroke-width`, `stroke-linecap`, `stroke-linejoin`, `stroke-dasharray`, and `stroke-dashoffset`. If you set `copyAttrs`, your array replaces that list. Spread `DEFAULT_COPY_ATTRS` when you still want those attributes. The plugin always copies `viewBox`, `role`, `style`, and ARIA ID references.
 
-Each symbol keeps its own definitions, styles, and animation names. The plugin rewrites references to local IDs by default. Set `svgstoreOptions.renameDefs` to `false` to keep the original IDs. Browsers that skip stylesheets in an external `<use>` can still use ordinary styles that the plugin inlines. Conditional rules and CSS animations depend on the browser applying the sprite stylesheet.
+Each symbol keeps its own definitions, styles, and animation names. The plugin rewrites references to local IDs by default. Set `svgstoreOptions.renameDefs` to `false` to keep the original IDs. Browsers that skip stylesheets in an external `<use>` can still use ordinary styles that the plugin inlines. Conditional rules and CSS animations depend on the browser applying the sprite stylesheet. Stylesheets loaded with `@import` retain their original selectors and can affect other icons. Put those rules directly in the icon’s `<style>` element to scope them to that icon.
 
 ```ts
 import { DEFAULT_COPY_ATTRS, svgSprite } from "@mcansh/vite-plugin-svg-sprite"
