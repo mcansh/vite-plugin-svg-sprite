@@ -1,3 +1,5 @@
+type AttributeValue = string | null | ((previous: string | undefined) => string | null | undefined)
+
 export type SVGStoreOptions = {
   /**
    * Remove style attributes from SVG definitions, or a list of attributes to remove.
@@ -6,7 +8,7 @@ export type SVGStoreOptions = {
    */
   cleanDefs?: boolean | string[]
   /**
-   * Remove style attributes from SVG objects, or a list of attributes to remove.
+   * Remove style attributes from symbol contents outside definitions, or a list of attributes to remove.
    *
    * @default false
    */
@@ -16,21 +18,21 @@ export type SVGStoreOptions = {
    *
    * @default false
    */
-  svgAttrs?: boolean | { [key: string]: string }
+  svgAttrs?: boolean | Record<string, AttributeValue>
   /**
    * A map of attributes to set on each <symbol> element. If you set an attribute's value to null, you remove that attribute. Values may be functions like jQuery.
    */
-  symbolAttrs?: boolean | { [key: string]: string }
+  symbolAttrs?: boolean | Record<string, AttributeValue>
   /**
-   * Attributes to have svgstore attempt to copy to the newly created <symbol> tag from it's source <svg> tag. The viewBox, aria-labelledby, and role attributes are always copied.
+   * Attributes to copy to the <symbol> from its source <svg>. The viewBox, role, style, and ARIA ID references are always copied.
    *
    * @default false
    */
   copyAttrs?: boolean | string[]
   /**
-   * Rename defs content ids to make them inherit files' names so that it would help to avoid defs with same ids in the output file.
+   * Namespace each icon's local IDs and update references to them.
    *
-   * @default false
+   * @default true
    */
   renameDefs?: boolean
 }

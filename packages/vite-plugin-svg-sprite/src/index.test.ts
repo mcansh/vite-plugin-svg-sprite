@@ -9,7 +9,9 @@ import type { TestContext } from "node:test"
 import { test } from "node:test"
 import { fileURLToPath, pathToFileURL } from "node:url"
 
+import * as css from "css-tree"
 import fc from "fast-check"
+import type { XastParent } from "svgo"
 import { optimize, querySelectorAll } from "svgo"
 import type { InlineConfig } from "vite"
 import { build, createBuilder, createLogger, createServer } from "vite"
@@ -89,6 +91,168 @@ test("build includes icons from side-effect imports and unused eager SVG globs",
   let sprite = await readSprite()
   assert.match(sprite, /id="icon-kept"/)
   assert.match(sprite, /id="icon-eager"/)
+})
+
+test("build and dev sprites keep styles and references with their own symbol", async (t) => {
+  let icon = (
+    color: string,
+  ) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" aria-labelledby="label" aria-describedby="description">
+    <title id="label">Label</title><desc id="description">Description</desc>
+    <style>
+      :root { --paint: url(#paint); }
+      @supports (fill: red) { svg &gt; [class^=cls] { fill: var(--paint); } }
+      [id^=pai] stop { stop-color: ${color}; }
+      #shape { animation: 1s linear paused both pulse; }
+      @keyframes pulse { from, to { opacity: .5; } }
+    </style>
+    <defs><linearGradient id="paint"><stop offset="0"/><stop offset="1"/></linearGradient></defs>
+    <rect id="shape" class="cls-1" width="20" height="20" stroke="url( #paint )" style="fill:url( '#paint' )"/>
+    <use href="#shape"/>
+  </svg>`
+  let { config, readSprite } = await createFixture(t, {
+    "entry.js": 'import "./red.svg"; import "./blue.svg"; import "./_svg0.svg";',
+    "red.svg": icon("red"),
+    "blue.svg": icon("blue"),
+    "_svg0.svg": svg,
+  })
+  let resolvedConfig = { ...config, plugins: svgSprite({ symbolId: "[name]" }) }
+
+  await build(resolvedConfig)
+  let output = await readSprite()
+  let server = await createServer({
+    ...resolvedConfig,
+    server: { host: "127.0.0.1", port: 0, hmr: false, watch: null },
+  })
+  t.after(() => server.close())
+  await server.listen()
+  for (let name of ["red", "blue", "_svg0"]) await server.transformRequest(`/${name}.svg`)
+  let serverUrl = server.resolvedUrls?.local[0]
+  assert.ok(serverUrl)
+  let response = await fetch(new URL("/assets/sprite.svg", serverUrl))
+  assert.equal(response.status, 200)
+  assert.equal(await response.text(), output)
+
+  optimize(output, {
+    plugins: [
+      {
+        name: "inspectSprite",
+        fn(root) {
+          let elements = (parent: XastParent, query: string) =>
+            querySelectorAll(parent, query).filter((node) => node.type === "element")
+          let ids = elements(root, "[id]").map((node) => node.attributes.id)
+          assert.equal(new Set(ids).size, ids.length, "public IDs also reserve their names")
+          let animationNames = new Set<string>()
+          for (let color of ["red", "blue"]) {
+            let [symbol] = elements(root, `symbol[id=${color}]`)
+            assert.ok(symbol)
+            let [gradient] = elements(symbol, "defs linearGradient")
+            let [rect] = elements(symbol, "rect.cls-1")
+            let [use] = elements(symbol, "use")
+            let [title] = elements(symbol, "title")
+            let [desc] = elements(symbol, "desc")
+            assert.ok(gradient && rect && use && title && desc)
+            assert.equal(symbol.attributes["aria-labelledby"], title.attributes.id)
+            assert.equal(symbol.attributes["aria-describedby"], desc.attributes.id)
+            assert.equal(rect.attributes.stroke, `url(#${gradient.attributes.id})`)
+            assert.equal(rect.attributes.style, `fill:url(#${gradient.attributes.id})`)
+            assert.equal(use.attributes.href, `#${rect.attributes.id}`)
+
+            let [style] = elements(symbol, "style")
+            assert.ok(style)
+            let text = style.children
+              .map((child) => (child.type === "text" || child.type === "cdata" ? child.value : ""))
+              .join("")
+            let stylesheet = css.parse(text)
+            let paintedStops = 0
+            let conditionalRects = 0
+            let animationName = ""
+            css.walk(stylesheet, {
+              visit: "Rule",
+              enter(rule) {
+                if (rule.prelude?.type !== "SelectorList") return
+                let selector = css.generate(rule.prelude)
+                let declaration = css.generate(rule.block)
+                if (declaration === `{stop-color:${color}}`) {
+                  paintedStops = elements(root, selector).length
+                  assert.deepEqual(elements(root, selector), elements(gradient, "stop"))
+                }
+                if (declaration === "{fill:var(--paint)}") {
+                  assert.equal(this.atrule?.name, "supports")
+                  conditionalRects = elements(root, selector).length
+                  assert.deepEqual(elements(root, selector), [rect])
+                }
+                if (declaration.startsWith("{animation:")) {
+                  assert.deepEqual(elements(root, selector), [rect])
+                  animationName = declaration.match(/both ([^}]+)/)?.[1] ?? ""
+                }
+              },
+            })
+            assert.equal(paintedStops, 2)
+            assert.equal(conditionalRects, 1)
+            assert.ok(animationName)
+            assert.ok(text.includes(`@keyframes ${animationName}{`))
+            animationNames.add(animationName)
+          }
+          assert.equal(animationNames.size, 2)
+        },
+      },
+    ],
+  })
+})
+
+test("unconditional styles still paint when a browser ignores external sprite stylesheets", async (t) => {
+  let icon = (color: string) =>
+    `<svg xmlns="http://www.w3.org/2000/svg"><style>.shape{fill:${color}}</style><rect class="shape" width="10" height="10"/><circle class="shape" r="3"/></svg>`
+  let { config, readSprite } = await createFixture(t, {
+    "entry.js": 'import "./red.svg"; import "./blue.svg";',
+    "red.svg": icon("red"),
+    "blue.svg": icon("blue"),
+  })
+  await build(config)
+  optimize(await readSprite(), {
+    plugins: [
+      {
+        name: "inspectInlineStyles",
+        fn(root) {
+          for (let color of ["red", "blue"]) {
+            let paintedElements = querySelectorAll(root, `#icon-${color} .shape`)
+            assert.equal(paintedElements.length, 2)
+            for (let element of paintedElements) {
+              assert.equal(element.type === "element" && element.attributes.style, `fill:${color}`)
+            }
+          }
+        },
+      },
+    ],
+  })
+})
+
+test("svgstore options still control root attributes and opt out of ID rewriting", async (t) => {
+  let { config, readSprite } = await createFixture(t, {
+    "entry.js": 'import "./only.svg";',
+    "only.svg":
+      '<svg xmlns="http://www.w3.org/2000/svg" class="root"><defs><linearGradient id="paint" style="opacity:.5"><stop offset="0"/></linearGradient></defs><path d="M0 0h1v1z" fill="url(#paint)" style="opacity:.5"/></svg>',
+  })
+  await build({
+    ...config,
+    plugins: svgSprite({
+      symbolId: "icon-[name]",
+      svgstoreOptions: {
+        cleanDefs: true,
+        cleanSymbols: true,
+        copyAttrs: ["class"],
+        renameDefs: false,
+        svgAttrs: { "data-sprite": () => "yes" },
+        symbolAttrs: { "data-icon": "yes", role: null },
+      },
+    }),
+  })
+  let output = await readSprite()
+  assert.match(output, /<svg[^>]*data-sprite="yes"/)
+  assert.match(output, /<symbol[^>]*class="root"[^>]*data-icon="yes"/)
+  assert.match(output, /<linearGradient id="paint"/)
+  assert.match(output, /fill="url\(#paint\)"/)
+  assert.doesNotMatch(output, /style=/)
 })
 
 test("an external SVG stays out of its environment's sprite", async (t) => {
@@ -581,9 +745,11 @@ test("SSR warns and serves its own icon when a client icon has the same id", asy
   await buildEntry(config.root, "server", { customLogger })
   let duplicates = warnings.filter((warning) => warning.includes("duplicate symbol id"))
   assert.equal(duplicates.length, 1)
-  assert.match(duplicates[0], /icon-arrow/)
-  assert.ok(duplicates[0].includes(path.join(config.root, "client/arrow.svg")))
-  assert.ok(duplicates[0].includes(path.join(config.root, "server/arrow.svg")))
+  let [warning] = duplicates
+  assert.ok(warning)
+  assert.match(warning, /icon-arrow/)
+  assert.ok(warning.includes(path.join(config.root, "client/arrow.svg")))
+  assert.ok(warning.includes(path.join(config.root, "server/arrow.svg")))
 
   let { hrefs } = await import(pathToFileURL(path.join(config.root, "dist/server/server.mjs")).href)
   let arrowSprite = await fsp.readFile(

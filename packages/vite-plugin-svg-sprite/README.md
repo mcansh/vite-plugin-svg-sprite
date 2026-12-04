@@ -68,12 +68,12 @@ By default, `clientLoader` runs on client navigations. To run it during initial 
 
 `svgSprite` accepts these options.
 
-| Option             | Default                | Effect                                                              |
-| ------------------ | ---------------------- | ------------------------------------------------------------------- |
-| `spriteOutputName` | `"sprite.svg"`         | Asset name of the sprite file.                                      |
-| `symbolId`         | `"icon-[name]-[hash]"` | Id pattern for each symbol.                                         |
-| `svgstoreOptions`  | `{}`                   | Options passed to svgstore. Your keys override the plugin defaults. |
-| `logging`          | `false`                | Deprecated. Use Vite's `logLevel` instead.                          |
+| Option             | Default                | Effect                                                                     |
+| ------------------ | ---------------------- | -------------------------------------------------------------------------- |
+| `spriteOutputName` | `"sprite.svg"`         | Asset name of the sprite file.                                             |
+| `symbolId`         | `"icon-[name]-[hash]"` | Id pattern for each symbol.                                                |
+| `svgstoreOptions`  | `{}`                   | Options for assembling the sprite. Your keys override the plugin defaults. |
+| `logging`          | `false`                | Deprecated. Use Vite's `logLevel` instead.                                 |
 
 `spriteOutputName` is the file name Vite gives the sprite asset. During `vite dev`, the plugin serves the sprite at `/${assetsDir}/${spriteOutputName}`. The default `assetsDir` is `assets`. A production build can add Vite's asset hash to that file name.
 
@@ -85,7 +85,9 @@ An absolute URL such as `https://app.example.com/static/` works when the page an
 
 `symbolId` accepts `[name]` and `[hash]`. `[name]` is the SVG file name without `.svg`, copied literally, so a `$` in the name stays. `$&` does not expand. `[hash]` is a prefix of the SHA-512 hex digest of the icon path relative to the Vite root, with POSIX separators. The prefix is 8 characters, and longer only when that is what keeps every id in the sprite unique. The plugin replaces the first `[name]` and the first `[hash]`. Symbols are sorted by Unicode code unit, so the sprite does not change under another locale. These ids differ from 0.7.2 and earlier, which hashed the absolute path and used the full digest. A rebuild from another directory now matches. The generated module escapes the URL, so a file name may contain quotes. When two files produce the same symbol id, the plugin logs a warning.
 
-`svgstoreOptions` is applied on top of `{ renameDefs: true, copyAttrs: DEFAULT_COPY_ATTRS }`. `DEFAULT_COPY_ATTRS` lists `fill`, `stroke`, `stroke-width`, `stroke-linecap`, `stroke-linejoin`, `stroke-dasharray`, and `stroke-dashoffset`. If you set `copyAttrs`, your array replaces that list. Spread `DEFAULT_COPY_ATTRS` when you still want those attributes. svgstore always copies `viewBox`, `aria-labelledby`, and `role`.
+`svgstoreOptions` is applied on top of `{ renameDefs: true, copyAttrs: DEFAULT_COPY_ATTRS }`. `DEFAULT_COPY_ATTRS` lists `fill`, `stroke`, `stroke-width`, `stroke-linecap`, `stroke-linejoin`, `stroke-dasharray`, and `stroke-dashoffset`. If you set `copyAttrs`, your array replaces that list. Spread `DEFAULT_COPY_ATTRS` when you still want those attributes. The plugin always copies `viewBox`, `role`, `style`, and ARIA ID references.
+
+Each symbol keeps its own definitions, styles, and animation names. The plugin rewrites references to local IDs by default. Set `svgstoreOptions.renameDefs` to `false` to keep the original IDs. Browsers that skip stylesheets in an external `<use>` can still use ordinary styles that the plugin inlines. Conditional rules and CSS animations depend on the browser applying the sprite stylesheet.
 
 ```ts
 import { DEFAULT_COPY_ATTRS, svgSprite } from "@mcansh/vite-plugin-svg-sprite"

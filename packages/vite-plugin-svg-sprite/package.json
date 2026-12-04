@@ -52,11 +52,12 @@
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
-    "svgo": "^4.1.0",
-    "svgstore": "^3.0.1"
+    "css-tree": "^3.2.1",
+    "svgo": "^4.1.0"
   },
   "devDependencies": {
     "@remix-run/node-tsx": "^1.0.0",
+    "@types/css-tree": "^3.2.0",
     "fast-check": "^4.11.0",
     "vite": "^8.3.8"
   },
