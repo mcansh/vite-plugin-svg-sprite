@@ -9,21 +9,39 @@ export function symbolDigest(relativePath: string) {
   return createHash("sha512").update(relativePath).digest("hex")
 }
 
-/**
- * Shortest prefix of `digest` that is not a prefix of another digest.
- * The prefix is at least 8 hex characters.
- */
-export function uniqueHashPrefix(digest: string, others: ReadonlyArray<string>) {
-  for (let length = 8; length <= digest.length; length++) {
-    let prefix = digest.slice(0, length)
-    let collided = false
-    for (let other of others) {
-      if (other !== digest && other.startsWith(prefix)) {
-        collided = true
-        break
-      }
-    }
-    if (!collided) return prefix
+function sharedPrefixLength(left: string, right: string) {
+  let limit = Math.min(left.length, right.length)
+  let index = 0
+  while (index < limit && left.charCodeAt(index) === right.charCodeAt(index)) index++
+  return index
+}
+
+function prefixFromShared(digest: string, shared: number) {
+  return digest.slice(0, Math.min(digest.length, Math.max(8, shared + 1)))
+}
+
+export function uniqueHashPrefix(digest: string, others: readonly string[]) {
+  return uniqueHashPrefixes([digest, ...others])[0] ?? digest
+}
+
+export function uniqueHashPrefixes(digests: readonly string[]) {
+  let unique: string[] = []
+  let seen = new Set<string>()
+  for (let digest of digests) {
+    if (seen.has(digest)) continue
+    seen.add(digest)
+    unique.push(digest)
   }
-  return digest
+  unique.sort()
+
+  let prefixByDigest = new Map<string, string>()
+  for (let [index, digest] of unique.entries()) {
+    let shared = 0
+    let previous = unique[index - 1]
+    let next = unique[index + 1]
+    if (previous !== undefined) shared = sharedPrefixLength(digest, previous)
+    if (next !== undefined) shared = Math.max(shared, sharedPrefixLength(digest, next))
+    prefixByDigest.set(digest, prefixFromShared(digest, shared))
+  }
+  return digests.map((digest) => prefixByDigest.get(digest) ?? digest)
 }

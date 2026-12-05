@@ -9,7 +9,12 @@ import type { Plugin, ResolvedConfig } from "vite"
 import { normalizePath } from "vite"
 
 import { fileOps } from "./file-ops.ts"
-import { relativePosixPath, symbolDigest, uniqueHashPrefix } from "./symbol-id.ts"
+import {
+  relativePosixPath,
+  symbolDigest,
+  uniqueHashPrefix,
+  uniqueHashPrefixes,
+} from "./symbol-id.ts"
 
 const svgRegex = /\.svg$/
 const PLUGIN_NAME = "@mcansh/vite-plugin-svg-sprite"
@@ -520,13 +525,14 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
         let clientIdsByPath = new Map(Object.entries(client?.symbolIdsByPath ?? {}))
         let clientOwners = new Map(Array.from(clientIdsByPath, ([file, id]) => [id, file]))
         let digests = collected.map((icon) => icon.digest)
+        let prefixes = uniqueHashPrefixes(digests)
         let spriteIcons = new Map<string, { relativePath: string; content: string }>()
-        let resolvedIcons = collected.map((icon) => {
+        let resolvedIcons = collected.map((icon, index) => {
           let clientId = clientIdsByPath.get(icon.relativePath)
           if (clientId !== undefined && clientIds.has(clientId)) {
             return { digest: icon.digest, symbolId: clientId, inClient: true }
           }
-          let symbolId = symbolIdFor(icon.relativePath, uniqueHashPrefix(icon.digest, digests))
+          let symbolId = symbolIdFor(icon.relativePath, prefixes[index] ?? icon.digest)
           let owner = spriteIcons.get(symbolId)?.relativePath ?? clientOwners.get(symbolId)
           if (owner !== undefined && owner !== icon.relativePath) {
             this.warn(
