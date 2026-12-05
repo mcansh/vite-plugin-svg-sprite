@@ -167,5 +167,13 @@ export default defineConfig({
         "sprite-test/no-after-close-after-fixture": "error",
       },
     },
+    {
+      // The Cloudflare preset turns this rule off for tests. Keep the error.
+      files: [
+        "**/*.{test,spec,integration,e2e}.{ts,tsx,mts,cts}",
+        "**/__tests__/**/*.{ts,tsx,mts,cts}",
+      ],
+      rules: { "typescript/no-non-null-assertion": "error" },
+    },
   ],
 })
