@@ -234,7 +234,6 @@ function createSymbol(source: svgo.XastElement, publicId: string, options: Sprit
     let value = source.attributes[name]
     if (name !== "id" && value !== undefined) symbol.attributes[name] = value
   }
-  setAttributes(symbol.attributes, options.symbolAttrs)
   return symbol
 }
 
@@ -369,30 +368,6 @@ export class SpriteRenderCache {}
 
 const preparedIcons = new WeakMap<SpriteRenderCache, Map<string, PreparedIcon>>()
 
-function attributeToken(
-  value: string | null | ((previous: string | undefined) => string | null | undefined),
-) {
-  return JSON.stringify(value) ?? String(value)
-}
-
-function attributeRecordToken(record: SpriteOptions["svgAttrs"] | SpriteOptions["symbolAttrs"]) {
-  if (record == null || record === true || record === false) return JSON.stringify(record)
-  return JSON.stringify(
-    Object.entries(record).map(([name, value]) => [name, attributeToken(value)]),
-  )
-}
-
-function spriteOptionsKey(options: SpriteOptions) {
-  return JSON.stringify([
-    options.cleanDefs ?? null,
-    options.cleanSymbols ?? null,
-    options.copyAttrs ?? null,
-    options.renameDefs ?? null,
-    attributeRecordToken(options.svgAttrs),
-    attributeRecordToken(options.symbolAttrs),
-  ])
-}
-
 function prepareSpriteIcon(
   id: string,
   content: string,
@@ -444,11 +419,13 @@ export function renderSprite(
     store = new Map()
     preparedIcons.set(cache, store)
   }
-  let optionsKey = store ? spriteOptionsKey(options) : ""
+  let optionsKey = store
+    ? JSON.stringify([options.cleanDefs, options.cleanSymbols, options.copyAttrs])
+    : ""
   let used = new Set<string>()
   let icons: Array<{ symbol: svgo.XastElement; originalId: string | undefined }> = []
   for (let [id, content] of sorted) {
-    let key = `${optionsKey}\0${id}\0${content}`
+    let key = store ? `${optionsKey}\0${id}\0${content}` : ""
     if (store) used.add(key)
     let prepared = store?.get(key)
     if (!prepared) {
@@ -456,10 +433,14 @@ export function renderSprite(
       if (prepared && store) store.set(key, prepared)
     }
     if (!prepared) continue
-    icons.push({
-      symbol: structuredClone(prepared.symbol),
-      originalId: prepared.originalId,
-    })
+    let symbol = store ? structuredClone(prepared.symbol) : prepared.symbol
+    setAttributes(symbol.attributes, options.symbolAttrs)
+    icons.push({ symbol, originalId: prepared.originalId })
+  }
+  if (store) {
+    for (let key of store.keys()) {
+      if (!used.has(key)) store.delete(key)
+    }
   }
 
   let reserved = new Set(sorted.map(([id]) => id))
@@ -481,43 +462,26 @@ export function renderSprite(
     return symbol
   })
 
-  // Optimize icons without selectors as a separate group so styled neighbors cannot disable it.
+  // Keep unstyled icons together so SVGO can see shared definitions without selectors from styled icons.
   let unstyled = symbols.filter((symbol) => !(scopeAttribute in symbol.attributes))
-  let unstyledPasses = {
-    name: "preset-default",
-    params: {
-      overrides: {
-        removeHiddenElems: false,
-        removeUselessDefs: false,
-        cleanupIds: false,
-        removeEmptyContainers: false,
-        removeDesc: false,
-      },
-    },
-  } satisfies svgo.PluginConfig
-  for (let symbol of unstyled) {
-    let key = store ? `optimized\0${JSON.stringify(symbol)}` : ""
-    if (store) used.add(key)
-    let optimized = key ? store?.get(key) : undefined
-    if (optimized) {
-      symbol.attributes = structuredClone(optimized.symbol.attributes)
-      symbol.children = structuredClone(optimized.symbol.children)
-      continue
-    }
+  if (unstyled.length) {
     svgo.optimize("<svg/>", {
-      plugins: [assembleSprite(spriteAttributes, [symbol]), unstyledPasses],
+      plugins: [
+        assembleSprite(spriteAttributes, unstyled),
+        {
+          name: "preset-default",
+          params: {
+            overrides: {
+              removeHiddenElems: false,
+              removeUselessDefs: false,
+              cleanupIds: false,
+              removeEmptyContainers: false,
+              removeDesc: false,
+            },
+          },
+        },
+      ],
     })
-    if (store && key) {
-      store.set(key, {
-        symbol: structuredClone(symbol),
-        originalId: undefined,
-      })
-    }
-  }
-  if (store) {
-    for (let key of store.keys()) {
-      if (!used.has(key)) store.delete(key)
-    }
   }
 
   return svgo.optimize("<svg/>", {

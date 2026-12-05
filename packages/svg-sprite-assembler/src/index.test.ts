@@ -76,6 +76,39 @@ test("a render cache matches a fresh sprite and drops changed options and icons"
   assert.doesNotMatch(noFill, /fill="#123"/)
 })
 
+test("cached symbols reapply attribute callbacks to the source attributes", () => {
+  let icon = spriteIcon('<path d="M0 0h1v1z"/>').replace("<svg ", '<svg aria-label="source" ')
+  let entries = [["icon", icon]] satisfies [string, string][]
+  let cache = new SpriteRenderCache()
+  let label = "first"
+  let options = {
+    copyAttrs: ["aria-label"],
+    symbolAttrs: { "aria-label": (previous: string | undefined) => `${previous} ${label}` },
+  }
+  let first = renderSprite(entries, options, cache)
+  assert.match(first, /aria-label="source first"/)
+
+  label = "second"
+  let next = renderSprite(entries, options, cache)
+  assert.match(next, /aria-label="source second"/)
+  assert.equal(next, renderSprite(entries, options))
+})
+
+test("cached symbols are optimized with the current inherited root attributes", () => {
+  let icon = spriteIcon('<path fill="#000" d="M0 0h5v5z"/>')
+  let entries = [["icon", icon]] satisfies [string, string][]
+  let cache = new SpriteRenderCache()
+  let fill = "#000"
+  let options = { svgAttrs: { fill: () => fill } }
+  let first = renderSprite(entries, options, cache)
+  assert.doesNotMatch(first, /<path[^>]*fill=/)
+
+  fill = "#f00"
+  let next = renderSprite(entries, options, cache)
+  assert.match(next, /<path[^>]*fill="#000"/)
+  assert.equal(next, renderSprite(entries, options))
+})
+
 test("renderSprite uses the default options when omitted", () => {
   let entries = [["icon", spriteIcon('<path d="M0 0h1v1z"/>')]] satisfies [string, string][]
   assert.equal(renderSprite(entries), renderSprite(entries, {}))

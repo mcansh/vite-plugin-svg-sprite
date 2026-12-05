@@ -20,4 +20,4 @@ const sprite = renderSprite([
 
 Write the returned string to `sprite.svg` and reference the symbol with
 `<svg><use href="/sprite.svg#square"></use></svg>`. TypeScript consumers can
-import `SpriteOptions` from the same package. The second argument is optional and defaults to `{}`. Pass a `SpriteRenderCache` as the third argument to reuse each icon's prepared symbol across calls. The string matches a call without that cache. A changed icon, a removed icon, or different options are prepared again.
+import `SpriteOptions` from the same package. The second argument is optional and defaults to `{}`. Pass a `SpriteRenderCache` as the third argument to reuse each icon's prepared symbol across calls. Editing an icon or changing `cleanDefs`, `cleanSymbols`, or `copyAttrs` invalidates its preparation. Each render applies the current `svgAttrs` and `symbolAttrs`, including callbacks, and optimizes the sprite with those resolved attributes. The result matches a call without the cache.

@@ -1983,6 +1983,39 @@ test("dev cache handles duplicate IDs and relative unlinks", { timeout: 10_000 }
   assert.doesNotMatch(after, /id="icon-gone"/)
 })
 
+test("dev sprite optimization sees filters defined in other symbols", async (t) => {
+  let background = svg.replace(
+    /<path.*\/>/,
+    '<svg enable-background="new"><path d="M0 0h1v1z" filter="url(#blend)"/></svg>',
+  )
+  let filter = svg.replace(
+    /<path.*\/>/,
+    '<defs><filter id="blend"><feBlend in2="BackgroundImage"/></filter></defs>',
+  )
+  let { config, cleanup } = await createFixture(t, {
+    "background.svg": background,
+    "filter.svg": filter,
+  })
+  let server = await createServer({
+    ...config,
+    plugins: svgSprite({ svgstoreOptions: { renameDefs: false } }),
+    server: { host: "127.0.0.1", port: 0, watch: null },
+  })
+  cleanup(() => server.close())
+  await server.listen()
+
+  let url = `http://127.0.0.1:${server.config.server.port}/assets/sprite.svg`
+  await server.transformRequest("/background.svg")
+  let first = await (await fetch(url)).text()
+  assert.match(first, /filter="url\(#blend\)"/)
+  assert.doesNotMatch(first, /enable-background=/)
+
+  await server.transformRequest("/filter.svg")
+  let next = await (await fetch(url)).text()
+  assert.match(next, /<filter id="blend"/)
+  assert.match(next, /<svg enable-background="new"><path[^>]*filter="url\(#blend\)"/)
+})
+
 test("dev ignores an icon read that started before unlink", { timeout: 10_000 }, async (t) => {
   let { config, cleanup } = await createFixture(t, { "icon.svg": svg })
   let server = await createServer({
