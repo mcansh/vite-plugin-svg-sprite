@@ -8,8 +8,8 @@
     "changeset:release": "pnpm run build && changeset publish",
     "format": "oxfmt",
     "lint": "oxlint --fix",
-    "test": "pnpm --recursive --filter \"./packages/**\" --filter remix-pitlane run test",
-    "typecheck": "pnpm --recursive --filter \"./packages/**\" --filter remix-pitlane run typecheck"
+    "test": "pnpm --recursive --parallel run test",
+    "typecheck": "pnpm --recursive --parallel run typecheck"
   },
   "dependencies": {
     "@changesets/cli": "catalog:",
@@ -22,17 +22,18 @@
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
-    "pkg-pr-new": "catalog:"
+    "pkg-pr-new": "catalog:",
+    "typescript": "catalog:"
   },
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
-      "version": "^12.21.0",
+      "version": "12.26.0",
       "onFail": "warn"
     }
   },
   "engines": {
     "node": "24"
   },
-  "packageManager": "pnpm@12.21.0+sha512.66fd8278ee28935ce951792d34367ff3af5c432a2756445823029533835b8da529bbe0be5130afd56ed0713fb8789e47bad82d93bd5ae2fe54b15562d6276ef0"
+  "packageManager": "pnpm@12.26.0"
 }

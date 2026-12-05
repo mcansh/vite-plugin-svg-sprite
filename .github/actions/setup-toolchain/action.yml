@@ -13,7 +13,7 @@ runs:
   using: composite
   steps:
     - name: Install Nub and Node.js
-      uses: nubjs/setup-nub@c7b970ec04655a2f0a111cd436cc182a3b660e7a # v0
+      uses: nubjs/setup-nub@8c7bade1432a9acf9a7ad169aa7288713d046161 #v0.6.2  v0
       with:
         nub-version: "0.11.0"
         node-version-file: package.json
