@@ -114,5 +114,12 @@ export default defineConfig({
         "arrow-body-style": ["error", "as-needed"],
       },
     },
+    {
+      files: ["**/*.test.{ts,tsx,js,jsx}"],
+      jsPlugins: ["./tools/oxlint/no-after-close-after-fixture-plugin.ts"],
+      rules: {
+        "sprite-test/no-after-close-after-fixture": "error",
+      },
+    },
   ],
 })
