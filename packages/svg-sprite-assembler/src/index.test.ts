@@ -274,9 +274,9 @@ test("unstyled icons keep their optimizations alongside styled icons", () => {
   assert.equal(together.match(symbol)?.[0], solo.match(symbol)?.[0])
 })
 
-const symbolId = fc.stringMatching(/^[a-z][a-z0-9]{0,7}$/)
+let symbolId = fc.stringMatching(/^[a-z][a-z0-9]{0,7}$/)
 
-const alwaysCopied = new Set([
+let alwaysCopied = new Set([
   "viewBox",
   "role",
   "style",
@@ -326,9 +326,10 @@ test("copyAttrs copies fill onto the symbol and leaves other attributes off it",
       let sprite = renderSprite([["icon", propertyIcon(`fill="#123" ${name}="kept"`)]], {
         copyAttrs: ["fill"],
       })
-      let symbol = sprite.slice(sprite.indexOf("<symbol"), sprite.indexOf("</symbol>"))
-      assert.match(symbol, /fill="#123"/)
-      assert.equal(symbol.includes(`${name}=`), false, symbol)
+      let start = sprite.indexOf("<symbol")
+      let open = sprite.slice(start, sprite.indexOf(">", start))
+      assert.match(open, /fill="#123"/)
+      assert.doesNotMatch(open, new RegExp(String.raw`(?:^|\s)${name}=`))
     }),
     { numRuns: 30 },
   )
