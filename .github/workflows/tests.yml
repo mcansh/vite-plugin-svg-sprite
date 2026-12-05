@@ -79,9 +79,9 @@ jobs:
         run: pnpm --filter @mcansh/vite-plugin-svg-sprite build
 
       # The Remix 3 example needs Vite 8 and the toolchain Node (24).
-      - name: Type-check the Remix Pitlane example
+      - name: Type-check workspace packages and Remix Pitlane example
         if: matrix.node == '24'
-        run: pnpm --filter remix-pitlane typecheck
+        run: pnpm run typecheck
 
       - name: Build the Remix Pitlane example
         if: matrix.node == '24'
