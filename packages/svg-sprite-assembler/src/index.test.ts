@@ -4,11 +4,77 @@ import { test } from "node:test"
 import * as css from "css-tree"
 import { optimize, querySelectorAll } from "svgo"
 
-import { renderSprite } from "./index.ts"
+import { renderSprite, SpriteRenderCache } from "./index.ts"
 
 function spriteIcon(content: string) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">${content}</svg>`
 }
+
+test("a render cache matches a fresh sprite and drops changed options and icons", () => {
+  let icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8" fill="#123"><path d="M0 0h1"/></svg>`
+  let other = icon.replace("h1", "h2")
+  let cache = new SpriteRenderCache()
+  let withFill = { copyAttrs: ["fill"] }
+  let first = renderSprite(
+    [
+      ["a", icon],
+      ["b", other],
+    ],
+    withFill,
+    cache,
+  )
+  assert.equal(
+    renderSprite(
+      [
+        ["a", icon],
+        ["b", other],
+      ],
+      withFill,
+      cache,
+    ),
+    first,
+  )
+  assert.equal(
+    first,
+    renderSprite(
+      [
+        ["a", icon],
+        ["b", other],
+      ],
+      withFill,
+    ),
+  )
+  assert.match(first, /fill="#123"/)
+
+  let edited = icon.replace("h1", "h3")
+  let next = renderSprite(
+    [
+      ["a", edited],
+      ["b", other],
+    ],
+    withFill,
+    cache,
+  )
+  assert.equal(
+    next,
+    renderSprite(
+      [
+        ["a", edited],
+        ["b", other],
+      ],
+      withFill,
+    ),
+  )
+  assert.match(next, /h3/)
+
+  let dropped = renderSprite([["b", other]], withFill, cache)
+  assert.equal(dropped, renderSprite([["b", other]], withFill))
+  assert.doesNotMatch(dropped, /id="a"/)
+
+  let noFill = renderSprite([["b", other]], { copyAttrs: false }, cache)
+  assert.equal(noFill, renderSprite([["b", other]], { copyAttrs: false }))
+  assert.doesNotMatch(noFill, /fill="#123"/)
+})
 
 test("renderSprite uses the default options when omitted", () => {
   let entries = [["icon", spriteIcon('<path d="M0 0h1v1z"/>')]] satisfies [string, string][]

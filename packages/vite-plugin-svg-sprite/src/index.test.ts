@@ -1932,7 +1932,7 @@ test("dev cache handles duplicate IDs and relative unlinks", { timeout: 10_000 }
   assert.equal(first.status, 200)
   assert.match(body, /id="icon-kept"/)
   assert.match(body, /id="icon-gone"/)
-  assert.ok(etag)
+  assert.equal(etag, `"${createHash("sha256").update(body).digest("hex")}"`)
 
   for (let method of ["GET", "HEAD"]) {
     let cached = await fetch(url, { method, headers: { "If-None-Match": `"other", W/${etag}` } })
@@ -1948,8 +1948,9 @@ test("dev cache handles duplicate IDs and relative unlinks", { timeout: 10_000 }
   await server.transformRequest("/other/kept.svg")
   let duplicate = await fetch(url)
   let duplicateEtag = duplicate.headers.get("ETag")
-  assert.ok(duplicateEtag)
-  assert.match(await duplicate.text(), /h1v3/)
+  let duplicateBody = await duplicate.text()
+  assert.equal(duplicateEtag, `"${createHash("sha256").update(duplicateBody).digest("hex")}"`)
+  assert.match(duplicateBody, /h1v3/)
 
   let keptPath = path.join(config.root, "kept.svg")
   await fsp.writeFile(keptPath, svg.replace("h1v1", "h1v2"))
@@ -1960,6 +1961,10 @@ test("dev cache handles duplicate IDs and relative unlinks", { timeout: 10_000 }
   assert.equal(changed.status, 200)
   let changedBody = await changed.text()
   assert.match(changedBody, /h1v2/)
+  assert.equal(
+    changed.headers.get("ETag"),
+    `"${createHash("sha256").update(changedBody).digest("hex")}"`,
+  )
   assert.notEqual(changed.headers.get("ETag"), duplicateEtag)
 
   let removed = new Promise<string>((resolve) => {
@@ -1967,7 +1972,12 @@ test("dev cache handles duplicate IDs and relative unlinks", { timeout: 10_000 }
   })
   await fsp.rm(path.join(config.root, "gone.svg"))
   assert.equal(await removed, "gone.svg")
-  let after = await (await fetch(url)).text()
+  let afterResponse = await fetch(url)
+  let after = await afterResponse.text()
+  assert.equal(
+    afterResponse.headers.get("ETag"),
+    `"${createHash("sha256").update(after).digest("hex")}"`,
+  )
   assert.match(after, /id="icon-kept"/)
   assert.doesNotMatch(after, /id="icon-gone"/)
 })
