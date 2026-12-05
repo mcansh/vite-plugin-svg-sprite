@@ -194,3 +194,7 @@ The plugin uses the record only when the JSON has the expected fields, the root 
 `examples/remix-pitlane` is a Node app on Remix 3.2.0, Vite 8, and Pitlane `1.0.0-alpha.2`. Pitlane's Remix plugin serves the fetch handler, and this plugin turns SVG imports into sprite `<use href>` URLs on the server page and in a client component. See `examples/remix-pitlane/README.md`.
 
 The other apps under `examples/` are a Vite app, a React Router app, and a Remix 2 app.
+
+## Security
+
+Report a vulnerability in private through the [security policy](https://github.com/mcansh/vite-plugin-svg-sprite/security/policy).
