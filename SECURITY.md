@@ -1,25 +1,24 @@
-# Security
+# Security Policy
 
-## Supported versions
+## Supported Versions
 
-`@mcansh/vite-plugin-svg-sprite` 0.8.x is supported. 0.8.0 is the latest release on npm. `dev` and `release-next` are both at 0.8.0. Releases before 0.8.0 are not supported.
+Security fixes ship for these versions.
 
-`@mcansh/svg-sprite-assembler` has no release on npm. Reports about the assembler source in this repository are in scope. There is no separate assembler version to patch.
+| Package                          | Version | Supported          |
+| -------------------------------- | ------- | ------------------ |
+| `@mcansh/vite-plugin-svg-sprite` | 0.9.x   | :white_check_mark: |
+| `@mcansh/vite-plugin-svg-sprite` | 0.8.x   | :white_check_mark: |
+| `@mcansh/vite-plugin-svg-sprite` | < 0.8   | :x:                |
+| `@mcansh/svg-sprite-assembler`   | 0.1.x   | :white_check_mark: |
 
-## Reporting a vulnerability
+## Reporting a Vulnerability
 
-Report a vulnerability in private. Use GitHub's Report a vulnerability form.
+Report a vulnerability in private through GitHub's [Report a vulnerability](https://github.com/mcansh/vite-plugin-svg-sprite/security/advisories/new) form. Private reporting is enabled. Do not report it in a public issue.
 
-https://github.com/mcansh/vite-plugin-svg-sprite/security/advisories/new
+The report covers the published packages `@mcansh/vite-plugin-svg-sprite` and `@mcansh/svg-sprite-assembler`. The apps under `examples/` are out of scope. Report a vulnerability in a dependency to that project.
 
-Do not open a public issue for a vulnerability.
+You will get an acknowledgement and progress updates on the advisory. Those updates are best effort. There is no fixed response time.
 
-## What is in scope
+If the report is accepted, a fix ships for the supported versions. The advisory is published once that fix is released. You are credited if you want credit.
 
-Report a problem in the published plugin, or in the assembler source in this repository.
-
-The apps under `examples/` are out of scope. Report a vulnerability in a dependency to that project.
-
-## What to expect
-
-You will get a reply. If the report is a vulnerability in a supported version, a fix ships for that version. A public advisory waits until that fix is ready. There is no fixed response time.
+If the report is declined, you will get an explanation on the advisory.
