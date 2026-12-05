@@ -234,7 +234,6 @@ function createSymbol(source: svgo.XastElement, publicId: string, options: Sprit
     let value = source.attributes[name]
     if (name !== "id" && value !== undefined) symbol.attributes[name] = value
   }
-  setAttributes(symbol.attributes, options.symbolAttrs)
   return symbol
 }
 
@@ -360,9 +359,57 @@ function prepareIcon(
   }
 }
 
+type PreparedIcon = {
+  symbol: svgo.XastElement
+  originalId: string | undefined
+}
+
+const preparedIcons = new WeakMap<SpriteRenderCache, Map<string, PreparedIcon>>()
+
+export class SpriteRenderCache {
+  #icons = new Map<string, PreparedIcon>()
+
+  constructor() {
+    preparedIcons.set(this, this.#icons)
+  }
+}
+
+function prepareSpriteIcon(
+  id: string,
+  content: string,
+  options: SpriteOptions,
+): PreparedIcon | undefined {
+  let prepared: PreparedIcon | undefined
+  svgo.optimize(content, {
+    plugins: [
+      {
+        name: "prepareStyles",
+        fn(root, _, info) {
+          cleanIcon(root, options)
+          return applyStyleFallback(root, info)
+        },
+      },
+      {
+        name: "prepareSymbol",
+        fn(root) {
+          let source = root.children.find((node) => node.type === "element" && node.name === "svg")
+          if (source?.type === "element") {
+            prepared = {
+              symbol: createSymbol(source, id, options),
+              originalId: source.attributes.id,
+            }
+          }
+        },
+      },
+    ],
+  })
+  return prepared
+}
+
 export function renderSprite(
   entries: Iterable<readonly [symbolId: string, source: string]>,
   options: SpriteOptions = {},
+  cache?: SpriteRenderCache,
 ) {
   let sorted = Array.from(entries).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
   let spriteAttributes = {
@@ -373,33 +420,29 @@ export function renderSprite(
   spriteAttributes.xmlns ||= xmlns
   spriteAttributes["xmlns:xlink"] ||= xlink
 
+  let store = cache && preparedIcons.get(cache)
+  let used = new Set<string>()
   let icons: Array<{ symbol: svgo.XastElement; originalId: string | undefined }> = []
   for (let [id, content] of sorted) {
-    svgo.optimize(content, {
-      plugins: [
-        {
-          name: "prepareStyles",
-          fn(root, _, info) {
-            cleanIcon(root, options)
-            return applyStyleFallback(root, info)
-          },
-        },
-        {
-          name: "prepareSymbol",
-          fn(root) {
-            let source = root.children.find(
-              (node) => node.type === "element" && node.name === "svg",
-            )
-            if (source?.type === "element") {
-              icons.push({
-                symbol: createSymbol(source, id, options),
-                originalId: source.attributes.id,
-              })
-            }
-          },
-        },
-      ],
-    })
+    let optionsKey = store
+      ? JSON.stringify([options.cleanDefs, options.cleanSymbols, options.copyAttrs])
+      : ""
+    let key = store ? `${optionsKey}\0${id}\0${content}` : ""
+    if (store) used.add(key)
+    let prepared = store?.get(key)
+    if (!prepared) {
+      prepared = prepareSpriteIcon(id, content, options)
+      if (prepared && store) store.set(key, prepared)
+    }
+    if (!prepared) continue
+    let symbol = store ? structuredClone(prepared.symbol) : prepared.symbol
+    setAttributes(symbol.attributes, options.symbolAttrs)
+    icons.push({ symbol, originalId: prepared.originalId })
+  }
+  if (store) {
+    for (let key of store.keys()) {
+      if (!used.has(key)) store.delete(key)
+    }
   }
 
   let reserved = new Set(sorted.map(([id]) => id))
@@ -421,7 +464,7 @@ export function renderSprite(
     return symbol
   })
 
-  // Optimize icons without selectors as a separate group so styled neighbors cannot disable it.
+  // Keep unstyled icons together so SVGO can see shared definitions without selectors from styled icons.
   let unstyled = symbols.filter((symbol) => !(scopeAttribute in symbol.attributes))
   if (unstyled.length) {
     svgo.optimize("<svg/>", {
