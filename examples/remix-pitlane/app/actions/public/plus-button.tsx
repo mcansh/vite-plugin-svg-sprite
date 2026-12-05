@@ -36,7 +36,13 @@ export const PlusButton = clientEntry(import.meta.url, function PlusButton(handl
             key={color}
             type="button"
             mix={[
-              css({ all: "unset" }),
+              css({
+                all: "unset",
+                "&:focus-visible": {
+                  outline: "2px solid currentColor",
+                  outlineOffset: "2px",
+                },
+              }),
               on("click", () => {
                 colors = colors.toSpliced(index, 1)
                 handle.update()
