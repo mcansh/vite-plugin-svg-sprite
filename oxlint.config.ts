@@ -79,8 +79,8 @@ export default defineConfig({
       files: ["**/*.{ts,tsx}"],
       plugins: ["typescript", "import"],
       jsPlugins: [
-        "./tools/oxlint/interface-pascal-case-plugin.ts",
-        "./tools/oxlint/no-typescript-accessibility-plugin.ts",
+        "./tools/oxlint/remix/interface-pascal-case-plugin.ts",
+        "./tools/oxlint/remix/no-typescript-accessibility-plugin.ts",
       ],
       rules: {
         "import/consistent-type-specifier-style": ["error", "prefer-top-level"],
@@ -101,8 +101,8 @@ export default defineConfig({
     {
       files: ["**/*.{ts,tsx,js,jsx}"],
       jsPlugins: [
-        "./tools/oxlint/prefer-let-locals-plugin.ts",
-        "./tools/oxlint/canonical-header-names-plugin.ts",
+        "./tools/oxlint/remix/prefer-let-locals-plugin.ts",
+        "./tools/oxlint/remix/canonical-header-names-plugin.ts",
         "./tools/oxlint/jsx-no-leaked-render-plugin.ts",
       ],
       rules: {
@@ -112,6 +112,13 @@ export default defineConfig({
         "remix-style/prefer-let-locals": "error",
         "no-var": "error",
         "arrow-body-style": ["error", "as-needed"],
+      },
+    },
+    {
+      files: ["**/*.test.{ts,tsx,js,jsx}"],
+      jsPlugins: ["./tools/oxlint/no-after-close-after-fixture-plugin.ts"],
+      rules: {
+        "sprite-test/no-after-close-after-fixture": "error",
       },
     },
   ],

@@ -33,7 +33,19 @@ const entry = `
 
 async function createFixture(t: TestContext, files: Record<string, string>) {
   let root = await fsp.realpath(await fsp.mkdtemp(path.join(os.tmpdir(), "vite-svg-sprite-")))
-  t.after(() => fsp.rm(root, { recursive: true, force: true }))
+  let cleanups: Array<() => Promise<void> | void> = []
+  t.after(async () => {
+    let results: Array<PromiseSettledResult<void>> = []
+    for (let index = cleanups.length - 1; index >= 0; index--) {
+      let fn = cleanups[index]
+      if (!fn) continue
+      results.push(...(await Promise.allSettled([Promise.resolve().then(() => fn())])))
+    }
+    await fsp.rm(root, { recursive: true, force: true })
+    for (let result of results) {
+      if (result.status === "rejected") throw result.reason
+    }
+  })
 
   for (let [name, content] of Object.entries(files)) {
     let file = path.join(root, name)
@@ -54,6 +66,9 @@ async function createFixture(t: TestContext, files: Record<string, string>) {
         },
       },
     } satisfies InlineConfig,
+    cleanup: (fn: () => Promise<void> | void) => {
+      cleanups.push(fn)
+    },
     readSprite: () => fsp.readFile(path.join(root, "dist/sprite.svg"), "utf8"),
     writeEntry: (code: string) => fsp.writeFile(path.join(root, "entry.js"), code),
   }
@@ -109,7 +124,7 @@ test("build and dev sprites keep styles and references with their own symbol", a
     <rect id="shape" class="cls-1" width="20" height="20" stroke="url( #paint )" style="fill:url( '#paint' )"/>
     <use href="#shape"/>
   </svg>`
-  let { config, readSprite } = await createFixture(t, {
+  let { config, cleanup, readSprite } = await createFixture(t, {
     "entry.js": 'import "./red.svg"; import "./blue.svg"; import "./_svg0.svg";',
     "red.svg": icon("red"),
     "blue.svg": icon("blue"),
@@ -123,17 +138,14 @@ test("build and dev sprites keep styles and references with their own symbol", a
     ...resolvedConfig,
     server: { host: "127.0.0.1", port: 0, hmr: false, watch: null },
   })
-  try {
-    await server.listen()
-    for (let name of ["red", "blue", "_svg0"]) await server.transformRequest(`/${name}.svg`)
-    let serverUrl = server.resolvedUrls?.local[0]
-    assert.ok(serverUrl)
-    let response = await fetch(new URL("/assets/sprite.svg", serverUrl))
-    assert.equal(response.status, 200)
-    assert.equal(await response.text(), output)
-  } finally {
-    await server.close()
-  }
+  cleanup(() => server.close())
+  await server.listen()
+  for (let name of ["red", "blue", "_svg0"]) await server.transformRequest(`/${name}.svg`)
+  let serverUrl = server.resolvedUrls?.local[0]
+  assert.ok(serverUrl)
+  let response = await fetch(new URL("/assets/sprite.svg", serverUrl))
+  assert.equal(response.status, 200)
+  assert.equal(await response.text(), output)
 
   optimize(output, {
     plugins: [
@@ -259,7 +271,7 @@ test("svgstore options still control root attributes and opt out of ID rewriting
 })
 
 test("eager and lazy SVG globs return sprite symbol URLs", async (t) => {
-  let { config } = await createFixture(t, {
+  let { config, cleanup } = await createFixture(t, {
     "entry.js": `
       export let eager = import.meta.glob("./eager/*.svg", { eager: true, import: "default" })
       let lazy = import.meta.glob("./lazy/*.svg", { import: "default" })
@@ -303,7 +315,7 @@ test("eager and lazy SVG globs return sprite symbol URLs", async (t) => {
     ...config,
     server: { host: "127.0.0.1", port: 0, hmr: false, watch: null },
   })
-  t.after(() => server.close())
+  cleanup(() => server.close())
   await server.listen()
 
   let dev = await server.ssrLoadModule("/entry.js")
@@ -754,7 +766,7 @@ test(
   "watch builds keep cached icons and reflect imports added and removed",
   { timeout: 10000 },
   async (t) => {
-    let { config, readSprite, writeEntry } = await createFixture(t, {
+    let { config, cleanup, readSprite, writeEntry } = await createFixture(t, {
       "entry.js": `import "./kept.svg"; ${entry}`,
       "kept.svg": svg,
       "added.svg": svg,
@@ -776,7 +788,7 @@ test(
       build: { ...config.build, watch },
     })
     assert.ok("on" in watcher, "Expected a Vite build watcher")
-    t.after(() => watcher.close())
+    cleanup(() => watcher.close())
 
     await nextBuild(watcher)
     let sprite = await readSprite()
@@ -879,7 +891,7 @@ test("split builds route colliding icons to the correct sprite", async (t) => {
 })
 
 test("a colliding dev icon keeps its assigned ID after an edit", async (t) => {
-  let { config } = await createFixture(t, {
+  let { config, cleanup } = await createFixture(t, {
     [firstCollidingIcon]: svg,
     [secondCollidingIcon]: svg,
   })
@@ -888,7 +900,7 @@ test("a colliding dev icon keeps its assigned ID after an edit", async (t) => {
     plugins: svgSprite(),
     server: { host: "127.0.0.1", port: 0, hmr: false, watch: null },
   })
-  t.after(() => server.close())
+  cleanup(() => server.close())
   await server.listen()
 
   let firstUrl = `/${firstCollidingIcon}`
@@ -1461,7 +1473,7 @@ test("a production build preserves an absolute same-origin base", async (t) => {
 })
 
 test("dev keeps the sprite URL on /assets when base is /app/", async (t) => {
-  let { config } = await createFixture(t, {
+  let { config, cleanup } = await createFixture(t, {
     "kept.svg": svg,
     "entry.js": `import "./kept.svg";\n${entry}`,
   })
@@ -1470,7 +1482,7 @@ test("dev keeps the sprite URL on /assets when base is /app/", async (t) => {
     base: "/app/",
     server: { host: "127.0.0.1", port: 0 },
   })
-  t.after(() => server.close())
+  cleanup(() => server.close())
   await server.listen()
 
   let transformed = await server.transformRequest("/kept.svg")
@@ -1894,7 +1906,7 @@ test("en_US and sv_SE builds produce the same sprite", async (t) => {
 })
 
 test("dev cache handles duplicate IDs and relative unlinks", { timeout: 10_000 }, async (t) => {
-  let { config } = await createFixture(t, {
+  let { config, cleanup } = await createFixture(t, {
     "kept.svg": svg,
     "gone.svg": svg,
     "other/kept.svg": svg.replace("h1v1", "h1v3"),
@@ -1908,7 +1920,7 @@ test("dev cache handles duplicate IDs and relative unlinks", { timeout: 10_000 }
       watch: { cwd: config.root, usePolling: true, interval: 30 },
     },
   })
-  t.after(() => server.close())
+  cleanup(() => server.close())
   await server.listen()
   await server.transformRequest("/kept.svg")
   await server.transformRequest("/gone.svg")
@@ -1961,12 +1973,12 @@ test("dev cache handles duplicate IDs and relative unlinks", { timeout: 10_000 }
 })
 
 test("dev ignores an icon read that started before unlink", { timeout: 10_000 }, async (t) => {
-  let { config } = await createFixture(t, { "icon.svg": svg })
+  let { config, cleanup } = await createFixture(t, { "icon.svg": svg })
   let server = await createServer({
     ...config,
     server: { host: "127.0.0.1", port: 0, watch: null },
   })
-  t.after(() => server.close())
+  cleanup(() => server.close())
   await server.listen()
 
   let iconPath = path.join(config.root, "icon.svg")
@@ -2008,4 +2020,25 @@ test("dev ignores an icon read that started before unlink", { timeout: 10_000 },
   let response = await fetch(`http://127.0.0.1:${server.config.server.port}/assets/sprite.svg`)
   assert.equal(response.status, 200)
   assert.match(await response.text(), /h1v2/)
+})
+
+test("createFixture runs cleanup hooks in LIFO order before removing the temp root", async (t) => {
+  let events: string[] = []
+  let fixtureRoot = ""
+
+  await t.test("fixture lifecycle", async (subtest) => {
+    let { config, cleanup } = await createFixture(subtest, { "icon.svg": svg })
+    fixtureRoot = config.root
+    cleanup(async () => {
+      await fsp.access(fixtureRoot)
+      events.push("first")
+    })
+    cleanup(async () => {
+      await fsp.access(fixtureRoot)
+      events.push("second")
+    })
+  })
+
+  assert.deepEqual(events, ["second", "first"])
+  await assert.rejects(fsp.access(fixtureRoot), { code: "ENOENT" })
 })
