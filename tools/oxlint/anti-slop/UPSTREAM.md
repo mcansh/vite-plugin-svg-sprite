@@ -2,7 +2,10 @@
 
 The generic plugin in this directory matches the
 `skills/install-anti-slop/assets/anti-slop/` snapshot in
-[`dmmulroy/anti-slop@63dbb09`](https://github.com/dmmulroy/anti-slop/tree/63dbb09f73438e550a6991dc6d778f979ffbf183/skills/install-anti-slop/assets/anti-slop).
+[`dmmulroy/anti-slop@63dbb09`](https://github.com/dmmulroy/anti-slop/tree/63dbb09f73438e550a6991dc6d778f979ffbf183/skills/install-anti-slop/assets/anti-slop),
+except for two local fixes. An alias body is resolved with only that alias's
+type arguments, and a class expression name is scoped to the class. A reducer
+`slice` with a static bound is not treated as a growing copy.
 The previous vendored files matched
 [`dmmulroy/anti-slop@e8100a1`](https://github.com/dmmulroy/anti-slop/tree/e8100a10da49858cfa8d26883d170e9cc8281988/skills/install-anti-slop/assets/anti-slop).
 

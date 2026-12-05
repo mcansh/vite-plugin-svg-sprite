@@ -91,7 +91,9 @@ function collectTypeBindings(
 	const declared = declaredTypeBinding(node);
 	if (declared !== null) {
 		const bindings = bindingsByName.get(declared.name) ?? [];
-		bindings.push({ ...declared, scope: enclosingTypeScope(node) });
+		// A class expression's name is in scope only inside that class.
+		const scope = node.type === "ClassExpression" ? node : enclosingTypeScope(node);
+		bindings.push({ ...declared, scope });
 		bindingsByName.set(declared.name, bindings);
 		if (declared.alias !== null) aliases.push(declared.alias);
 	}
@@ -194,7 +196,10 @@ function aliasSubstitutions(
 ): Substitutions | null {
 	const parameters = alias.typeParameters?.params ?? [];
 	const arguments_ = reference.typeArguments?.params ?? [];
-	const next = new Map(base);
+	// Resolve the alias body in its declaration scope. Type arguments keep the
+	// caller's substitutions; copying that map would leak a caller's generic
+	// name into a separate alias that happens to reuse it.
+	const next = new Map();
 	for (const [index, parameter] of parameters.entries()) {
 		const explicitArgument = arguments_[index];
 		const argument = explicitArgument ?? parameter.default;

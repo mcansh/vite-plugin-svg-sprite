@@ -57,6 +57,36 @@ function referencesAccumulator(
   return false;
 }
 
+function staticInteger(node: ESTree.Node): number | null {
+  const value = unwrapArrayExpression(node);
+  if (value.type === "Literal" && typeof value.value === "number" && Number.isFinite(value.value)) {
+    return Math.trunc(value.value);
+  }
+  if (
+    value.type === "UnaryExpression" && (value.operator === "-" || value.operator === "+") &&
+    value.argument.type === "Literal" && typeof value.argument.value === "number" &&
+    Number.isFinite(value.argument.value)
+  ) {
+    const magnitude = Math.trunc(value.argument.value);
+    return value.operator === "-" ? -magnitude : magnitude;
+  }
+  return null;
+}
+
+/** A slice whose copied length cannot grow with the accumulator. `slice()` still copies all of it. */
+function isStaticallyBoundedSlice(node: ESTree.CallExpression): boolean {
+  const startNode = node.arguments[0];
+  if (startNode === undefined || startNode.type === "SpreadElement") return false;
+  const start = staticInteger(startNode);
+  if (start === null) return false;
+  const endNode = node.arguments[1];
+  if (endNode === undefined) return start < 0;
+  if (endNode.type === "SpreadElement") return false;
+  const end = staticInteger(endNode);
+  if (end === null) return false;
+  return end >= 0 || start < 0;
+}
+
 function isGlobalCopyOwner(sourceCode: SourceCode, node: ESTree.Node, name: string): boolean {
   node = unwrapArrayExpression(node);
   if (node.type !== "Identifier" || node.name !== name) return false;
@@ -100,7 +130,8 @@ export const noReduceAccumulatorCopyRule = defineRule({
           const initialValue = reducer.initialValue;
           const arrayAccumulator = initialValue !== undefined &&
             isKnownArrayExpression(context.sourceCode, initialValue);
-          copiesAccumulator = arrayAccumulator && isAccumulator(method.object);
+          const boundedSlice = method.name === "slice" && isStaticallyBoundedSlice(node);
+          copiesAccumulator = arrayAccumulator && isAccumulator(method.object) && !boundedSlice;
         }
         if (copiesAccumulator) context.report({ node, messageId: "accumulatorCopy" });
       },
