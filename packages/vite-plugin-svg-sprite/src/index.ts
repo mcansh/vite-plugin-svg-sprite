@@ -217,7 +217,6 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
     ...options.svgstoreOptions,
   }
 
-  // Every icon and its original owner seen so far by the dev server.
   // Content is keyed by file so a deleted file can leave the sprite.
   let devSymbolOwners = new Map<string, string>()
   let devIconsByPath = new Map<string, { digest: string; symbolId: string }>()
@@ -274,8 +273,6 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
       return null
     }
 
-    // only use a record from a client build of this project whose output is
-    // still there
     if (record.root !== config.root) return null
     let clientSprite = path.join(record.outDir, record.spriteFileName)
     let spriteStat = await fs.stat(clientSprite).catch(() => null)
@@ -361,10 +358,6 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
     return devSprite
   }
 
-  /**
-   * Replaces the sprite url placeholder (with or without a `#symbolId`) with
-   * the file name returned by `resolveFileName`.
-   */
   function createSpriteUrlRewriter(
     knownIds: Set<string>,
     resolveFileName: (symbolId: string | undefined) => string,
@@ -470,7 +463,6 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
         if (session && initializingBuilds.get(session.inlineConfig) === session) {
           initializingBuilds.delete(session.inlineConfig)
         }
-        // a new client build replaces whatever an earlier one recorded
         let { isServer, write } = getBuildTarget(this.environment)
         if (session && this.environment.name === "client") session.clientOutDir = undefined
         if (!isServer && write) {
@@ -704,7 +696,6 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
             try {
               await fs.mkdir(path.dirname(temp), { recursive: true })
               await fileOps.copyFile(source, temp)
-              // not fse.move, which deletes the target before replacing it
               await fileOps.rename(temp, target)
               this.debug(`copied ${build.sprite.fileName} to the client build`)
             } catch (error) {
