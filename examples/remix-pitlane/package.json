@@ -10,11 +10,10 @@
     "dev": "vite dev",
     "build": "vite build",
     "preview": "vite preview",
-    "start": "node --import remix/node-tsx ./server.ts",
+    "start": "node .output/server/index.mjs",
     "test": "node --import remix/node-tsx --test",
-    "typecheck": "tsc",
-    "format": "oxfmt --write",
-    "lint": "oxlint --fix"
+    "test:vercel": "node --test tests/vercel.mjs",
+    "typecheck": "tsc"
   },
   "dependencies": {
     "pitlane": "catalog:",
@@ -23,12 +22,12 @@
   "devDependencies": {
     "@mcansh/vite-plugin-svg-sprite": "workspace:*",
     "@types/node": "catalog:",
-    "oxfmt": "catalog:",
-    "oxlint": "catalog:",
+    "nitro": "catalog:",
     "typescript": "catalog:",
-    "vite": "catalog:"
+    "vite": "catalog:",
+    "vite-plugin-devtools-json": "catalog:"
   },
   "engines": {
-    "node": ">=24.3.0"
+    "node": "24.x"
   }
 }

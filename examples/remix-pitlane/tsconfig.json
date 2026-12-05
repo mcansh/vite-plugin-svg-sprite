@@ -1,21 +1,17 @@
 {
   "compilerOptions": {
-    "target": "ES2023",
-    "lib": ["ES2023", "DOM", "DOM.Iterable"],
-    "module": "NodeNext",
-    "moduleResolution": "NodeNext",
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
     "jsx": "react-jsx",
     "jsxImportSource": "remix/component",
-    "types": ["node", "vite/client", "@mcansh/vite-plugin-svg-sprite/client"],
-    "strict": true,
-    "verbatimModuleSyntax": true,
-    "isolatedModules": true,
-    "skipLibCheck": true,
     "noEmit": true,
-    "allowImportingTsExtensions": true
-    // `#app/*.ts` imports are not relative, so they are not rewritten on emit.
-    // Vite and `remix/node-tsx` load the TypeScript source directly.
+    "allowImportingTsExtensions": true,
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "types": ["@types/node", "vite/client", "@mcansh/vite-plugin-svg-sprite/client"]
   },
-  "include": ["**/*.ts", "**/*.tsx", "server.ts"],
+  "include": ["**/*.ts", "**/*.tsx"],
   "exclude": ["dist"]
 }

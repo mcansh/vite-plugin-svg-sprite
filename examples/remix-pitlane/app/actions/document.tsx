@@ -13,7 +13,7 @@ export function Document(handle: Handle<{ children?: RemixNode }>) {
           <meta charSet="utf-8" />
           <meta name="viewport" content="width=device-width, initial-scale=1" />
           <title>Remix 3 sprite</title>
-          <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+          <link rel="icon" href="/favicon.ico" />
           <link rel="stylesheet" href={stylesheetHref} />
           <ImportMap value={scriptEntry.importMap} />
           {scriptEntry.preloads.map((href) => (

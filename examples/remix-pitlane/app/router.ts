@@ -1,6 +1,5 @@
 import { asyncContext } from "remix/middleware/async-context"
 import { render } from "remix/middleware/render"
-import { staticFiles } from "remix/middleware/static"
 import type { MiddlewareContext } from "remix/router"
 import { createRouter } from "remix/router"
 
@@ -17,18 +16,8 @@ declare module "remix/router" {
   }
 }
 
-export interface FetchHandler {
-  fetch(request: Request): Response | Promise<Response>
-}
-
 export const router = createRouter<AppContext>({
-  middleware: [
-    securityHeaders(),
-    staticFiles("./public"),
-    staticFiles("./dist/client"),
-    asyncContext(),
-    render({ assets }),
-  ],
+  middleware: [securityHeaders(), asyncContext(), render({ assets })],
   defaultHandler() {
     return new Response("Not Found", {
       status: 404,

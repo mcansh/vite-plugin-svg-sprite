@@ -1,30 +1,26 @@
 # Remix 3 + Pitlane
 
-A Node example of `@mcansh/vite-plugin-svg-sprite` with Remix 3, Vite 8, and [Pitlane](https://github.com/pitlane-tools/pitlane).
-
-The app skeleton comes from the Pitlane Railway Node template:
-
-https://github.com/pitlane-tools/templates/tree/0642843727610a3494ac4e1a448670402f837779/railway-node
-
-The route layout follows [mcan.sh](https://github.com/mcansh/mcan.sh): `app/routes.ts`, `app/router.tsx`, `app/entry.server.tsx`, route actions, middleware, `app/assets.ts`, and `app/actions/public/entry.ts`. Cloudflare-only pieces are left out. Pitlane stays on `1.0.0-alpha.2`, the same version mcan.sh pins, and Remix is `3.2.0`.
+An example of `@mcansh/vite-plugin-svg-sprite` with Remix 3, Vite 8, [Pitlane](https://github.com/pitlane-tools/pitlane), and Nitro.
 
 ## What it shows
 
-`vite.config.ts` registers Pitlane's Remix plugin and this sprite plugin:
+Pitlane builds the browser and server entries. Nitro runs the Remix fetch handler and serves the built assets locally. The home page imports `star.svg` in a server component and `plus.svg` in a button that hydrates in the browser. Both render `<use href="…">`. A server-only icon is copied into the client output so the browser can fetch it.
 
-```ts
-plugins: [
-  remix({
-    clientEntry: "app/actions/public/entry.ts",
-    serverEntry: "app/entry.server.tsx",
-  }),
-  svgSprite(),
-]
+## Deploy to Vercel
+
+Import the repository and set the project Root Directory to `examples/remix-pitlane`. Enable **Include source files outside of the Root Directory** so Vercel can build the workspace packages. Use Node.js 24 and set `ENABLE_EXPERIMENTAL_COREPACK=1` in the project's build environment so Vercel uses the pnpm version pinned at the workspace root.
+
+The checked-in [Vercel configuration](./vercel.json) builds the example and its workspace dependencies. Vercel sets `VERCEL=1`, which tells Nitro to write the SSR function and static files to `.vercel/output`.
+
+## Develop locally
+
+Install and build from the repository root, then enter the example.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm --filter '@mcansh/vite-plugin-svg-sprite...' run build
+cd examples/remix-pitlane
 ```
-
-`serverHandler` stays on, so `vite dev` and `vite preview` serve the Node fetch handler. The home page imports `star.svg` in a server component and `plus.svg` in a `clientEntry` button. Both render `<use href="…">`. Icons shared with the client keep the client sprite URL. A server-only icon is copied into the client output so the browser can still fetch it.
-
-## Scripts
 
 ```sh
 pnpm dev
@@ -32,7 +28,8 @@ pnpm build
 pnpm preview
 pnpm start
 pnpm test
+pnpm test:vercel
 pnpm typecheck
 ```
 
-`start` runs `node --import remix/node-tsx ./server.ts`. That process listens with `remix/node-fetch-server` on `PORT` (default `4477`) and loads the handler `pnpm build` emitted. Tests use `node --import remix/node-tsx --test`. A small hook stands in for Vite's SVG import while those tests render the page.
+`pnpm build` emits Nitro's Node output in `.output` when run locally. Both `pnpm preview` and `pnpm start` run that build. `pnpm test:vercel` builds with the Vercel preset and checks the generated function and static files.
