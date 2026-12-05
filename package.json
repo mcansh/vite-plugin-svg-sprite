@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@changesets/cli": "catalog:",
+    "@cloudflare/oxlint-config": "catalog:",
     "@manypkg/get-packages": "catalog:",
     "@npmcli/package-json": "catalog:",
     "@oxlint/plugins": "catalog:",
@@ -22,6 +23,7 @@
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "pkg-pr-new": "catalog:",
+    "tsrs": "catalog:",
     "typescript": "catalog:"
   },
   "devEngines": {
@@ -34,9 +36,5 @@
   "engines": {
     "node": "24"
   },
-  "packageManager": "pnpm@12.26.0",
-  "devDependencies": {
-    "@cloudflare/oxlint-config": "catalog:",
-    "tsrs": "catalog:"
-  }
+  "packageManager": "pnpm@12.26.0"
 }
