@@ -1,5 +1,6 @@
 ---
+"@mcansh/svg-sprite-assembler": minor
 "@mcansh/vite-plugin-svg-sprite": patch
 ---
 
-fix: rename every id and class name in an icon to `<symbol id>__<name>` and update the references to them, so `stroke`, `clip-path`, `mask`, `filter`, `style` and `aria-labelledby` references and `<style>` selectors keep working, and icons no longer share ids or `<style>` classes. svgstore's `renameDefs` is now always turned off.
+fix: prefix each icon's local ids and class names with its symbol id and point `href`, `url()`, ARIA id lists, SMIL sync bases, and id or class selectors at those names. `renameDefs: false` still keeps the original names.

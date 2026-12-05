@@ -1,0 +1,74 @@
+{
+  "name": "@mcansh/svg-sprite-assembler",
+  "version": "0.0.0",
+  "description": "Assemble SVG icons into a sprite sheet with isolated styles and internal references.",
+  "license": "MIT",
+  "author": "Logan McAnsh <logan@mcan.sh> (https://mcan.sh)",
+  "repository": {
+    "url": "git+https://github.com/mcansh/vite-plugin-svg-sprite.git",
+    "directory": "packages/svg-sprite-assembler"
+  },
+  "funding": [
+    {
+      "type": "github",
+      "url": "https://github.com/sponsors/mcansh"
+    }
+  ],
+  "files": [
+    "dist",
+    "src/*.ts",
+    "!src/*.test.ts"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.cts",
+  "exports": {
+    ".": {
+      "sprite-source": "./src/index.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./sprite-animation": {
+      "import": "./dist/sprite-animation.js",
+      "require": "./dist/sprite-animation.cjs"
+    },
+    "./sprite-options": {
+      "import": "./dist/sprite-options.js",
+      "require": "./dist/sprite-options.cjs"
+    },
+    "./sprite-style-fallback": {
+      "import": "./dist/sprite-style-fallback.js",
+      "require": "./dist/sprite-style-fallback.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "tsdown",
+    "dev": "tsc --watch",
+    "test": "node --test src/index.test.ts",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "npm run build"
+  },
+  "dependencies": {
+    "css-tree": "catalog:",
+    "svgo": "catalog:"
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "catalog:",
+    "@total-typescript/tsconfig": "catalog:",
+    "@types/css-tree": "catalog:",
+    "@types/node": "catalog:",
+    "publint": "catalog:",
+    "tsdown": "catalog:",
+    "typescript": "catalog:"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

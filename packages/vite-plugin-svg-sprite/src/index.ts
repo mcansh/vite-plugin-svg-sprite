@@ -2,12 +2,11 @@ import { createHash, randomUUID } from "node:crypto"
 import * as fs from "node:fs/promises"
 import path from "node:path"
 
-import * as csstree from "css-tree"
+import type { SpriteOptions } from "@mcansh/svg-sprite-assembler"
+import { renderSprite } from "@mcansh/svg-sprite-assembler"
 import * as svgo from "svgo"
-import type { Options as SVGStoreOptions } from "svgstore"
-import svgstore from "svgstore"
 import type { Plugin, ResolvedConfig } from "vite"
-import { createLogger, normalizePath } from "vite"
+import { normalizePath } from "vite"
 
 import { fileOps } from "./file-ops.ts"
 import { relativePosixPath, symbolDigest, uniqueHashPrefix } from "./symbol-id.ts"
@@ -21,20 +20,31 @@ const iconUrlPlaceholder = /__VITE_SVG_SPRITE_([a-f0-9]{128})__/g
 
 const js = String.raw
 
+// The bundler may place a URL placeholder inside any JavaScript string delimiter.
+function escapeStringContent(value: string) {
+  return JSON.stringify(value)
+    .slice(1, -1)
+    .replace(
+      /['`\u007f-\uffff]|\$(?=\{)/g,
+      (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
+    )
+}
+
 async function outputFile(file: string, content: string) {
   await fs.mkdir(path.dirname(file), { recursive: true })
   await fs.writeFile(file, content)
 }
 
+async function publishServerSprite(outDir: string, fileName: string, source: string) {
+  let target = path.join(outDir, fileName)
+  if ((await fs.readFile(target, "utf8").catch(() => null)) === source) return
+  await outputFile(target, source)
+}
+
 export type Config = Partial<{
   spriteOutputName: string
   symbolId: string
-  /**
-   * @deprecated - use Vite's built in --logLevel instead
-   * @see https://vite.dev/config/shared-options.html#loglevel
-   */
-  logging: boolean
-  svgstoreOptions: SVGStoreOptions
+  svgstoreOptions: SpriteOptions
 }>
 
 /**
@@ -67,11 +77,9 @@ type BuildMode =
 
 type BuildState = {
   rewrite: (content: string, chunkFileName: string) => string
-  /** output file name -> content with the sprite url replaced */
-  rewrites: Map<string, string>
 } & (
   | { kind: "client"; sprite: EmittedSprite; symbolIdsByPath: Map<string, string> }
-  | { kind: "server-standalone"; sprite: EmittedSprite }
+  | { kind: "server-standalone"; sprite: EmittedSprite; publish?: string }
   | { kind: "server-reuses-client"; client: ClientBuildRecord }
   | { kind: "server-extends-client"; client: ClientBuildRecord; sprite: EmittedSprite }
 )
@@ -96,19 +104,12 @@ type EnvironmentLike =
     }
   | undefined
 
-export function createSvgSpritePlugin(configOptions?: Config): Array<Plugin> {
-  let logger = createLogger(configOptions?.logging ? "info" : undefined)
-  return [
-    {
-      name: `${PLUGIN_NAME}:deprecation`,
-      buildStart() {
-        logger.warnOnce(
-          `createSvgSpritePlugin has been renamed to svgSprite, please update your imports as this will be removed in a future release.`,
-        )
-      },
-    },
-    ...svgSprite(configOptions),
-  ]
+type BuildSession = {
+  inlineConfig: ResolvedConfig["inlineConfig"]
+  environments: Set<string>
+  hasClient: boolean
+  clientOutDir?: string
+  serverSprites: Map<string, Map<string, string>>
 }
 
 export const DEFAULT_COPY_ATTRS = [
@@ -201,147 +202,31 @@ function duplicateSymbolWarning(symbolId: string, id: string, owner: string) {
   return `[${PLUGIN_NAME}] duplicate symbol id "${symbolId}" for ${id} and ${owner}`
 }
 
-/**
- * Spells out every character other than an ASCII letter, digit or `-` as `_<hex code point>_`, and
- * with `start` a first character that can't start an id. `_` only ever starts one of those, so
- * `__` can join two encoded names without two different pairs giving the same result.
- */
-function encodeName(name: string, start = false) {
-  return name.replace(
-    start ? /^[^A-Za-z]|[^A-Za-z0-9-]/gu : /[^A-Za-z0-9-]/gu,
-    (character) => `_${character.codePointAt(0)?.toString(16)}_`,
-  )
-}
-
-// attributes that hold a space separated list of ids
-const idListAttributes = new Set([
-  "aria-activedescendant",
-  "aria-controls",
-  "aria-describedby",
-  "aria-details",
-  "aria-errormessage",
-  "aria-flowto",
-  "aria-labelledby",
-  "aria-owns",
-])
-
-// `url(#id)`, with the whitespace and quotes CSS allows around the fragment
-const fragmentUrl = /\burl\(\s*(?:(["'])#(.*?)\1|#([^\s"'()\\]*))\s*\)/giu
-
-/**
- * Renames every id and class name in an icon to `<symbol id>__<name>`, both spelled out with
- * `encodeName`, along with the references to them (`href`, `url()` in attributes, `style` and
- * `<style>`, aria id lists, `begin` and `end`, and id, class and attribute selectors), so icons
- * can't use each other's.
- */
-function prefixIds(symbolId: string, content: string) {
-  let prefix = `${encodeName(symbolId, true)}__`
-  let rename = (name: string) => prefix + encodeName(name)
-
-  // `$=` and `*=` can match the middle of a name, which doesn't start with the prefix
-  let renameSelectorValue = (matcher: string | null, value: string) =>
-    value.replace(/\S+/g, (name, index: number) =>
-      index === 0 && (matcher === "$=" || matcher === "*=") ? encodeName(name) : rename(name),
-    )
-
-  let renameStyle = (css: string) => {
-    let ast = csstree.parse(css, { parseValue: true, parseCustomProperty: false })
-    csstree.walk(ast, (node) => {
-      if (node.type === "IdSelector" || node.type === "ClassSelector") {
-        node.name = rename(node.name)
-      } else if (
-        node.type === "AttributeSelector" &&
-        (node.name.name === "id" || node.name.name === "class") &&
-        node.value
-      ) {
-        let value = node.value.type === "String" ? node.value.value : node.value.name
-        node.value = { type: "String", value: renameSelectorValue(node.matcher, value) }
-      } else if (node.type === "Url" && node.value.startsWith("#")) {
-        node.value = `#${rename(node.value.slice(1))}`
-      }
-    })
-    return csstree.generate(ast)
-  }
-
-  let renameAttribute = (name: string, value: string) => {
-    if (name === "id") return value && rename(value)
-    if (name === "class") return value.replace(/\S+/g, (className) => rename(className))
-    if (name === "href" || name === "xlink:href") {
-      return value.length > 1 && value.startsWith("#") ? `#${rename(value.slice(1))}` : value
-    }
-    if (idListAttributes.has(name)) return value.replace(/\S+/g, (id) => rename(id))
-    if (name === "begin" || name === "end") {
-      // `id.begin`, `id.end`, `id.click`... in a `;` separated list
-      return value.replace(
-        /(^|;)(\s*)([A-Za-z_]\w*)\.(?=[A-Za-z])/g,
-        (_, separator: string, space: string, id: string) => `${separator}${space}${rename(id)}.`,
-      )
-    }
-    return value.replace(fragmentUrl, (url, _quote, quoted?: string, unquoted?: string) => {
-      let id = quoted ?? unquoted
-      return id ? `url(#${rename(id)})` : url
-    })
-  }
-
-  return svgo.optimize(content, {
-    plugins: [
-      {
-        name: "prefixIconIds",
-        fn: () => ({
-          element: {
-            enter(node) {
-              if (node.name === "style") {
-                for (let child of node.children) {
-                  if (child.type === "text" || child.type === "cdata") {
-                    child.value = renameStyle(child.value)
-                  }
-                }
-              }
-              for (let [name, value] of Object.entries(node.attributes)) {
-                node.attributes[name] = renameAttribute(name, value)
-              }
-            },
-          },
-        }),
-      },
-    ],
-  }).data
-}
-
 export function svgSprite(configOptions?: Config): Array<Plugin> {
   let config: ResolvedConfig
   let options: Required<Config> = {
     spriteOutputName: "sprite.svg",
     symbolId: "icon-[name]-[hash]",
-    logging: false,
     svgstoreOptions: {},
     ...configOptions,
   }
 
-  let logger = createLogger(options.logging ? "info" : undefined)
-
-  if (options.logging) {
-    logger.warnOnce(
-      `[${PLUGIN_NAME}]: the \`logging\` has been deprecated and will be removed in a future release. Please use Vite's built-in logLevel instead.`,
-    )
-  }
-
-  let svgstoreOptions: SVGStoreOptions = {
+  let svgstoreOptions: SpriteOptions = {
+    renameDefs: true,
     copyAttrs: DEFAULT_COPY_ATTRS,
     ...options.svgstoreOptions,
-    // renderSprite prefixes every id, renaming them again would break the references
-    renameDefs: false,
   }
 
-  // Every icon and its original owner seen so far by the dev server.
   // Content is keyed by file so a deleted file can leave the sprite.
   let devSymbolOwners = new Map<string, string>()
   let devIconsByPath = new Map<string, { digest: string; symbolId: string }>()
   let devIcons = new Map<string, { symbolId: string; content: string }>()
   let pendingDevReads = new Map<string, { count: number }>()
   let devSprite: { body: string; etag: string } | undefined
-  // state handed from generateBundle to writeBundle, keyed by outDir
-  let builds = new Map<string, BuildState>()
+  // The normalized output options are shared by the hooks for a single output.
+  let builds = new WeakMap<object, BuildState>()
+  let initializingBuilds = new WeakMap<ResolvedConfig["inlineConfig"], BuildSession>()
+  let sessions = new WeakMap<object, BuildSession>()
 
   function spriteAssetUrl(base: string, fileName: string) {
     return `${base}${fileName.replace(/^\//, "")}`
@@ -388,8 +273,6 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
       return null
     }
 
-    // only use a record from a client build of this project whose output is
-    // still there
     if (record.root !== config.root) return null
     let clientSprite = path.join(record.outDir, record.spriteFileName)
     let spriteStat = await fs.stat(clientSprite).catch(() => null)
@@ -466,7 +349,7 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
     if (!devSprite) {
       let entries = new Map<string, string>()
       for (let icon of devIcons.values()) entries.set(icon.symbolId, icon.content)
-      let body = renderSprite(entries)
+      let body = renderSprite(entries, svgstoreOptions)
       devSprite = {
         body,
         etag: `"${createHash("sha256").update(body).digest("hex")}"`,
@@ -475,36 +358,6 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
     return devSprite
   }
 
-  function renderSprite(entries: Iterable<[string, string]>) {
-    let store = svgstore(svgstoreOptions)
-    let sorted = Array.from(entries).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
-
-    for (let [id, content] of sorted) {
-      store.add(id, prefixIds(id, content))
-    }
-
-    let optimized = svgo.optimize(store.toString(), {
-      plugins: [
-        {
-          name: "preset-default",
-          params: {
-            overrides: {
-              removeHiddenElems: false,
-              removeUselessDefs: false,
-              cleanupIds: false,
-            },
-          },
-        },
-      ],
-    })
-
-    return optimized.data
-  }
-
-  /**
-   * Replaces the sprite url placeholder (with or without a `#symbolId`) with
-   * the file name returned by `resolveFileName`.
-   */
   function createSpriteUrlRewriter(
     knownIds: Set<string>,
     resolveFileName: (symbolId: string | undefined) => string,
@@ -520,8 +373,10 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
       content.replaceAll(placeholder, (url: string, index: number) => {
         let symbolId = readSymbolId(content, index + url.length, knownIds, knownIdLengths)
         let fileName = resolveFileName(symbolId)
-        if (relative) return path.posix.relative(path.posix.dirname(chunkFileName), fileName)
-        return spriteAssetUrl(base, fileName)
+        let spriteUrl = relative
+          ? path.posix.relative(path.posix.dirname(chunkFileName), fileName)
+          : spriteAssetUrl(base, fileName)
+        return escapeStringContent(spriteUrl)
       })
   }
 
@@ -540,8 +395,7 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
         if (id === resolvedVirtualModuleId) {
           let spritePath = JSON.stringify(getSpriteUrlPlaceholder())
           if (usesRelativeSpriteUrl(this.environment)) {
-            // The actual file name is only known in generateBundle. Keep the path in a
-            // variable so Vite leaves it for our chunk-relative rewrite.
+            // Keep the path in a variable so Vite leaves it for our chunk-relative rewrite.
             return js`const spritePath = ${spritePath}; export default new URL(spritePath, import.meta.url).href;`
           }
           return js`export default ${spritePath}`
@@ -550,15 +404,71 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
 
       configResolved(resolvedConfig) {
         config = resolvedConfig
+        if (config.command !== "build") return
+
+        let { createEnvironment } = resolvedConfig.build
+        if (createEnvironment) {
+          // Vite creates all the environments in an app builder before building
+          // any of them. The standalone build API creates just one, even when its
+          // config declares builder options and other environments.
+          let { inlineConfig } = resolvedConfig
+          resolvedConfig.build.createEnvironment = async (name, environmentConfig) => {
+            let session = initializingBuilds.get(inlineConfig)
+            if (!session || session.environments.has(name)) {
+              session = {
+                inlineConfig,
+                environments: new Set(),
+                hasClient: false,
+                serverSprites: new Map(),
+              }
+              initializingBuilds.set(inlineConfig, session)
+            }
+            session.environments.add(name)
+            let environment = await createEnvironment(name, environmentConfig)
+            if (name === "client" && environment.config.consumer === "client") {
+              session.hasClient = true
+            }
+            sessions.set(environment, session)
+            return environment
+          }
+        }
+
+        let assetPlugin = config.plugins.find((plugin) => plugin.name === "vite:asset")
+        let hook = assetPlugin?.generateBundle
+        if (!assetPlugin || !hook) return
+
+        let assetHook = "handler" in hook ? hook : { handler: hook }
+        assetPlugin.generateBundle = {
+          ...assetHook,
+          handler(output, bundle, isWrite) {
+            let state = builds.get(output)
+            if (state?.kind === "server-standalone" || state?.kind === "server-extends-client") {
+              let spriteFileName = state.sprite.fileName
+              // Keep the sprite through Vite's SSR asset filtering so it can be served or
+              // copied to the client. The bundler already registered this file in renderStart.
+              bundle = new Proxy(bundle, {
+                deleteProperty(target, fileName) {
+                  return fileName === spriteFileName || Reflect.deleteProperty(target, fileName)
+                },
+              })
+            }
+            return assetHook.handler.call(this, output, bundle, isWrite)
+          },
+        }
       },
 
       async buildStart() {
         if (config.command !== "build") return
-        // a new client build replaces whatever an earlier one recorded
+        let session = this.environment && sessions.get(this.environment)
+        if (session && initializingBuilds.get(session.inlineConfig) === session) {
+          initializingBuilds.delete(session.inlineConfig)
+        }
         let { isServer, write } = getBuildTarget(this.environment)
+        if (session && this.environment.name === "client") session.clientOutDir = undefined
         if (!isServer && write) {
           await fs.rm(getClientBuildRecordPath(), { force: true })
         }
+        if (session && isServer) session.serverSprites.delete(this.environment.name)
       },
 
       async transform(_code, id) {
@@ -583,8 +493,9 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
         return { code: js`export default ${JSON.stringify(url)};`, map: { mappings: "" } }
       },
 
-      async generateBundle(_, bundle) {
-        let { isServer, outDir, write } = getBuildTarget(this.environment)
+      // Emit the sprite before rendering so its URL can participate in chunk hashes.
+      async renderStart(output) {
+        let { isServer } = getBuildTarget(this.environment)
         let collected: Array<SpriteIcon> = []
         // Include imports used only to register icons, even if tree shaking removes their code.
         for (let moduleId of this.getModuleIds()) {
@@ -593,7 +504,10 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
           if (icon) collected.push(icon)
         }
 
-        let client = isServer ? await readClientBuildRecord() : null
+        let session = this.environment && sessions.get(this.environment)
+        let serverFirst = isServer && session?.hasClient && !session.clientOutDir
+        let mayReuseClient = isServer && !serverFirst
+        let client = mayReuseClient ? await readClientBuildRecord() : null
         let clientIds = new Set(client?.symbolIds)
         let clientIdsByPath = new Map(Object.entries(client?.symbolIdsByPath ?? {}))
         let clientOwners = new Map(Array.from(clientIdsByPath, ([file, id]) => [id, file]))
@@ -633,13 +547,31 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
             kind: "server-reuses-client",
             client: plan.client,
             rewrite: createSpriteUrlRewriter(knownIds, () => plan.client.spriteFileName, relative),
-            rewrites: new Map(),
           }
         } else {
+          let source = renderSprite(plan.icons, svgstoreOptions)
+          let explicitFileName: string | undefined
+          if (
+            serverFirst &&
+            // oxlint-disable-next-line anti-slop/no-runtime-typeof -- Vite accepts a pattern or a callback.
+            (typeof output.assetFileNames !== "string" ||
+              !/\[hash(?::\d+)?\]/.test(output.assetFileNames))
+          ) {
+            // A fixed asset filename can refer to different sprites in each
+            // bundle. Give the server sprite its own content-addressed path.
+            let { name, ext } = path.posix.parse(options.spriteOutputName)
+            let hash = createHash("sha256").update(source).digest("hex")
+            explicitFileName = path.posix.join(
+              this.environment.config.build.assetsDir,
+              "svg-sprite-ssr",
+              `${name}-${hash}${ext}`,
+            )
+          }
           let referenceId = this.emitFile({
             type: "asset",
-            source: renderSprite(plan.icons),
+            source,
             name: options.spriteOutputName,
+            fileName: explicitFileName,
           })
           let fileName = this.getFileName(referenceId)
           let sprite = { fileName }
@@ -656,7 +588,6 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
                     : fileName,
                 relative,
               ),
-              rewrites: new Map(),
             }
           } else if (plan.kind === "client") {
             state = {
@@ -666,14 +597,13 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
                 Array.from(spriteIcons, ([id, icon]) => [icon.relativePath, id]),
               ),
               rewrite: createSpriteUrlRewriter(knownIds, () => fileName, relative),
-              rewrites: new Map(),
             }
           } else {
             state = {
               kind: "server-standalone",
               sprite,
+              publish: serverFirst ? source : undefined,
               rewrite: createSpriteUrlRewriter(knownIds, () => fileName, relative),
-              rewrites: new Map(),
             }
           }
         }
@@ -686,14 +616,7 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
           let fragment = `#${symbolId}`
           let fileName = inClient && client ? client.spriteFileName : defaultFileName
           let url = relative ? fragment : spriteAssetUrl(base, fileName) + fragment
-          // The bundler may place the marker inside any JavaScript string delimiter.
-          let escapedUrl = JSON.stringify(url)
-            .slice(1, -1)
-            .replace(
-              /['`\u007f-\uffff]|\$(?=\{)/g,
-              (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
-            )
-          iconUrls.set(digest, escapedUrl)
+          iconUrls.set(digest, escapeStringContent(url))
         }
         let rewriteSpriteUrl = state.rewrite
         state.rewrite = (content, chunkFileName) =>
@@ -702,41 +625,25 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
             (marker: string, digest: string) => iconUrls.get(digest) ?? marker,
           )
 
-        for (let chunk of Object.values(bundle)) {
-          if (chunk.type !== "chunk") continue
-          let content = state.rewrite(chunk.code, chunk.fileName)
-          if (content === chunk.code) continue
-          if (write) state.rewrites.set(chunk.fileName, content)
-          else chunk.code = content
-          this.debug(`found sprite url in ${chunk.fileName}`)
-        }
-
-        if (write) builds.set(outDir, state)
+        builds.set(output, state)
       },
 
-      async writeBundle() {
+      renderChunk(code, chunk, output) {
+        let state = builds.get(output)
+        if (!state) this.error("missing sprite state for this output")
+        let content = state.rewrite(code, chunk.fileName)
+        if (content !== code) return { code: content, map: null }
+      },
+
+      async writeBundle(output) {
         let { outDir } = getBuildTarget(this.environment)
-        let build = builds.get(outDir)
+        let session = this.environment && sessions.get(this.environment)
+        let build = builds.get(output)
         if (!build) {
           this.warn(`no sprite found for ${outDir}, skipping`)
           return
         }
-        builds.delete(outDir)
-
-        // compare what was written with what generateBundle saw before
-        // replacing the sprite url, so changes made by other plugins in
-        // between aren't overwritten
-        for (let [fileName, content] of build.rewrites) {
-          let filePath = path.join(outDir, fileName)
-          let written = await fs.readFile(filePath, "utf-8")
-
-          if (build.rewrite(written, fileName) !== content) {
-            this.error(`${filePath} changed after the sprite url was found, not replacing it`)
-          }
-
-          await outputFile(filePath, content)
-          this.debug(`replaced sprite url in ${filePath}`)
-        }
+        builds.delete(output)
 
         if (build.kind === "client") {
           let record: ClientBuildRecord = {
@@ -747,6 +654,29 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
             symbolIdsByPath: Object.fromEntries(build.symbolIdsByPath),
           }
           await outputFile(getClientBuildRecordPath(), `${JSON.stringify(record)}\n`)
+          if (session && this.environment.name === "client") {
+            session.clientOutDir = outDir
+            // Vite may have emptied the public directory while writing the client.
+            for (let sprites of session.serverSprites.values()) {
+              for (let [fileName, source] of sprites) {
+                await publishServerSprite(outDir, fileName, source)
+              }
+            }
+          }
+          return
+        }
+
+        if (build.kind === "server-standalone" && build.publish !== undefined && session) {
+          let sprites = session.serverSprites.get(this.environment.name)
+          if (!sprites) {
+            sprites = new Map()
+            session.serverSprites.set(this.environment.name, sprites)
+          }
+          let { fileName } = build.sprite
+          sprites.set(fileName, build.publish)
+          if (session.clientOutDir) {
+            await publishServerSprite(session.clientOutDir, fileName, build.publish)
+          }
           return
         }
 
@@ -766,7 +696,6 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
             try {
               await fs.mkdir(path.dirname(temp), { recursive: true })
               await fileOps.copyFile(source, temp)
-              // not fse.move, which deletes the target before replacing it
               await fileOps.rename(temp, target)
               this.debug(`copied ${build.sprite.fileName} to the client build`)
             } catch (error) {

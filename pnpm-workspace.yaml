@@ -9,6 +9,27 @@ allowBuilds:
   esbuild: true
   unrs-resolver: true
 
+catalog:
+  "@arethetypeswrong/cli": "^0.18.5"
+  "@changesets/cli": "^3.0.3"
+  "@manypkg/get-packages": "^3.1.0"
+  "@npmcli/package-json": "^8.0.1"
+  "@oxlint/plugins": "^1.94.0"
+  "@total-typescript/tsconfig": "^1.0.4"
+  "@types/css-tree": "^3.2.0"
+  "@types/node": "^24.19.2"
+  "@types/npmcli__package-json": "^4.0.4"
+  "css-tree": "^3.2.1"
+  "glob": "^14.0.2"
+  "oxfmt": "^0.79.0"
+  "oxlint": "^1.94.0"
+  "oxlint-tsgolint": "^7.0.2007"
+  "pkg-pr-new": "^0.0.94"
+  "publint": "^0.3.25"
+  "svgo": "^4.1.0"
+  "tsdown": "^0.23.7"
+  "typescript": "^7.0.2"
+
 overrides:
   "@mcansh/vite-plugin-svg-sprite": "workspace:"
 
@@ -26,6 +47,9 @@ overrides:
   "react-router-dom@6.30.4": "6.30.6"
 
 patchedDependencies:
+  # The minimatch override above gives Remix v2 minimatch 11, whose CJS export has no makeRe.
+  # This patch switches flat-routes ignore matching to new Minimatch(...).match(...).
+  # Drop it with the override or the examples/remix app.
   "@remix-run/dev@2.17.5": patches/@remix-run__dev@2.17.5.patch
 
 update:
