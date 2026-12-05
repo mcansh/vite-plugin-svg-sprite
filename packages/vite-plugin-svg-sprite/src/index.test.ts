@@ -471,6 +471,236 @@ test("an external SVG stays out of its environment's sprite", async (t) => {
   assert.doesNotMatch(sprite, /id="icon-kept"/)
 })
 
+function spriteBuilderConfig(
+  root: string,
+  cacheDir: string,
+  assetFileNames = "assets/[name]-[hash][extname]",
+): InlineConfig {
+  let output = { entryFileNames: "[name].mjs", assetFileNames }
+  return {
+    root,
+    cacheDir,
+    configFile: false,
+    logLevel: "silent",
+    plugins: svgSprite({ symbolId: "icon-[name]" }),
+    environments: {
+      client: {
+        consumer: "client",
+        build: {
+          outDir: "dist/client",
+          emptyOutDir: true,
+          modulePreload: { polyfill: false },
+          rollupOptions: {
+            input: path.join(root, "client.js"),
+            output,
+            preserveEntrySignatures: "strict",
+          },
+        },
+      },
+      ssr: {
+        consumer: "server",
+        build: {
+          outDir: "dist/server",
+          emptyOutDir: true,
+          emitAssets: true,
+          modulePreload: { polyfill: false },
+          rollupOptions: { input: path.join(root, "server.js"), output },
+        },
+      },
+    },
+  }
+}
+
+async function filesUnder(dir: string) {
+  let entries = await fsp.readdir(dir, { recursive: true, withFileTypes: true })
+  return entries
+    .filter((entry) => entry.isFile())
+    .map((entry) => path.join(entry.parentPath, entry.name))
+}
+
+async function readBuilderSprite(root: string) {
+  let serverEntry = (await filesUnder(path.join(root, "dist/server"))).find((file) =>
+    file.endsWith(`${path.sep}server.mjs`),
+  )
+  assert.ok(serverEntry, "the server build emits server.mjs")
+  let imported = await import(`${pathToFileURL(serverEntry).href}?built=${Date.now()}`)
+  // SAFETY: the server entry is `export let href = kept`, and kept is the icon URL string.
+  let href = imported.href as string
+  assert.match(href, /^\/.+#.+$/)
+  let clientSprites = (await filesUnder(path.join(root, "dist/client"))).filter((file) =>
+    file.endsWith(".svg"),
+  )
+  assert.equal(
+    clientSprites.length,
+    1,
+    `expected one client sprite, found ${clientSprites.join(", ")}`,
+  )
+  let spriteFile = clientSprites[0]
+  assert.ok(spriteFile)
+  let spritePath = `/${path.relative(path.join(root, "dist/client"), spriteFile).split(path.sep).join("/")}`
+  return {
+    href,
+    spritePath,
+    sprite: await fsp.readFile(spriteFile, "utf8"),
+  }
+}
+
+test("a client-first builder reuses the client sprite written in that process", async (t) => {
+  let { config } = await createFixture(t, {
+    "client.js": 'import kept from "./kept.svg"; console.log(kept);',
+    "server.js": `
+      import kept from "./kept.svg";
+      import only from "./only.svg";
+      export let hrefs = [kept, only];
+    `,
+    "kept.svg": svg,
+    "only.svg": svg.replace('viewBox="0 0 1 1"', 'viewBox="0 0 2 2"'),
+  })
+  let cacheDir = path.join(config.root, "cache")
+  let builder = await createBuilder({ ...spriteBuilderConfig(config.root, cacheDir), builder: {} })
+  let { client, ssr } = builder.environments
+  assert.ok(client && ssr)
+
+  await builder.build(client)
+  let clientSprites = (await filesUnder(path.join(config.root, "dist/client"))).filter((file) =>
+    file.endsWith(".svg"),
+  )
+  assert.equal(clientSprites.length, 1)
+  let clientSprite = clientSprites[0]
+  assert.ok(clientSprite)
+  let clientSpriteUrl = `/${path.relative(path.join(config.root, "dist/client"), clientSprite).split(path.sep).join("/")}`
+
+  await builder.build(ssr)
+  let serverEntry = (await filesUnder(path.join(config.root, "dist/server"))).find((file) =>
+    file.endsWith(`${path.sep}server.mjs`),
+  )
+  assert.ok(serverEntry)
+  let imported = await import(pathToFileURL(serverEntry).href)
+  assert.ok(Array.isArray(imported.hrefs))
+  // SAFETY: the server entry exports hrefs as an array of icon URL strings.
+  let [kept, only] = imported.hrefs as Array<string>
+  assert.equal(kept, `${clientSpriteUrl}#icon-kept`)
+  let onlyUrl = only?.split("#")[0]
+  assert.ok(onlyUrl)
+  assert.notEqual(onlyUrl, clientSpriteUrl)
+  let onlyFile = path.join(config.root, "dist/client", onlyUrl.replace(/^\//, ""))
+  assert.match(await fsp.readFile(onlyFile, "utf8"), /id="icon-only"/)
+  assert.match(await fsp.readFile(clientSprite, "utf8"), /id="icon-kept"/)
+  assert.doesNotMatch(await fsp.readFile(clientSprite, "utf8"), /id="icon-only"/)
+})
+
+test("standalone builds with builder options reuse the client sprite record", async (t) => {
+  let { config } = await createFixture(t, {
+    "client.js":
+      'import kept from "./kept.svg"; import browser from "./browser.svg"; console.log(kept, browser);',
+    "server.js": 'import kept from "./kept.svg"; export let href = kept;',
+    "kept.svg": svg,
+    "browser.svg": svg,
+  })
+  let standalone = {
+    ...spriteBuilderConfig(config.root, path.join(config.root, "cache")),
+    builder: {},
+  }
+  await build(standalone)
+  await build({
+    ...standalone,
+    plugins: svgSprite({ symbolId: "icon-[name]" }),
+    build: { ssr: true },
+  })
+
+  let { href, spritePath, sprite } = await readBuilderSprite(config.root)
+  assert.equal(href, `${spritePath}#icon-kept`)
+  assert.match(sprite, /id="icon-browser"/)
+})
+
+test("a server-first builder ignores a client sprite record from an earlier build", async (t) => {
+  let { config } = await createFixture(t, {
+    "client.js": 'import kept from "./kept.svg"; console.log(kept);',
+    "server.js": 'import kept from "./kept.svg"; export let href = kept;',
+    "kept.svg": svg,
+  })
+  let cacheDir = path.join(config.root, "cache")
+
+  let first = await createBuilder(spriteBuilderConfig(config.root, cacheDir))
+  assert.ok(first.environments.ssr && first.environments.client)
+  await first.build(first.environments.ssr)
+  await first.build(first.environments.client)
+
+  await fsp.writeFile(
+    path.join(config.root, "kept.svg"),
+    svg.replace('viewBox="0 0 1 1"', 'viewBox="0 0 3 3"'),
+  )
+
+  let second = await createBuilder(spriteBuilderConfig(config.root, cacheDir))
+  assert.ok(second.environments.ssr && second.environments.client)
+  await second.build(second.environments.ssr)
+  await second.build(second.environments.client)
+
+  let { href, spritePath, sprite } = await readBuilderSprite(config.root)
+  assert.equal(href.split("#")[0], spritePath)
+  assert.equal(href.split("#")[1], "icon-kept")
+  assert.match(sprite, /viewBox="0 0 3 3"/)
+})
+
+for (let assetFileNames of ["assets/[name]-[hash][extname]", "assets/[name][extname]"]) {
+  test(`a server-first rebuild publishes the SSR sprite with ${assetFileNames}`, async (t) => {
+    let { config } = await createFixture(t, {
+      "client.js": `
+        import kept from "./kept.svg";
+        import browser from "./browser.svg";
+        export let hrefs = [kept, browser];
+      `,
+      "server.js": 'import kept from "./kept.svg"; export let href = kept;',
+      "kept.svg": svg,
+      "browser.svg": svg,
+    })
+    let cacheDir = path.join(config.root, "cache")
+    let appConfig = spriteBuilderConfig(config.root, cacheDir, assetFileNames)
+    let ssrConfig = appConfig.environments?.ssr
+    assert.ok(ssrConfig)
+    // Vite can drop the SSR asset from the server output while its URL still
+    // needs to be served from the client output.
+    appConfig.environments = {
+      ...appConfig.environments,
+      ssr: { ...ssrConfig, build: { ...ssrConfig.build, emitAssets: false } },
+    }
+    let first = await createBuilder(appConfig)
+    assert.ok(first.environments.client && first.environments.ssr)
+    await first.build(first.environments.client)
+    await first.build(first.environments.ssr)
+    let { href: oldHref } = await readBuilderSprite(config.root)
+
+    await fsp.writeFile(
+      path.join(config.root, "kept.svg"),
+      svg.replace('viewBox="0 0 1 1"', 'viewBox="0 0 3 3"'),
+    )
+
+    let second = await createBuilder(appConfig)
+    assert.ok(second.environments.ssr && second.environments.client)
+    await second.build(second.environments.ssr)
+    await second.build(second.environments.client)
+
+    let serverEntry = pathToFileURL(path.join(config.root, "dist/server/server.mjs"))
+    serverEntry.searchParams.set("build", "second")
+    let { href } = await import(serverEntry.href)
+    assert.notEqual(href, oldHref)
+    let [spritePath, symbol] = href.split("#")
+    assert.equal(symbol, "icon-kept")
+    let clientDir = path.join(config.root, "dist/client")
+    let sprite = await fsp.readFile(path.join(clientDir, spritePath), "utf8")
+    assert.match(sprite, /<symbol[^>]+id="icon-kept"[^>]+viewBox="0 0 3 3"/)
+    assert.doesNotMatch(sprite, /id="icon-browser"/)
+
+    let clientEntry = pathToFileURL(path.join(clientDir, "client.mjs"))
+    let { hrefs } = await import(clientEntry.href)
+    let [clientSpritePath, clientSymbol] = hrefs[1].split("#")
+    assert.equal(clientSymbol, "icon-browser")
+    assert.notEqual(clientSpritePath, spritePath)
+    let clientSprite = await fsp.readFile(path.join(clientDir, clientSpritePath), "utf8")
+    assert.match(clientSprite, /id="icon-browser"/)
+  })
+}
+
 test("SSR warns and emits a standalone sprite for invalid client build records", async (t) => {
   let { config, readSprite } = await createFixture(t, {
     "entry.js": 'import icon from "./kept.svg"; console.log(icon);',
