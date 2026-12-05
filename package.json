@@ -21,7 +21,6 @@
     "@types/npmcli__package-json": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
-    "oxlint-tsgolint": "catalog:",
     "pkg-pr-new": "catalog:",
     "typescript": "catalog:"
   },
@@ -35,5 +34,9 @@
   "engines": {
     "node": "24"
   },
-  "packageManager": "pnpm@12.26.0"
+  "packageManager": "pnpm@12.26.0",
+  "devDependencies": {
+    "@cloudflare/oxlint-config": "catalog:",
+    "tsrs": "catalog:"
+  }
 }
