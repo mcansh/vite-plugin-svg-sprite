@@ -2016,6 +2016,47 @@ test("dev sprite optimization sees filters defined in other symbols", async (t) 
   assert.match(next, /<svg enable-background="new"><path[^>]*filter="url\(#blend\)"/)
 })
 
+test("dev sprite cache uses the copy attributes in effect for each icon", async (t) => {
+  let { config, cleanup } = await createFixture(t, {
+    "a.svg": svg,
+    "b.svg": svg.replace("<svg ", '<svg data-label="source" '),
+    "c.svg": svg,
+  })
+  let copyAttrs: string[] = []
+  let copyLabel = true
+  let server = await createServer({
+    ...config,
+    plugins: svgSprite({
+      symbolId: "[name]",
+      svgstoreOptions: {
+        copyAttrs,
+        symbolAttrs: {
+          id(previous) {
+            if (copyLabel && previous === "a") copyAttrs.push("data-label")
+            return previous
+          },
+        },
+      },
+    }),
+    server: { host: "127.0.0.1", port: 0, watch: null },
+  })
+  cleanup(() => server.close())
+  await server.listen()
+
+  let url = `http://127.0.0.1:${server.config.server.port}/assets/sprite.svg`
+  await server.transformRequest("/a.svg")
+  await server.transformRequest("/b.svg")
+  let first = await (await fetch(url)).text()
+  assert.match(first, /<symbol\b(?=[^>]*id="b")(?=[^>]*data-label="source")/)
+
+  copyLabel = false
+  copyAttrs.length = 0
+  await server.transformRequest("/c.svg")
+  let next = await (await fetch(url)).text()
+  assert.match(next, /<symbol\b[^>]*id="b"/)
+  assert.doesNotMatch(next, /data-label=/)
+})
+
 test("dev ignores an icon read that started before unlink", { timeout: 10_000 }, async (t) => {
   let { config, cleanup } = await createFixture(t, { "icon.svg": svg })
   let server = await createServer({

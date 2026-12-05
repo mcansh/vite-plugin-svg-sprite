@@ -364,9 +364,15 @@ type PreparedIcon = {
   originalId: string | undefined
 }
 
-export class SpriteRenderCache {}
-
 const preparedIcons = new WeakMap<SpriteRenderCache, Map<string, PreparedIcon>>()
+
+export class SpriteRenderCache {
+  #icons = new Map<string, PreparedIcon>()
+
+  constructor() {
+    preparedIcons.set(this, this.#icons)
+  }
+}
 
 function prepareSpriteIcon(
   id: string,
@@ -414,17 +420,13 @@ export function renderSprite(
   spriteAttributes.xmlns ||= xmlns
   spriteAttributes["xmlns:xlink"] ||= xlink
 
-  let store = cache ? preparedIcons.get(cache) : undefined
-  if (cache && !store) {
-    store = new Map()
-    preparedIcons.set(cache, store)
-  }
-  let optionsKey = store
-    ? JSON.stringify([options.cleanDefs, options.cleanSymbols, options.copyAttrs])
-    : ""
+  let store = cache && preparedIcons.get(cache)
   let used = new Set<string>()
   let icons: Array<{ symbol: svgo.XastElement; originalId: string | undefined }> = []
   for (let [id, content] of sorted) {
+    let optionsKey = store
+      ? JSON.stringify([options.cleanDefs, options.cleanSymbols, options.copyAttrs])
+      : ""
     let key = store ? `${optionsKey}\0${id}\0${content}` : ""
     if (store) used.add(key)
     let prepared = store?.get(key)
