@@ -5,6 +5,7 @@ import { RuleTester } from "oxlint/plugins-dev"
 import { noAfterCloseAfterFixtureRule } from "./no-after-close-after-fixture-plugin.ts"
 
 RuleTester.describe = describe
+
 RuleTester.it = it
 
 const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } })

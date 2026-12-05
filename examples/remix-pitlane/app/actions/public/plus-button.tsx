@@ -7,6 +7,7 @@ import starHref from "../icons/star.svg"
 function randomHex() {
   let randomColor = Math.floor(Math.random() * 16777215).toString(16)
   let hex = randomColor.padStart(6, "0").toLowerCase()
+
   return `#${hex}`
 }
 
@@ -64,10 +65,12 @@ export const PlusButton = clientEntry(import.meta.url, function PlusButton(handl
             function addColor() {
               let length = colors.length
               colors.push(randomHex())
+
               if (length === colors.length) {
                 addColor()
               }
             }
+
             addColor()
             handle.update()
           }),
