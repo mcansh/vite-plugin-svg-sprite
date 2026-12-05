@@ -122,7 +122,7 @@ export const DEFAULT_COPY_ATTRS = [
   "stroke-dashoffset",
 ]
 
-/* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-runtime-typeof -- Validate the JSON cache record before using it. */
+/* oxlint-disable anti-slop/no-runtime-typeof -- Validate the JSON cache record before using it. */
 function isClientBuildRecord(value: unknown): value is ClientBuildRecord {
   if (typeof value !== "object" || value === null) return false
   return (
@@ -142,7 +142,7 @@ function isClientBuildRecord(value: unknown): value is ClientBuildRecord {
         Object.values(value.symbolIdsByPath).every((symbolId) => typeof symbolId === "string")))
   )
 }
-/* oxlint-enable anti-slop/no-unknown-parameters, anti-slop/no-runtime-typeof */
+/* oxlint-enable anti-slop/no-runtime-typeof */
 
 function symbolIdsInSprite(sprite: string) {
   let ids = new Set<string>()
