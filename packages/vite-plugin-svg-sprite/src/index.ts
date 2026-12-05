@@ -202,8 +202,8 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
   let devIcons = new Map<string, { symbolId: string; content: string }>()
   let pendingDevReads = new Map<string, { count: number }>()
   let devSprite: { body: string; etag: string } | undefined
-  // state handed from generateBundle to writeBundle, keyed by outDir
-  let builds = new Map<string, BuildState>()
+  // The normalized output options are shared by the hooks for a single output.
+  let builds = new WeakMap<object, BuildState>()
 
   function spriteAssetUrl(base: string, fileName: string) {
     return `${base}${fileName.replace(/^\//, "")}`
@@ -419,8 +419,9 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
         return { code: js`export default ${JSON.stringify(url)};`, map: { mappings: "" } }
       },
 
-      async generateBundle(_, bundle) {
-        let { isServer, outDir, write } = getBuildTarget(this.environment)
+      // Emit the sprite before Vite collects assets for its build manifest.
+      async generateBundle(output) {
+        let { isServer } = getBuildTarget(this.environment)
         let collected: Array<SpriteIcon> = []
         // Include imports used only to register icons, even if tree shaking removes their code.
         for (let moduleId of this.getModuleIds()) {
@@ -538,26 +539,39 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
             (marker: string, digest: string) => iconUrls.get(digest) ?? marker,
           )
 
-        for (let chunk of Object.values(bundle)) {
-          if (chunk.type !== "chunk") continue
-          let content = state.rewrite(chunk.code, chunk.fileName)
-          if (content === chunk.code) continue
-          if (write) state.rewrites.set(chunk.fileName, content)
-          else chunk.code = content
-          this.debug(`found sprite url in ${chunk.fileName}`)
-        }
+        builds.set(output, state)
+      },
+    },
+    {
+      name: `${PLUGIN_NAME}:rewrite`,
+      sharedDuringBuild: true,
+      generateBundle: {
+        // Rewrite URLs after Vite finalizes dynamic import preloads.
+        order: "post",
+        handler(output, bundle) {
+          let state = builds.get(output)
+          if (!state) this.error("missing sprite state for this output")
 
-        if (write) builds.set(outDir, state)
+          let { write } = getBuildTarget(this.environment)
+          for (let chunk of Object.values(bundle)) {
+            if (chunk.type !== "chunk") continue
+            let content = state.rewrite(chunk.code, chunk.fileName)
+            if (content === chunk.code) continue
+            if (write) state.rewrites.set(chunk.fileName, content)
+            else chunk.code = content
+            this.debug(`found sprite url in ${chunk.fileName}`)
+          }
+        },
       },
 
-      async writeBundle() {
+      async writeBundle(output) {
         let { outDir } = getBuildTarget(this.environment)
-        let build = builds.get(outDir)
+        let build = builds.get(output)
         if (!build) {
           this.warn(`no sprite found for ${outDir}, skipping`)
           return
         }
-        builds.delete(outDir)
+        builds.delete(output)
 
         // compare what was written with what generateBundle saw before
         // replacing the sprite url, so changes made by other plugins in

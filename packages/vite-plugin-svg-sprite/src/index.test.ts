@@ -13,7 +13,7 @@ import * as css from "css-tree"
 import fc from "fast-check"
 import type { XastParent } from "svgo"
 import { optimize, querySelectorAll } from "svgo"
-import type { InlineConfig } from "vite"
+import type { InlineConfig, Manifest } from "vite"
 import { build, createBuilder, createLogger, createServer } from "vite"
 
 import { fileOps } from "./file-ops.ts"
@@ -256,6 +256,80 @@ test("svgstore options still control root attributes and opt out of ID rewriting
   assert.match(output, /<linearGradient id="paint"/)
   assert.match(output, /fill="url\(#paint\)"/)
   assert.doesNotMatch(output, /style=/)
+})
+
+test("eager and lazy SVG globs return sprite symbol URLs", async (t) => {
+  let { config } = await createFixture(t, {
+    "entry.js": `
+      export let eager = import.meta.glob("./eager/*.svg", { eager: true, import: "default" })
+      let lazy = import.meta.glob("./lazy/*.svg", { import: "default" })
+      export let loadLazy = () => lazy["./lazy/arrow.svg"]()
+    `,
+    "eager/check.svg": svg,
+    "lazy/arrow.svg": svg,
+  })
+
+  await build({
+    ...config,
+    build: {
+      manifest: true,
+      rollupOptions: {
+        ...config.build.rollupOptions,
+        preserveEntrySignatures: "strict",
+        output: {
+          ...config.build.rollupOptions.output,
+          assetFileNames: "[name]-[hash][extname]",
+          entryFileNames: "entry.mjs",
+          chunkFileNames: "chunks/[name].mjs",
+        },
+      },
+    },
+  })
+
+  let dist = path.join(config.root, "dist")
+  // SAFETY: Vite writes this file in its Manifest format when build.manifest is true.
+  let manifest = JSON.parse(
+    await fsp.readFile(path.join(dist, ".vite/manifest.json"), "utf8"),
+  ) as Manifest
+  let spriteFileName = Object.values(manifest).find(({ file }) =>
+    /^sprite-.+\.svg$/.test(file),
+  )?.file
+  assert.ok(spriteFileName, "the build manifest includes the hashed sprite")
+
+  let built = await import(pathToFileURL(path.join(dist, "entry.mjs")).href)
+  let builtSprite = await fsp.readFile(path.join(dist, spriteFileName), "utf8")
+
+  let server = await createServer({
+    ...config,
+    server: { host: "127.0.0.1", port: 0, hmr: false, watch: null },
+  })
+  t.after(() => server.close())
+  await server.listen()
+
+  let dev = await server.ssrLoadModule("/entry.js")
+  let serverUrl = server.resolvedUrls?.local[0]
+  assert.ok(serverUrl)
+  let devSpriteUrl = new URL("/assets/sprite.svg", serverUrl)
+
+  await t.test("eager glob returns a sprite symbol URL", async () => {
+    assert.deepEqual({ ...built.eager }, { "./eager/check.svg": `/${spriteFileName}#icon-check` })
+    assert.match(builtSprite, /<symbol\b[^>]*id="icon-check"/)
+
+    assert.deepEqual({ ...dev.eager }, { "./eager/check.svg": "/assets/sprite.svg#icon-check" })
+    let response = await fetch(devSpriteUrl)
+    assert.equal(response.status, 200)
+    assert.match(await response.text(), /<symbol\b[^>]*id="icon-check"/)
+  })
+
+  await t.test("lazy glob loader resolves to a sprite symbol URL", async () => {
+    assert.equal(await built.loadLazy(), `/${spriteFileName}#icon-arrow`)
+    assert.match(builtSprite, /<symbol\b[^>]*id="icon-arrow"/)
+
+    assert.equal(await dev.loadLazy(), "/assets/sprite.svg#icon-arrow")
+    let response = await fetch(devSpriteUrl)
+    assert.equal(response.status, 200)
+    assert.match(await response.text(), /<symbol\b[^>]*id="icon-arrow"/)
+  })
 })
 
 test("an external SVG stays out of its environment's sprite", async (t) => {

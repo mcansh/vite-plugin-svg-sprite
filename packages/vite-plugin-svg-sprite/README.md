@@ -118,6 +118,21 @@ export function Icon() {
 }
 ```
 
+### Import icons with a glob
+
+Use `import.meta.glob` with `import: "default"` to get each SVG's sprite URL. Add `eager: true` to make the URLs available immediately.
+
+```ts
+const icons = import.meta.glob<string>("./icons/*.svg", {
+  eager: true,
+  import: "default",
+})
+
+const checkHref = icons["./icons/check.svg"]
+```
+
+Omit `eager` to get loader functions that resolve to sprite URLs. See [Vite's glob import guide](https://vite.dev/guide/features.html#glob-import).
+
 ## Preload the sprite
 
 `virtual:@mcansh/vite-plugin-svg-sprite` exports the sprite URL with no symbol id.
