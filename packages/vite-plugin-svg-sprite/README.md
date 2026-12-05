@@ -176,7 +176,7 @@ The peer dependency accepts Vite 5, Vite 6, Vite 7, or Vite 8, including prerele
 
 React Router and Remix build the client before the server. The client build writes `<cacheDir>/@mcansh/vite-plugin-svg-sprite/client-build.json`. The default `cacheDir` is `node_modules/.vite`.
 
-An app builder that builds the server environment before the client ignores a client record from an earlier build. The server bundle's sprite URLs use the icons in that build, and the client build that follows writes the matching sprite. A builder that builds the client environment first still reads the record written in that process. React Router and Remix do too, because they build the client in a separate Vite process.
+An app builder that builds the server environment before the client ignores a client record from an earlier build. The server bundle's sprite URLs use the icons in that build, and the client build that follows writes the matching sprite. A builder that builds the client environment first still reads the record written in that process. React Router 8 builds the client environment first inside the app builder. The in-process check keeps that record for the server environment. Remix v2 calls `vite.build()` for the client and then calls `vite.build()` again for the server. Those builds leave `config.builder` unset, so the server build reads the record from disk.
 
 The record stores the project root, the client output directory, the emitted sprite file name, and the symbol ids with their source paths. The server build reads that record. Older records without source paths still match icons by symbol id.
 

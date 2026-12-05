@@ -471,9 +471,11 @@ test("an external SVG stays out of its environment's sprite", async (t) => {
   assert.doesNotMatch(sprite, /id="icon-kept"/)
 })
 
-// `builder: {}` is what makes Vite set `config.builder`. Pitlane does this, and
-// then builds the server environment before the client. A plain `vite build`
-// leaves `config.builder` unset, which is the React Router and Remix v2 path.
+// `builder: {}` makes Vite set `config.builder`. Pitlane sets it and builds the
+// server environment first. React Router 8 sets it and builds the client
+// environment first, so the in-process flag keeps the record. A plain
+// `vite build` leaves `config.builder` unset. Remix v2 does that. It calls
+// `vite.build()` for the client, then again for the server.
 function spriteBuilderConfig(root: string, cacheDir: string): InlineConfig {
   let output = { entryFileNames: "[name].mjs", assetFileNames: "assets/[name]-[hash][extname]" }
   return {
