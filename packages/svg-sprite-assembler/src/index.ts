@@ -362,7 +362,7 @@ function prepareIcon(
 
 export function renderSprite(
   entries: Iterable<readonly [symbolId: string, source: string]>,
-  options: SpriteOptions,
+  options: SpriteOptions = {},
 ) {
   let sorted = Array.from(entries).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
   let spriteAttributes = {
