@@ -179,6 +179,9 @@ catalogs:
     '@changesets/cli':
       specifier: ^3.0.3
       version: 3.0.3
+    '@cloudflare/oxlint-config':
+      specifier: ^0.2.0
+      version: 0.2.0
     '@manypkg/get-packages':
       specifier: ^3.1.0
       version: 3.1.0
@@ -209,9 +212,6 @@ catalogs:
     oxlint:
       specifier: ^1.94.0
       version: 1.95.0
-    oxlint-tsgolint:
-      specifier: ^7.0.2007
-      version: 7.0.2008
     pkg-pr-new:
       specifier: ^0.0.94
       version: 0.0.94
@@ -224,6 +224,9 @@ catalogs:
     tsdown:
       specifier: ^0.23.7
       version: 0.23.7
+    tsrs:
+      specifier: ^7.1.0-beta.tsrs9
+      version: 7.1.0-beta.tsrs9
     typescript:
       specifier: ^7.0.2
       version: 7.0.2
@@ -274,12 +277,16 @@ importers:
       oxlint:
         specifier: 'catalog:'
         version: 1.95.0(oxlint-tsgolint@7.0.2008)
-      oxlint-tsgolint:
-        specifier: 'catalog:'
-        version: 7.0.2008
       pkg-pr-new:
         specifier: 'catalog:'
         version: 0.0.94
+    devDependencies:
+      '@cloudflare/oxlint-config':
+        specifier: 'catalog:'
+        version: 0.2.0(oxlint@1.95.0(oxlint-tsgolint@7.0.2008))(tsrs@7.1.0-beta.tsrs9)
+      tsrs:
+        specifier: 'catalog:'
+        version: 7.1.0-beta.tsrs9
 
   examples/basic-vite:
     dependencies:
@@ -482,7 +489,7 @@ importers:
         version: 0.3.25
       tsdown:
         specifier: 'catalog:'
-        version: 0.23.7(@arethetypeswrong/core@0.18.5)(oxc-resolver@11.25.0)(publint@0.3.25)(typescript@7.0.2)
+        version: 0.23.7(@arethetypeswrong/core@0.18.5)(oxc-resolver@11.25.0)(publint@0.3.25)(tsrs@7.1.0-beta.tsrs9)(typescript@7.0.2)
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -522,7 +529,7 @@ importers:
         version: 0.3.25
       tsdown:
         specifier: 'catalog:'
-        version: 0.23.7(@arethetypeswrong/core@0.18.5)(oxc-resolver@11.25.0)(publint@0.3.25)(typescript@7.0.2)
+        version: 0.23.7(@arethetypeswrong/core@0.18.5)(oxc-resolver@11.25.0)(publint@0.3.25)(tsrs@7.1.0-beta.tsrs9)(typescript@7.0.2)
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -772,6 +779,21 @@ packages:
   '@clack/prompts@1.9.0':
     resolution: {integrity: sha512-tEj8X2No2A1c9NDnZECxiiJ8TP3vmFlN9tLlLeSaMqVW4tUmVG2R4qpv/eP4zymWxnymYLkLcIYVV0VcWj3RCQ==}
     engines: {node: '>= 20.12.0'}
+
+  '@cloudflare/oxlint-config@0.2.0':
+    resolution: {integrity: sha512-HENc8yIzCuIPvUyQbX47UKv2kgA26iZt1XRsrlQXayJG6cWmBNlnHXfPy7oNCghqWpTBcbFRdGwsHd1Ahe3zhw==}
+    engines: {node: ^22.18.0 || >=24.0.0}
+    peerDependencies:
+      oxlint: ^1.94.0
+      tsrs: '>=7.1.0-beta.tsrs2'
+      vite-plus: '>=1.7.0'
+    peerDependenciesMeta:
+      oxlint:
+        optional: true
+      tsrs:
+        optional: true
+      vite-plus:
+        optional: true
 
   '@colors/colors@1.5.0':
     resolution: {integrity: sha512-ooWCrlZP11i8GImSjTHYHLkvFDP48nS4+204nGb1RiX/WXYHmJA2III9/e2DWVabCESdW7hBAEzHRqUn9OUVvQ==}
@@ -1343,6 +1365,31 @@ packages:
     peerDependencies:
       '@emnapi/core': ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3
       '@emnapi/runtime': ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3
+
+  '@nkzw/eslint-plugin@3.0.0':
+    resolution: {integrity: sha512-J6Ms/OzUxx7BNBggCKOqFWbESgAJYjvXvekCjjpxVJA2fBv5xOsC5P+2WDYqQUMCvDOU3GxBgG/jrmbqf+/wQA==}
+    peerDependencies:
+      eslint: '>= 9'
+    peerDependenciesMeta:
+      eslint:
+        optional: true
+
+  '@nkzw/oxlint-config@4.1.0':
+    resolution: {integrity: sha512-uFJxSqD8LPGe+uYVh+EC9BwndUGr3h7+aHQhKcdUANNSV4c1vvRoOqqHUTlML5RnHtvABtapW1ZyY4gkz6sKOA==}
+    peerDependencies:
+      eslint-plugin-perfectionist: ^5.14.0
+      oxlint: '>=1.94.0'
+      tsrs: '>=0.25.0-ts7.1.0-beta || ^7.1.0-beta.tsrs2'
+      vite-plus: '>=1.7.0'
+    peerDependenciesMeta:
+      eslint-plugin-perfectionist:
+        optional: true
+      oxlint:
+        optional: true
+      tsrs:
+        optional: true
+      vite-plus:
+        optional: true
 
   '@npmcli/fs@6.0.0':
     resolution: {integrity: sha512-AheOs4swKka/XLtht6xxJDPezlQ7K2IYQ9Y8lST4JLDjnralnWuMM9AE2CdVcgQJ5omrXhsRzM7F7aYmeZBvKQ==}
@@ -3058,6 +3105,58 @@ packages:
   '@total-typescript/tsconfig@1.0.4':
     resolution: {integrity: sha512-fO4ctMPGz1kOFOQ4RCPBRBfMy3gDn+pegUfrGyUFRMv/Rd0ZM3/SHH3hFCYG4u6bPLG8OlmOGcBLDexvyr3A5w==}
 
+  '@tsrs/darwin-arm64@7.1.0-beta.tsrs9':
+    resolution: {integrity: sha512-YeIoghmK7gQRonpAInC5ahdaWc3PQHphj9UHHq5HWQpdam0L/zN1cnX0q8gW2SZcyLSpLePC8HXS6TkZA4woHw==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@tsrs/darwin-x64@7.1.0-beta.tsrs9':
+    resolution: {integrity: sha512-5cK/Oqyf3ufhAvvOvBlHcMjNMgO9FRenhgTYwtYjBVwyfKWtHt7BT9SO4HonytpEFb3DltH5kMpnjnTBRtRGzA==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [darwin]
+
+  '@tsrs/linux-arm64-gnu@7.1.0-beta.tsrs9':
+    resolution: {integrity: sha512-Zx7sc+WNpeuHx1DewX7AwASaok/OhDmmRdhxBAW23yjuRB/HSQmI/eXCnMfIDxmzwIsx8k0JwTftTCqC9xv75w==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@tsrs/linux-arm64-musl@7.1.0-beta.tsrs9':
+    resolution: {integrity: sha512-yp/XO9wRI3+V4FxV4wActbBHvdl+NrWAnDbU+rAUqpi0rEYQaIrzX9MXT0pge7P5Q7V5gaIcbUkd+pvIUiwVdg==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
+  '@tsrs/linux-x64-gnu@7.1.0-beta.tsrs9':
+    resolution: {integrity: sha512-BOkXk6VjU/A1eFLfpFJWn5hFFw8CuPiXbAPLyh7fff2rfOHv6R6ANG5jHMW5F6+WUglQ5f23xmEO5pyAZ8Ij3A==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@tsrs/linux-x64-musl@7.1.0-beta.tsrs9':
+    resolution: {integrity: sha512-EGXW/6Sinz3KShqnp/7YgtBi824dphhdWbeSLV+dNkQ2p/PkMsZ8Sv4AXeZW9lB58tH+6aXIxoKRrowlepQWxw==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
+  '@tsrs/win32-arm64@7.1.0-beta.tsrs9':
+    resolution: {integrity: sha512-toM96S6AK23wX3B8B5V0VoxLpq32GjAbvMy2NZkBE9IPvUcaqpJgmgdoCoN5QMB8/JPbu02Sea4MjWSpBJNE+A==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [win32]
+
+  '@tsrs/win32-x64@7.1.0-beta.tsrs9':
+    resolution: {integrity: sha512-9aPDaO3DA7yOCT+DbqBuxAl4hmTwU2Rf8ORXf1zC0r1BknPxzxiKQp/O0rlDsrNSSnqEXny2IkXkk4p95LRdUQ==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [win32]
+
   '@tybys/wasm-util@0.10.5':
     resolution: {integrity: sha512-dOGOPxlaNV+G046mZzN+9C0dAcQZeSKcXiVaM0TYy/LM4ttTmgSBDxYfovcYI8Em3+eAbiAYpvWLOv8+ZVRJKA==}
 
@@ -3890,6 +3989,10 @@ packages:
 
   escape-html@1.0.3:
     resolution: {integrity: sha512-NiSupZ4OeuGwr68lGIeym/ksIZMJodUGOSCZ/FSnTxcrekbvqrgdUxlJOMpijaKZVjAJrWrGs/6Jy8OMuyj9ow==}
+
+  eslint-plugin-no-only-tests@3.4.0:
+    resolution: {integrity: sha512-4S3/9Nb7A2tiMcpzEQE9bQSlpeOz6WJkgryBuou/SA8W2x2c8Zf4j0NvTKBjv6qNhF9T79tmkecm/0CHqV0UGg==}
+    engines: {node: '>=5.0.0'}
 
   eslint-visitor-keys@5.0.1:
     resolution: {integrity: sha512-tD40eHxA35h0PEIZNeIjkHoDR4YjjJp34biM0mDvplBe//mB+IHCqHDGV7pxF+7MklTvighcCPPZC7ynWyjdTA==}
@@ -5628,6 +5731,11 @@ packages:
   tslib@2.9.1:
     resolution: {integrity: sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA==}
 
+  tsrs@7.1.0-beta.tsrs9:
+    resolution: {integrity: sha512-anmjUQqES1sKE3R6SxedCXTKPDoV1OTMRFMLqQeppHYDoVvTs9D27qziKpsLSOizv5oqx78cugXmPNh8KULDpA==}
+    engines: {node: '>=16.20.0'}
+    hasBin: true
+
   turbo-stream@2.4.1:
     resolution: {integrity: sha512-v8kOJXpG3WoTN/+at8vK7erSzo6nW6CIaeOvNOkHQVDajfz1ZVeSxCbc6tOH4hrGZW7VUCV0TOXd8CPzYnYkrw==}
 
@@ -6406,6 +6514,16 @@ snapshots:
       fast-wrap-ansi: 0.2.2
       sisteransi: 2.0.0
 
+  '@cloudflare/oxlint-config@0.2.0(oxlint@1.95.0(oxlint-tsgolint@7.0.2008))(tsrs@7.1.0-beta.tsrs9)':
+    dependencies:
+      '@nkzw/oxlint-config': 4.1.0(oxlint@1.95.0(oxlint-tsgolint@7.0.2008))(tsrs@7.1.0-beta.tsrs9)
+    optionalDependencies:
+      oxlint: 1.95.0(oxlint-tsgolint@7.0.2008)
+      tsrs: 7.1.0-beta.tsrs9
+    transitivePeerDependencies:
+      - eslint
+      - eslint-plugin-perfectionist
+
   '@colors/colors@1.5.0':
     optional: true
 
@@ -6777,6 +6895,18 @@ snapshots:
       '@emnapi/runtime': 2.0.0-beta.3
       '@tybys/wasm-util': 0.10.5
     optional: true
+
+  '@nkzw/eslint-plugin@3.0.0': {}
+
+  '@nkzw/oxlint-config@4.1.0(oxlint@1.95.0(oxlint-tsgolint@7.0.2008))(tsrs@7.1.0-beta.tsrs9)':
+    dependencies:
+      '@nkzw/eslint-plugin': 3.0.0
+      eslint-plugin-no-only-tests: 3.4.0
+    optionalDependencies:
+      oxlint: 1.95.0(oxlint-tsgolint@7.0.2008)
+      tsrs: 7.1.0-beta.tsrs9
+    transitivePeerDependencies:
+      - eslint
 
   '@npmcli/fs@6.0.0':
     dependencies:
@@ -8090,6 +8220,30 @@ snapshots:
 
   '@total-typescript/tsconfig@1.0.4': {}
 
+  '@tsrs/darwin-arm64@7.1.0-beta.tsrs9':
+    optional: true
+
+  '@tsrs/darwin-x64@7.1.0-beta.tsrs9':
+    optional: true
+
+  '@tsrs/linux-arm64-gnu@7.1.0-beta.tsrs9':
+    optional: true
+
+  '@tsrs/linux-arm64-musl@7.1.0-beta.tsrs9':
+    optional: true
+
+  '@tsrs/linux-x64-gnu@7.1.0-beta.tsrs9':
+    optional: true
+
+  '@tsrs/linux-x64-musl@7.1.0-beta.tsrs9':
+    optional: true
+
+  '@tsrs/win32-arm64@7.1.0-beta.tsrs9':
+    optional: true
+
+  '@tsrs/win32-x64@7.1.0-beta.tsrs9':
+    optional: true
+
   '@tybys/wasm-util@0.10.5':
     dependencies:
       tslib: 2.9.1
@@ -8946,6 +9100,8 @@ snapshots:
   escalade@3.2.0: {}
 
   escape-html@1.0.3: {}
+
+  eslint-plugin-no-only-tests@3.4.0: {}
 
   eslint-visitor-keys@5.0.1: {}
 
@@ -10232,6 +10388,7 @@ snapshots:
       '@oxlint-tsgolint/linux-x64': 7.0.2008
       '@oxlint-tsgolint/win32-arm64': 7.0.2008
       '@oxlint-tsgolint/win32-x64': 7.0.2008
+    optional: true
 
   oxlint@1.95.0(oxlint-tsgolint@7.0.2008):
     optionalDependencies:
@@ -10662,7 +10819,7 @@ snapshots:
       onetime: 5.1.2
       signal-exit: 3.0.7
 
-  rolldown-plugin-dts@0.30.2(oxc-resolver@11.25.0)(rolldown@1.3.3)(typescript@7.0.2):
+  rolldown-plugin-dts@0.30.2(oxc-resolver@11.25.0)(rolldown@1.3.3)(tsrs@7.1.0-beta.tsrs9)(typescript@7.0.2):
     dependencies:
       dts-resolver: 3.0.0(oxc-resolver@11.25.0)
       get-tsconfig: 5.0.0-beta.6
@@ -10670,6 +10827,7 @@ snapshots:
       rolldown: 1.3.3
       yuku: 0.28.1
     optionalDependencies:
+      tsrs: 7.1.0-beta.tsrs9
       typescript: 7.0.2
     transitivePeerDependencies:
       - '@yuku-toolchain/wasm'
@@ -11057,7 +11215,7 @@ snapshots:
       minimist: 1.2.8
       strip-bom: 3.0.0
 
-  tsdown@0.23.7(@arethetypeswrong/core@0.18.5)(oxc-resolver@11.25.0)(publint@0.3.25)(typescript@7.0.2):
+  tsdown@0.23.7(@arethetypeswrong/core@0.18.5)(oxc-resolver@11.25.0)(publint@0.3.25)(tsrs@7.1.0-beta.tsrs9)(typescript@7.0.2):
     dependencies:
       cac: 7.1.1
       defu: 6.1.7
@@ -11067,7 +11225,7 @@ snapshots:
       obug: 3.0.0
       picomatch: 4.0.7
       rolldown: 1.3.3
-      rolldown-plugin-dts: 0.30.2(oxc-resolver@11.25.0)(rolldown@1.3.3)(typescript@7.0.2)
+      rolldown-plugin-dts: 0.30.2(oxc-resolver@11.25.0)(rolldown@1.3.3)(tsrs@7.1.0-beta.tsrs9)(typescript@7.0.2)
       tinyexec: 1.4.0
       tinyglobby: 0.2.17
       tinyps: 0.5.2
@@ -11087,6 +11245,17 @@ snapshots:
 
   tslib@2.9.1:
     optional: true
+
+  tsrs@7.1.0-beta.tsrs9:
+    optionalDependencies:
+      '@tsrs/darwin-arm64': 7.1.0-beta.tsrs9
+      '@tsrs/darwin-x64': 7.1.0-beta.tsrs9
+      '@tsrs/linux-arm64-gnu': 7.1.0-beta.tsrs9
+      '@tsrs/linux-arm64-musl': 7.1.0-beta.tsrs9
+      '@tsrs/linux-x64-gnu': 7.1.0-beta.tsrs9
+      '@tsrs/linux-x64-musl': 7.1.0-beta.tsrs9
+      '@tsrs/win32-arm64': 7.1.0-beta.tsrs9
+      '@tsrs/win32-x64': 7.1.0-beta.tsrs9
 
   turbo-stream@2.4.1: {}
 

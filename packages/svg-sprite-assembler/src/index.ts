@@ -215,7 +215,6 @@ function cleanIcon(root: svgo.XastRoot, options: SpriteOptions) {
 function setAttributes(target: Record<string, string>, option: SpriteOptions["symbolAttrs"]) {
   if (option === undefined || option === true || option === false) return
   for (let [name, value] of Object.entries(option)) {
-    // oxlint-disable-next-line anti-slop/no-runtime-typeof -- Legacy attribute options accept function values.
     let attr = typeof value === "function" ? value(target[name]) : value
     if (attr === null) delete target[name]
     else if (attr !== undefined) target[name] = attr

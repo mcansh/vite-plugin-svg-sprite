@@ -21,8 +21,11 @@
     "@types/npmcli__package-json": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
-    "oxlint-tsgolint": "catalog:",
     "pkg-pr-new": "catalog:"
+  },
+  "devDependencies": {
+    "@cloudflare/oxlint-config": "catalog:",
+    "tsrs": "catalog:"
   },
   "devEngines": {
     "packageManager": {

@@ -122,7 +122,6 @@ export const DEFAULT_COPY_ATTRS = [
   "stroke-dashoffset",
 ]
 
-/* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-runtime-typeof -- Validate the JSON cache record before using it. */
 function isClientBuildRecord(value: unknown): value is ClientBuildRecord {
   if (typeof value !== "object" || value === null) return false
   return (
@@ -142,7 +141,6 @@ function isClientBuildRecord(value: unknown): value is ClientBuildRecord {
         Object.values(value.symbolIdsByPath).every((symbolId) => typeof symbolId === "string")))
   )
 }
-/* oxlint-enable anti-slop/no-unknown-parameters, anti-slop/no-runtime-typeof */
 
 function symbolIdsInSprite(sprite: string) {
   let ids = new Set<string>()
@@ -553,7 +551,6 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
           let explicitFileName: string | undefined
           if (
             serverFirst &&
-            // oxlint-disable-next-line anti-slop/no-runtime-typeof -- Vite accepts a pattern or a callback.
             (typeof output.assetFileNames !== "string" ||
               !/\[hash(?::\d+)?\]/.test(output.assetFileNames))
           ) {

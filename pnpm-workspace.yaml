@@ -12,6 +12,7 @@ allowBuilds:
 catalog:
   "@arethetypeswrong/cli": "^0.18.5"
   "@changesets/cli": "^3.0.3"
+  "@cloudflare/oxlint-config": "^0.2.0"
   "@manypkg/get-packages": "^3.1.0"
   "@npmcli/package-json": "^8.0.1"
   "@oxlint/plugins": "^1.94.0"
@@ -23,11 +24,11 @@ catalog:
   "glob": "^14.0.2"
   "oxfmt": "^0.79.0"
   "oxlint": "^1.94.0"
-  "oxlint-tsgolint": "^7.0.2007"
   "pkg-pr-new": "^0.0.94"
   "publint": "^0.3.25"
   "svgo": "^4.1.0"
   "tsdown": "^0.23.7"
+  "tsrs": "^7.1.0-beta.tsrs9"
   "typescript": "^7.0.2"
 
 overrides:
