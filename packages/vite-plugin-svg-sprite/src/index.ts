@@ -3,7 +3,7 @@ import * as fs from "node:fs/promises"
 import path from "node:path"
 
 import type { SpriteOptions } from "@mcansh/svg-sprite-assembler"
-import { renderSprite } from "@mcansh/svg-sprite-assembler"
+import { renderSprite, SpriteRenderCache } from "@mcansh/svg-sprite-assembler"
 import * as svgo from "svgo"
 import type { Plugin, ResolvedConfig } from "vite"
 import { normalizePath } from "vite"
@@ -227,6 +227,7 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
   let devIconsByPath = new Map<string, { digest: string; symbolId: string }>()
   let devIcons = new Map<string, { symbolId: string; content: string }>()
   let pendingDevReads = new Map<string, { count: number }>()
+  let devRenderCache = new SpriteRenderCache()
   let devSprite: { body: string; etag: string } | undefined
   // The normalized output options are shared by the hooks for a single output.
   let builds = new WeakMap<object, BuildState>()
@@ -354,7 +355,7 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
     if (!devSprite) {
       let entries = new Map<string, string>()
       for (let icon of devIcons.values()) entries.set(icon.symbolId, icon.content)
-      let body = renderSprite(entries, svgstoreOptions)
+      let body = renderSprite(entries, svgstoreOptions, devRenderCache)
       devSprite = {
         body,
         etag: `"${createHash("sha256").update(body).digest("hex")}"`,

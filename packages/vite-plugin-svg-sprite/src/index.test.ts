@@ -1983,7 +1983,7 @@ test("dev cache handles duplicate IDs and relative unlinks", { timeout: 10_000 }
   assert.equal(first.status, 200)
   assert.match(body, /id="icon-kept"/)
   assert.match(body, /id="icon-gone"/)
-  assert.ok(etag)
+  assert.equal(etag, `"${createHash("sha256").update(body).digest("hex")}"`)
 
   for (let method of ["GET", "HEAD"]) {
     let cached = await fetch(url, { method, headers: { "If-None-Match": `"other", W/${etag}` } })
@@ -1999,8 +1999,9 @@ test("dev cache handles duplicate IDs and relative unlinks", { timeout: 10_000 }
   await server.transformRequest("/other/kept.svg")
   let duplicate = await fetch(url)
   let duplicateEtag = duplicate.headers.get("ETag")
-  assert.ok(duplicateEtag)
-  assert.match(await duplicate.text(), /h1v3/)
+  let duplicateBody = await duplicate.text()
+  assert.equal(duplicateEtag, `"${createHash("sha256").update(duplicateBody).digest("hex")}"`)
+  assert.match(duplicateBody, /h1v3/)
 
   let keptPath = path.join(config.root, "kept.svg")
   await fsp.writeFile(keptPath, svg.replace("h1v1", "h1v2"))
@@ -2011,6 +2012,10 @@ test("dev cache handles duplicate IDs and relative unlinks", { timeout: 10_000 }
   assert.equal(changed.status, 200)
   let changedBody = await changed.text()
   assert.match(changedBody, /h1v2/)
+  assert.equal(
+    changed.headers.get("ETag"),
+    `"${createHash("sha256").update(changedBody).digest("hex")}"`,
+  )
   assert.notEqual(changed.headers.get("ETag"), duplicateEtag)
 
   let removed = new Promise<string>((resolve) => {
@@ -2018,9 +2023,88 @@ test("dev cache handles duplicate IDs and relative unlinks", { timeout: 10_000 }
   })
   await fsp.rm(path.join(config.root, "gone.svg"))
   assert.equal(await removed, "gone.svg")
-  let after = await (await fetch(url)).text()
+  let afterResponse = await fetch(url)
+  let after = await afterResponse.text()
+  assert.equal(
+    afterResponse.headers.get("ETag"),
+    `"${createHash("sha256").update(after).digest("hex")}"`,
+  )
   assert.match(after, /id="icon-kept"/)
   assert.doesNotMatch(after, /id="icon-gone"/)
+})
+
+test("dev sprite optimization sees filters defined in other symbols", async (t) => {
+  let background = svg.replace(
+    /<path.*\/>/,
+    '<svg enable-background="new"><path d="M0 0h1v1z" filter="url(#blend)"/></svg>',
+  )
+  let filter = svg.replace(
+    /<path.*\/>/,
+    '<defs><filter id="blend"><feBlend in2="BackgroundImage"/></filter></defs>',
+  )
+  let { config, cleanup } = await createFixture(t, {
+    "background.svg": background,
+    "filter.svg": filter,
+  })
+  let server = await createServer({
+    ...config,
+    plugins: svgSprite({ svgstoreOptions: { renameDefs: false } }),
+    server: { host: "127.0.0.1", port: 0, watch: null },
+  })
+  cleanup(() => server.close())
+  await server.listen()
+
+  let url = `http://127.0.0.1:${server.config.server.port}/assets/sprite.svg`
+  await server.transformRequest("/background.svg")
+  let first = await (await fetch(url)).text()
+  assert.match(first, /filter="url\(#blend\)"/)
+  assert.doesNotMatch(first, /enable-background=/)
+
+  await server.transformRequest("/filter.svg")
+  let next = await (await fetch(url)).text()
+  assert.match(next, /<filter id="blend"/)
+  assert.match(next, /<svg enable-background="new"><path[^>]*filter="url\(#blend\)"/)
+})
+
+test("dev sprite cache uses the copy attributes in effect for each icon", async (t) => {
+  let { config, cleanup } = await createFixture(t, {
+    "a.svg": svg,
+    "b.svg": svg.replace("<svg ", '<svg data-label="source" '),
+    "c.svg": svg,
+  })
+  let copyAttrs: string[] = []
+  let copyLabel = true
+  let server = await createServer({
+    ...config,
+    plugins: svgSprite({
+      symbolId: "[name]",
+      svgstoreOptions: {
+        copyAttrs,
+        symbolAttrs: {
+          id(previous) {
+            if (copyLabel && previous === "a") copyAttrs.push("data-label")
+            return previous
+          },
+        },
+      },
+    }),
+    server: { host: "127.0.0.1", port: 0, watch: null },
+  })
+  cleanup(() => server.close())
+  await server.listen()
+
+  let url = `http://127.0.0.1:${server.config.server.port}/assets/sprite.svg`
+  await server.transformRequest("/a.svg")
+  await server.transformRequest("/b.svg")
+  let first = await (await fetch(url)).text()
+  assert.match(first, /<symbol\b(?=[^>]*id="b")(?=[^>]*data-label="source")/)
+
+  copyLabel = false
+  copyAttrs.length = 0
+  await server.transformRequest("/c.svg")
+  let next = await (await fetch(url)).text()
+  assert.match(next, /<symbol\b[^>]*id="b"/)
+  assert.doesNotMatch(next, /data-label=/)
 })
 
 test("dev ignores an icon read that started before unlink", { timeout: 10_000 }, async (t) => {
