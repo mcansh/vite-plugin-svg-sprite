@@ -37,8 +37,6 @@ catalog:
   "clsx": "^2.1.1"
   "css-tree": "^3.2.1"
   "fast-check": "^4.11.0"
-  # glob 15 requires Node 20 or 22+, above the Node 18 floor.
-  "glob": "^14.0.7"
   "heroicons": "^2.2.0"
   "isbot": "^5.2.5"
   "lucide-static": "^1.87.0"
