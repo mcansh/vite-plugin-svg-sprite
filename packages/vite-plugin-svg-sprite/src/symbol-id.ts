@@ -17,13 +17,16 @@ export function uniqueHashPrefix(digest: string, others: ReadonlyArray<string>) 
   for (let length = 8; length <= digest.length; length++) {
     let prefix = digest.slice(0, length)
     let collided = false
+
     for (let other of others) {
       if (other !== digest && other.startsWith(prefix)) {
         collided = true
         break
       }
     }
+
     if (!collided) return prefix
   }
+
   return digest
 }

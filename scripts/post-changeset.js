@@ -16,6 +16,7 @@ const packageJsons = fs.globSync("./examples/*/package.json", { cwd: rootDir })
 
 for (let file of packageJsons) {
   let pkg = await PackageJson.load(path.dirname(file))
+
   if (!pkg.content.version) {
     delete pkg.content.version
     await pkg.save()

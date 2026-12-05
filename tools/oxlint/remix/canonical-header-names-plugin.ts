@@ -27,6 +27,7 @@ function canonicalHeaderName(name: string): string {
 
 function isStringLiteral(node: ESTree.Node): node is ESTree.StringLiteral {
   if (node.type !== "Literal" || node.raw == null) return false
+
   return node.raw.startsWith('"') || node.raw.startsWith("'")
 }
 
@@ -112,6 +113,7 @@ function reportHeaderName(
   }
 
   let canonicalName = canonicalHeaderName(name)
+
   if (name === canonicalName) {
     return
   }
@@ -132,6 +134,7 @@ function checkHeadersInitObject(context: Context, node: ESTree.ObjectExpression)
     }
 
     let headerName = getStaticPropertyName(property)
+
     if (headerName == null) {
       continue
     }
@@ -167,6 +170,7 @@ const canonicalHeaderNamesRule = defineRule({
         }
 
         let methodName = node.callee.property.name
+
         if (!headerMethods.has(methodName)) {
           return
         }
@@ -176,6 +180,7 @@ const canonicalHeaderNamesRule = defineRule({
         }
 
         let headerName = node.arguments[0]
+
         if (headerName == null || !isStringLiteral(headerName)) {
           return
         }
@@ -188,6 +193,7 @@ const canonicalHeaderNamesRule = defineRule({
         }
 
         let headersInit = node.arguments[0]
+
         if (headersInit?.type !== "ObjectExpression") {
           return
         }

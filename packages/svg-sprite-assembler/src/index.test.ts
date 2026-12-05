@@ -20,10 +20,12 @@ test("standalone sprites restore missing SVG namespaces after applying root opti
     "<svg ",
     '<svg xmlns:xlink="http://www.w3.org/1999/xlink" ',
   )
+
   for (let namespace of [null, ""]) {
     let sprite = renderSprite([["icon", icon]], {
       svgAttrs: { xmlns: namespace, "xmlns:xlink": namespace },
     })
+
     assert.match(sprite, /xmlns="http:\/\/www\.w3\.org\/2000\/svg"/)
     assert.match(sprite, /xmlns:xlink="http:\/\/www\.w3\.org\/1999\/xlink"/)
   }
@@ -34,6 +36,7 @@ test("mixed styles preserve the default fill without overriding conditional CSS"
     .square { fill:red }
     @media (prefers-color-scheme:dark) { .square { fill:blue } }
   </style><rect class="square" width="20" height="20" style="fill:green"/>`)
+
   let sprite = renderSprite([["icon", icon]], { cleanSymbols: true })
   assert.match(sprite, /<rect [^>]*fill="red"/)
   assert.match(sprite, /@media[^{}]+\{[^{}]+\{fill:blue\}/)
@@ -43,6 +46,7 @@ test("mixed styles preserve the default fill without overriding conditional CSS"
 test("attribute selectors still match rewritten fragment links", () => {
   let icon = spriteIcon(`<style>@supports (fill:red) { [href="#tile"] { fill:red } }</style>
     <defs><rect id="tile" width="20" height="20"/></defs><use href="#tile"/>`)
+
   let output = renderSprite(
     [
       ["left", icon],
@@ -50,6 +54,7 @@ test("attribute selectors still match rewritten fragment links", () => {
     ],
     {},
   )
+
   optimize(output, {
     plugins: [
       {
@@ -58,15 +63,20 @@ test("attribute selectors still match rewritten fragment links", () => {
           let [left, right] = querySelectorAll(root, "use")
           assert.ok(left?.type === "element" && right?.type === "element")
           assert.notEqual(left.attributes.href, right.attributes.href)
+
           let selectors = querySelectorAll(root, "style").flatMap((style) => {
             assert.equal(style.type, "element")
+
             let source = style.children
               .map((child) => (child.type === "text" || child.type === "cdata" ? child.value : ""))
               .join("")
+
             let rule = css.find(css.parse(source), (node) => node.type === "Rule")
             assert.ok(rule?.type === "Rule" && rule.prelude)
+
             return querySelectorAll(root, css.generate(rule.prelude))
           })
+
           assert.deepEqual(selectors, [left, right])
         },
       },
@@ -79,6 +89,7 @@ test("presentation attribute selectors still match when fragment URLs are rewrit
     @supports (fill:red) { [fill="url(#paint)"] { opacity:.25 } [fill="red"] { opacity:.5 } }
   </style><defs><linearGradient id="paint"/></defs>
     <rect fill="url(#paint)" width="20" height="20"/><rect fill="red" width="10" height="10"/>`)
+
   let output = renderSprite([["icon", icon]], {})
   optimize(output, {
     plugins: [
@@ -92,15 +103,19 @@ test("presentation attribute selectors still match when fragment URLs are rewrit
             gradient?.type === "element" && first?.type === "element" && style?.type === "element",
           )
           assert.equal(first.attributes.fill, `url(#${gradient.attributes.id})`)
+
           let source = style.children
             .map((child) => (child.type === "text" || child.type === "cdata" ? child.value : ""))
             .join("")
+
           let matches = css
             .findAll(css.parse(source), (node) => node.type === "Rule")
             .map((node) => {
               assert.ok(node.type === "Rule" && node.prelude)
+
               return querySelectorAll(root, css.generate(node.prelude))
             })
+
           assert.deepEqual(matches, [[first], [second]])
         },
       },
@@ -113,13 +128,16 @@ test("animation names in local variables and fallbacks resolve to the icon's key
     rect { --motion:pulse; --effect:var(--motion,pulse); animation:1s var(--effect) paused both; }
     @keyframes pulse { from,to { fill:red } }
   </style><rect width="20" height="20" style="animation-name:var(--other,pulse)"/>`)
+
   let sprite = renderSprite([["icon", icon]], {})
   let keyframes = sprite.match(/@keyframes ([\w-]+)/)?.[1]
   assert.ok(keyframes)
   assert.match(sprite, /--motion:pulse/)
+
   let seed = Array.from(sprite.matchAll(/(--[\w-]+):([\w-]+)/g)).find(
     (match) => match[2] === keyframes,
   )?.[1]
+
   assert.ok(seed)
   assert.ok(sprite.includes(`var(${seed},var(--motion,${keyframes}))`))
   assert.ok(sprite.includes(`animation-name:var(--other,${keyframes})`))
@@ -128,6 +146,7 @@ test("animation names in local variables and fallbacks resolve to the icon's key
 test("SMIL animation values keep local SVG fragment targets", () => {
   let icon = spriteIcon(`<linearGradient id="paint"><stop stop-color="red"/></linearGradient>
     <rect width="20" height="20"><animate attributeName="fill" values="url(#paint);red;url(#paint)" dur="1s"/></rect>`)
+
   let sprite = renderSprite([["icon", icon]], {})
   let id = sprite.match(/<linearGradient id="([^"]+)"/)?.[1]
   assert.ok(id)
@@ -139,6 +158,7 @@ test("named CSS layers keep each icon's own cascade order", () => {
     spriteIcon(`<style>@layer ${order};
     @layer low { rect { fill:red } } @layer high { rect { fill:blue } }
   </style><rect width="20" height="20"/>`)
+
   let output = renderSprite(
     [
       ["first", layers("low,high")],
@@ -146,13 +166,16 @@ test("named CSS layers keep each icon's own cascade order", () => {
     ],
     {},
   )
+
   let orders = Array.from(output.matchAll(/@layer ([\w-]+),([\w-]+);/g), ([, first, second]) => [
     first,
     second,
   ])
+
   assert.equal(orders.length, 2)
   assert.equal(new Set(orders.flat()).size, 4)
   assert.ok(orders[0]?.[0]?.endsWith("_low") && orders[1]?.[0]?.endsWith("_high"))
+
   for (let [first, second] of orders) {
     assert.ok(output.indexOf(`@layer ${first}{`) < output.indexOf(`@layer ${second}{`))
   }
@@ -162,6 +185,7 @@ test("unstyled icons keep their optimizations alongside styled icons", () => {
   let plain = spriteIcon('<g><rect width="20" height="20" fill="red" fill-opacity="1"/></g>')
   let styled = spriteIcon('<style>rect{fill:blue}</style><rect width="20" height="20"/>')
   let solo = renderSprite([["plain", plain]], {})
+
   let together = renderSprite(
     [
       ["plain", plain],
@@ -169,6 +193,7 @@ test("unstyled icons keep their optimizations alongside styled icons", () => {
     ],
     {},
   )
+
   let symbol = /<symbol id="plain"[^>]*>.*?<\/symbol>/
   assert.ok(solo.match(symbol))
   assert.equal(together.match(symbol)?.[0], solo.match(symbol)?.[0])

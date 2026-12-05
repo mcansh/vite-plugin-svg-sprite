@@ -11,9 +11,12 @@ const ssr: FetchHandler = built
 
 function listenPort() {
   let value = process.env.PORT
+
   if (value == null || value === "") return 4477
   let parsed = Number.parseInt(value, 10)
+
   if (!Number.isFinite(parsed)) return 4477
+
   return parsed
 }
 

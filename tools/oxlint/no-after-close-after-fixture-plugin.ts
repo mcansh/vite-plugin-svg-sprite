@@ -32,12 +32,14 @@ function collectPatternNames(pattern: ESTree.Node, names: Set<string>) {
       for (let element of pattern.elements) {
         if (element) collectPatternNames(element, names)
       }
+
       break
     case "ObjectPattern":
       for (let property of pattern.properties) {
         if (property.type === "RestElement") collectPatternNames(property.argument, names)
         else collectPatternNames(property.value, names)
       }
+
       break
     case "TSParameterProperty":
       collectPatternNames(pattern.parameter, names)
@@ -64,6 +66,7 @@ export const noAfterCloseAfterFixtureRule = defineRule({
 
     function enterFunction(node: FunctionNode) {
       let params = new Set<string>()
+
       for (let param of node.params) collectPatternNames(param, params)
       scopes.push({ params, fixtureContexts: new Set() })
     }
@@ -75,10 +78,14 @@ export const noAfterCloseAfterFixtureRule = defineRule({
     function hasActiveFixture(name: string) {
       for (let index = scopes.length - 1; index >= 0; index--) {
         let scope = scopes[index]
+
         if (!scope) continue
+
         if (scope.fixtureContexts.has(name)) return true
+
         if (scope.params.has(name)) return false
       }
+
       return false
     }
 
@@ -96,7 +103,9 @@ export const noAfterCloseAfterFixtureRule = defineRule({
           node.arguments[0]?.type === "Identifier"
         ) {
           let current = scopes.at(-1)
+
           if (current) current.fixtureContexts.add(node.arguments[0].name)
+
           return
         }
 
@@ -122,7 +131,9 @@ export const noAfterCloseAfterFixtureRule = defineRule({
         ) {
           return
         }
+
         let pending = afterCalls.at(-1)
+
         if (!pending || pending.reported) return
         pending.reported = true
         context.report({

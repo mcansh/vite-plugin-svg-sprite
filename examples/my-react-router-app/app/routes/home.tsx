@@ -18,6 +18,7 @@ const localIcons = import.meta.glob<string>("../assets/sprite-*.svg", {
   eager: true,
   import: "default",
 })
+
 const lazyIcons = import.meta.glob<string>("../assets/lazy/*.svg", { import: "default" })
 
 const localPreviews = [
@@ -34,6 +35,7 @@ type GalleryIcon = {
 
 export async function clientLoader(ctx: Route.ClientLoaderArgs) {
   let server = await ctx.serverLoader()
+
   return {
     ...server,
     heroicon: { name: "Wrench", href: wrenchHeroiconHref, source: "Client loader" },
@@ -92,6 +94,7 @@ function LazyImport() {
 
   async function loadStar() {
     setStar({ status: "loading" })
+
     try {
       let href = await lazyIcons["../assets/lazy/star.svg"]()
       setStar({ status: "loaded", href })
@@ -163,12 +166,15 @@ export default function Home({ loaderData }: Route.ComponentProps) {
     { name: "Bolt", href: boltIconHref, source: "Outline import" },
     { name: "Sparkles", href: sparklesIconHref, source: "Outline import" },
   ]
+
   let lucide = [
     { name: "Eye", href: eyeIconHref, source: "Static import" },
     { name: "House", href: houseIconHref, source: "Static import" },
     loaderData.alarmClock,
   ]
+
   if ("heroicon" in loaderData) heroicons.push(loaderData.heroicon)
+
   if ("lucideIcon" in loaderData) lucide.push(loaderData.lucideIcon)
 
   return (

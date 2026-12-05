@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url"
 registerHooks({
   load(url, context, nextLoad) {
     let path = url.split("?")[0] ?? url
+
     if (!path.startsWith("file:") || !path.endsWith(".svg")) {
       return nextLoad(url, context)
     }
@@ -13,6 +14,7 @@ registerHooks({
     let file = fileURLToPath(path)
     let slash = file.lastIndexOf("/")
     let name = file.slice(slash + 1, file.length - ".svg".length)
+
     return {
       format: "module",
       shortCircuit: true,

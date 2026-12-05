@@ -61,7 +61,9 @@ const root = fileURLToPath(new URL("..", import.meta.url))
 function projectKey(path: string) {
   if (!path.startsWith("file:")) return path
   let key = relative(root, fileURLToPath(path))
+
   if (key.startsWith("..")) return path
+
   return key
 }
 
@@ -82,14 +84,17 @@ export const assets = {
   },
   getPreloads(paths: string | readonly string[]) {
     if (isList(paths)) return resolved.getPreloads(paths.map((path) => projectKey(path)))
+
     return resolved.getPreloads(projectKey(paths))
   },
   getStylesheets(paths: string | readonly string[]) {
     if (isList(paths)) return resolved.getStylesheets(paths.map((path) => projectKey(path)))
+
     return resolved.getStylesheets(projectKey(paths))
   },
   getImportMap(paths: string | readonly string[]) {
     if (isList(paths)) return resolved.getImportMap(paths.map((path) => projectKey(path)))
+
     return resolved.getImportMap(projectKey(paths))
   },
 }
