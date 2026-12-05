@@ -21,7 +21,12 @@ function prefixFromShared(digest: string, shared: number) {
 }
 
 export function uniqueHashPrefix(digest: string, others: readonly string[]) {
-  return uniqueHashPrefixes([digest, ...others])[0] ?? digest
+  let prefix = prefixFromShared(digest, 0)
+  for (let other of others) {
+    if (other === digest || !other.startsWith(prefix)) continue
+    prefix = prefixFromShared(digest, sharedPrefixLength(digest, other))
+  }
+  return prefix
 }
 
 export function uniqueHashPrefixes(digests: readonly string[]) {
