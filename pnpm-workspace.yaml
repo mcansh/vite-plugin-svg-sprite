@@ -57,13 +57,17 @@ catalog:
   "typescript": "^7.0.2"
   "vite": "^8.4.1"
   "vite-plugin-inspect": "^12.1.0"
-  "vite5": "npm:vite@^5.4.21"
-  "vite7": "npm:vite@^7.3.8"
 
 catalogs:
+  # Aliases so the compatibility check can install these beside Vite 6.
+  # tests/compat/check.sh reads node_modules/vite5 and node_modules/vite7.
+  vite5:
+    "vite5": "npm:vite@^5.4.21"
   # Latest Vite 6. The Remix 2 example and the Vite 6 compatibility check both use it.
   vite6:
     "vite": "^6.4.6"
+  vite7:
+    "vite7": "npm:vite@^7.3.8"
   # Exact Node 18.0.0 types. Later 18.x types include APIs the minimum release does not have.
   node18:
     "@types/node": "18.0.0"
@@ -76,6 +80,12 @@ catalogs:
     "typescript": "^5.9.3"
   inspect11:
     "vite-plugin-inspect": "^11.4.1"
+
+# Vite 7's optional @types/node peer starts at 20.19. The compatibility
+# package keeps Node 18.0.0 types for the Node 18 typecheck, which uses Vite 6.
+peerDependencyRules:
+  allowedVersions:
+    "vite@7>@types/node": "18.0.0"
 
 overrides:
   "@mcansh/vite-plugin-svg-sprite": "workspace:"

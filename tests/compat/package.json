@@ -5,7 +5,7 @@
     "@types/node": "catalog:node18",
     "typescript": "catalog:",
     "vite": "catalog:vite6",
-    "vite5": "catalog:",
-    "vite7": "catalog:"
+    "vite5": "catalog:vite5",
+    "vite7": "catalog:vite7"
   }
 }

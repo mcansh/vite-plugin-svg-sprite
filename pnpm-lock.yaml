@@ -315,12 +315,6 @@ catalogs:
     vite-plugin-inspect:
       specifier: ^12.1.0
       version: 12.1.0
-    vite5:
-      specifier: npm:vite@^5.4.21
-      version: 5.4.21
-    vite7:
-      specifier: npm:vite@^7.3.8
-      version: 7.3.8
   inspect11:
     vite-plugin-inspect:
       specifier: ^11.4.1
@@ -346,10 +340,18 @@ catalogs:
     typescript:
       specifier: ^5.9.3
       version: 5.9.3
+  vite5:
+    vite5:
+      specifier: npm:vite@^5.4.21
+      version: 5.4.21
   vite6:
     vite:
       specifier: ^6.4.6
       version: 6.4.6
+  vite7:
+    vite7:
+      specifier: npm:vite@^7.3.8
+      version: 7.3.8
 
 overrides:
   '@mcansh/vite-plugin-svg-sprite': 'workspace:'
@@ -671,10 +673,10 @@ importers:
         specifier: catalog:vite6
         version: 6.4.6(@types/node@18.0.0)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)
       vite5:
-        specifier: 'catalog:'
+        specifier: catalog:vite5
         version: vite@5.4.21(@types/node@18.0.0)(lightningcss@1.33.0)
       vite7:
-        specifier: 'catalog:'
+        specifier: catalog:vite7
         version: vite@7.3.8(@types/node@18.0.0)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)
 
 packages:
