@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@changesets/cli": "catalog:",
+    "@cloudflare/oxlint-config": "catalog:",
     "@manypkg/get-packages": "catalog:",
     "@npmcli/package-json": "catalog:",
     "@oxlint/plugins": "catalog:",
@@ -21,10 +22,7 @@
     "@types/npmcli__package-json": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
-    "pkg-pr-new": "catalog:"
-  },
-  "devDependencies": {
-    "@cloudflare/oxlint-config": "catalog:",
+    "pkg-pr-new": "catalog:",
     "tsrs": "catalog:"
   },
   "devEngines": {
