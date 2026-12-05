@@ -8,7 +8,8 @@
     "changeset:release": "pnpm run build && changeset publish",
     "format": "oxfmt",
     "lint": "oxlint --fix",
-    "test": "pnpm --recursive --filter \"./packages/**\" --filter remix-pitlane run test"
+    "test": "pnpm --recursive --filter \"./packages/**\" --filter remix-pitlane run test",
+    "typecheck": "pnpm --recursive --filter \"./packages/**\" --filter remix-pitlane run typecheck"
   },
   "dependencies": {
     "@changesets/cli": "catalog:",
