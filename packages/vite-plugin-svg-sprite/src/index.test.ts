@@ -17,6 +17,7 @@ import type { InlineConfig, Manifest } from "vite"
 import { build, createBuilder, createLogger, createServer } from "vite"
 
 import { fileOps } from "./file-ops.ts"
+import * as pluginExports from "./index.ts"
 import { svgSprite } from "./index.ts"
 import { symbolDigest, uniqueHashPrefix } from "./symbol-id.ts"
 
@@ -2051,4 +2052,77 @@ test("createFixture runs cleanup hooks in LIFO order before removing the temp ro
 
   assert.deepEqual(events, ["second", "first"])
   await assert.rejects(fsp.access(fixtureRoot), { code: "ENOENT" })
+})
+
+async function findAgentDocs(dir: string): Promise<string[]> {
+  let entries = await fsp.readdir(dir, { withFileTypes: true })
+  let docs: string[] = []
+  for (let entry of entries) {
+    if (
+      entry.name === ".git" ||
+      entry.name === "node_modules" ||
+      entry.name === "dist" ||
+      entry.name === "build"
+    ) {
+      continue
+    }
+    let full = path.join(dir, entry.name)
+    if (entry.isDirectory()) docs.push(...(await findAgentDocs(full)))
+    else if (entry.name === "AGENTS.md") docs.push(full)
+  }
+  return docs
+}
+
+test("AGENTS.md files only reference existing repo paths and live plugin APIs", async () => {
+  assert.equal("createSvgSpritePlugin" in pluginExports, false)
+
+  let repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..")
+  let docs = await findAgentDocs(repoRoot)
+  assert.ok(docs.length > 0)
+
+  let issues: string[] = []
+
+  for (let doc of docs) {
+    let content = await fsp.readFile(doc, "utf8")
+    let relativeDoc = path.relative(repoRoot, doc)
+    if (content.includes("createSvgSpritePlugin")) {
+      issues.push(`${relativeDoc}: mentions removed export createSvgSpritePlugin`)
+    }
+    let withoutFences = content.replace(/```[\s\S]*?```/g, "")
+    for (let match of withoutFences.matchAll(/`([^`\n]+)`/g)) {
+      let token = match[1]
+      if (
+        !token ||
+        /\s/.test(token) ||
+        token.startsWith("-") ||
+        token.startsWith("http://") ||
+        token.startsWith("https://") ||
+        token.startsWith("virtual:") ||
+        token.startsWith("@") ||
+        /[*<>]/.test(token)
+      ) {
+        continue
+      }
+      let looksLikePath =
+        token.includes("/") || /\.(?:md|ts|tsx|js|mjs|cjs|json|yml|yaml|sh)$/.test(token)
+      if (!looksLikePath) continue
+
+      let candidates = [path.resolve(path.dirname(doc), token), path.resolve(repoRoot, token)]
+      let exists = false
+      for (let candidate of candidates) {
+        if (
+          await fsp
+            .access(candidate)
+            .then(() => true)
+            .catch(() => false)
+        ) {
+          exists = true
+          break
+        }
+      }
+      if (!exists) issues.push(`${relativeDoc}: missing path ${token}`)
+    }
+  }
+
+  assert.deepEqual(issues, [])
 })
