@@ -9,8 +9,8 @@ The previous vendored files matched
 This update brings in scope-aware type alias resolution, fixes to the existing
 rules, and three new generic rules. The entry point exports
 `no-array-filter-map`, `no-reduce-accumulator-copy`, and
-`require-readable-spacing`. The root Oxlint config leaves them and the native
-`oxc/no-accumulating-spread` companion disabled. The optional Effect plugin is
+`require-readable-spacing`. The root Oxlint config enables them and the native
+`oxc/no-accumulating-spread` companion as errors. The optional Effect plugin is
 outside this installation. The vendored spacing rule retains its own
 [license](vendor/eslint-stylistic/LICENSE)
 and [provenance](vendor/eslint-stylistic/UPSTREAM.md).
