@@ -175,9 +175,9 @@ test("unstyled icons keep their optimizations alongside styled icons", () => {
   assert.equal(together.match(symbol)?.[0], solo.match(symbol)?.[0])
 })
 
-let symbolId = fc.stringMatching(/^[a-z][a-z0-9]{0,7}$/)
+const symbolId = fc.stringMatching(/^[a-z][a-z0-9]{0,7}$/)
 
-let alwaysCopied = new Set([
+const alwaysCopied = new Set([
   "viewBox",
   "role",
   "style",
