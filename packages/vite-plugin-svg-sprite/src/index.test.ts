@@ -471,19 +471,17 @@ test("an external SVG stays out of its environment's sprite", async (t) => {
   assert.doesNotMatch(sprite, /id="icon-kept"/)
 })
 
-// `builder: {}` makes Vite set `config.builder`. Pitlane sets it and builds the
-// server environment first. React Router 8 sets it and builds the client
-// environment first, so the in-process flag keeps the record. A plain
-// `vite build` leaves `config.builder` unset. Remix v2 does that. It calls
-// `vite.build()` for the client, then again for the server.
-function spriteBuilderConfig(root: string, cacheDir: string): InlineConfig {
-  let output = { entryFileNames: "[name].mjs", assetFileNames: "assets/[name]-[hash][extname]" }
+function spriteBuilderConfig(
+  root: string,
+  cacheDir: string,
+  assetFileNames = "assets/[name]-[hash][extname]",
+): InlineConfig {
+  let output = { entryFileNames: "[name].mjs", assetFileNames }
   return {
     root,
     cacheDir,
     configFile: false,
     logLevel: "silent",
-    builder: {},
     plugins: svgSprite({ symbolId: "icon-[name]" }),
     environments: {
       client: {
@@ -492,7 +490,11 @@ function spriteBuilderConfig(root: string, cacheDir: string): InlineConfig {
           outDir: "dist/client",
           emptyOutDir: true,
           modulePreload: { polyfill: false },
-          rollupOptions: { input: path.join(root, "client.js"), output },
+          rollupOptions: {
+            input: path.join(root, "client.js"),
+            output,
+            preserveEntrySignatures: "strict",
+          },
         },
       },
       ssr: {
@@ -555,7 +557,7 @@ test("a client-first builder reuses the client sprite written in that process", 
     "only.svg": svg.replace('viewBox="0 0 1 1"', 'viewBox="0 0 2 2"'),
   })
   let cacheDir = path.join(config.root, "cache")
-  let builder = await createBuilder(spriteBuilderConfig(config.root, cacheDir))
+  let builder = await createBuilder({ ...spriteBuilderConfig(config.root, cacheDir), builder: {} })
   let { client, ssr } = builder.environments
   assert.ok(client && ssr)
 
@@ -587,6 +589,30 @@ test("a client-first builder reuses the client sprite written in that process", 
   assert.doesNotMatch(await fsp.readFile(clientSprite, "utf8"), /id="icon-only"/)
 })
 
+test("standalone builds with builder options reuse the client sprite record", async (t) => {
+  let { config } = await createFixture(t, {
+    "client.js":
+      'import kept from "./kept.svg"; import browser from "./browser.svg"; console.log(kept, browser);',
+    "server.js": 'import kept from "./kept.svg"; export let href = kept;',
+    "kept.svg": svg,
+    "browser.svg": svg,
+  })
+  let standalone = {
+    ...spriteBuilderConfig(config.root, path.join(config.root, "cache")),
+    builder: {},
+  }
+  await build(standalone)
+  await build({
+    ...standalone,
+    plugins: svgSprite({ symbolId: "icon-[name]" }),
+    build: { ssr: true },
+  })
+
+  let { href, spritePath, sprite } = await readBuilderSprite(config.root)
+  assert.equal(href, `${spritePath}#icon-kept`)
+  assert.match(sprite, /id="icon-browser"/)
+})
+
 test("a server-first builder ignores a client sprite record from an earlier build", async (t) => {
   let { config } = await createFixture(t, {
     "client.js": 'import kept from "./kept.svg"; console.log(kept);',
@@ -615,6 +641,65 @@ test("a server-first builder ignores a client sprite record from an earlier buil
   assert.equal(href.split("#")[1], "icon-kept")
   assert.match(sprite, /viewBox="0 0 3 3"/)
 })
+
+for (let assetFileNames of ["assets/[name]-[hash][extname]", "assets/[name][extname]"]) {
+  test(`a server-first rebuild publishes the SSR sprite with ${assetFileNames}`, async (t) => {
+    let { config } = await createFixture(t, {
+      "client.js": `
+        import kept from "./kept.svg";
+        import browser from "./browser.svg";
+        export let hrefs = [kept, browser];
+      `,
+      "server.js": 'import kept from "./kept.svg"; export let href = kept;',
+      "kept.svg": svg,
+      "browser.svg": svg,
+    })
+    let cacheDir = path.join(config.root, "cache")
+    let appConfig = spriteBuilderConfig(config.root, cacheDir, assetFileNames)
+    let ssrConfig = appConfig.environments?.ssr
+    assert.ok(ssrConfig)
+    // Vite can drop the SSR asset from the server output while its URL still
+    // needs to be served from the client output.
+    appConfig.environments = {
+      ...appConfig.environments,
+      ssr: { ...ssrConfig, build: { ...ssrConfig.build, emitAssets: false } },
+    }
+    let first = await createBuilder(appConfig)
+    assert.ok(first.environments.client && first.environments.ssr)
+    await first.build(first.environments.client)
+    await first.build(first.environments.ssr)
+    let { href: oldHref } = await readBuilderSprite(config.root)
+
+    await fsp.writeFile(
+      path.join(config.root, "kept.svg"),
+      svg.replace('viewBox="0 0 1 1"', 'viewBox="0 0 3 3"'),
+    )
+
+    let second = await createBuilder(appConfig)
+    assert.ok(second.environments.ssr && second.environments.client)
+    await second.build(second.environments.ssr)
+    await second.build(second.environments.client)
+
+    let serverEntry = pathToFileURL(path.join(config.root, "dist/server/server.mjs"))
+    serverEntry.searchParams.set("build", "second")
+    let { href } = await import(serverEntry.href)
+    assert.notEqual(href, oldHref)
+    let [spritePath, symbol] = href.split("#")
+    assert.equal(symbol, "icon-kept")
+    let clientDir = path.join(config.root, "dist/client")
+    let sprite = await fsp.readFile(path.join(clientDir, spritePath), "utf8")
+    assert.match(sprite, /<symbol[^>]+id="icon-kept"[^>]+viewBox="0 0 3 3"/)
+    assert.doesNotMatch(sprite, /id="icon-browser"/)
+
+    let clientEntry = pathToFileURL(path.join(clientDir, "client.mjs"))
+    let { hrefs } = await import(clientEntry.href)
+    let [clientSpritePath, clientSymbol] = hrefs[1].split("#")
+    assert.equal(clientSymbol, "icon-browser")
+    assert.notEqual(clientSpritePath, spritePath)
+    let clientSprite = await fsp.readFile(path.join(clientDir, clientSpritePath), "utf8")
+    assert.match(clientSprite, /id="icon-browser"/)
+  })
+}
 
 test("SSR warns and emits a standalone sprite for invalid client build records", async (t) => {
   let { config, readSprite } = await createFixture(t, {

@@ -35,6 +35,12 @@ async function outputFile(file: string, content: string) {
   await fs.writeFile(file, content)
 }
 
+async function publishServerSprite(outDir: string, fileName: string, source: string) {
+  let target = path.join(outDir, fileName)
+  if ((await fs.readFile(target, "utf8").catch(() => null)) === source) return
+  await outputFile(target, source)
+}
+
 export type Config = Partial<{
   spriteOutputName: string
   symbolId: string
@@ -73,7 +79,7 @@ type BuildState = {
   rewrite: (content: string, chunkFileName: string) => string
 } & (
   | { kind: "client"; sprite: EmittedSprite; symbolIdsByPath: Map<string, string> }
-  | { kind: "server-standalone"; sprite: EmittedSprite }
+  | { kind: "server-standalone"; sprite: EmittedSprite; publish?: string }
   | { kind: "server-reuses-client"; client: ClientBuildRecord }
   | { kind: "server-extends-client"; client: ClientBuildRecord; sprite: EmittedSprite }
 )
@@ -97,6 +103,14 @@ type EnvironmentLike =
       config: { consumer?: string; build: { outDir: string; write: boolean } }
     }
   | undefined
+
+type BuildSession = {
+  inlineConfig: ResolvedConfig["inlineConfig"]
+  environments: Set<string>
+  hasClient: boolean
+  clientOutDir?: string
+  serverSprites: Map<string, Map<string, string>>
+}
 
 export const DEFAULT_COPY_ATTRS = [
   "fill",
@@ -212,7 +226,8 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
   let devSprite: { body: string; etag: string } | undefined
   // The normalized output options are shared by the hooks for a single output.
   let builds = new WeakMap<object, BuildState>()
-  let clientBuiltInProcess = false
+  let initializingBuilds = new WeakMap<ResolvedConfig["inlineConfig"], BuildSession>()
+  let sessions = new WeakMap<object, BuildSession>()
 
   function spriteAssetUrl(base: string, fileName: string) {
     return `${base}${fileName.replace(/^\//, "")}`
@@ -398,6 +413,33 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
         config = resolvedConfig
         if (config.command !== "build") return
 
+        let { createEnvironment } = resolvedConfig.build
+        if (createEnvironment) {
+          // Vite creates all the environments in an app builder before building
+          // any of them. The standalone build API creates just one, even when its
+          // config declares builder options and other environments.
+          let { inlineConfig } = resolvedConfig
+          resolvedConfig.build.createEnvironment = async (name, environmentConfig) => {
+            let session = initializingBuilds.get(inlineConfig)
+            if (!session || session.environments.has(name)) {
+              session = {
+                inlineConfig,
+                environments: new Set(),
+                hasClient: false,
+                serverSprites: new Map(),
+              }
+              initializingBuilds.set(inlineConfig, session)
+            }
+            session.environments.add(name)
+            let environment = await createEnvironment(name, environmentConfig)
+            if (name === "client" && environment.config.consumer === "client") {
+              session.hasClient = true
+            }
+            sessions.set(environment, session)
+            return environment
+          }
+        }
+
         let assetPlugin = config.plugins.find((plugin) => plugin.name === "vite:asset")
         let hook = assetPlugin?.generateBundle
         if (!assetPlugin || !hook) return
@@ -424,11 +466,17 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
 
       async buildStart() {
         if (config.command !== "build") return
+        let session = this.environment && sessions.get(this.environment)
+        if (session && initializingBuilds.get(session.inlineConfig) === session) {
+          initializingBuilds.delete(session.inlineConfig)
+        }
         // a new client build replaces whatever an earlier one recorded
         let { isServer, write } = getBuildTarget(this.environment)
+        if (session && this.environment.name === "client") session.clientOutDir = undefined
         if (!isServer && write) {
           await fs.rm(getClientBuildRecordPath(), { force: true })
         }
+        if (session && isServer) session.serverSprites.delete(this.environment.name)
       },
 
       async transform(_code, id) {
@@ -464,10 +512,9 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
           if (icon) collected.push(icon)
         }
 
-        // `config.builder` is set only for an app builder, which runs every
-        // environment in this Vite process. Pitlane builds the server environment
-        // before the client buildStart that deletes the on-disk record.
-        let mayReuseClient = isServer && (!config.builder || clientBuiltInProcess)
+        let session = this.environment && sessions.get(this.environment)
+        let serverFirst = isServer && session?.hasClient && !session.clientOutDir
+        let mayReuseClient = isServer && !serverFirst
         let client = mayReuseClient ? await readClientBuildRecord() : null
         let clientIds = new Set(client?.symbolIds)
         let clientIdsByPath = new Map(Object.entries(client?.symbolIdsByPath ?? {}))
@@ -511,10 +558,28 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
           }
         } else {
           let source = renderSprite(plan.icons, svgstoreOptions)
+          let explicitFileName: string | undefined
+          if (
+            serverFirst &&
+            // oxlint-disable-next-line anti-slop/no-runtime-typeof -- Vite accepts a pattern or a callback.
+            (typeof output.assetFileNames !== "string" ||
+              !/\[hash(?::\d+)?\]/.test(output.assetFileNames))
+          ) {
+            // A fixed asset filename can refer to different sprites in each
+            // bundle. Give the server sprite its own content-addressed path.
+            let { name, ext } = path.posix.parse(options.spriteOutputName)
+            let hash = createHash("sha256").update(source).digest("hex")
+            explicitFileName = path.posix.join(
+              this.environment.config.build.assetsDir,
+              "svg-sprite-ssr",
+              `${name}-${hash}${ext}`,
+            )
+          }
           let referenceId = this.emitFile({
             type: "asset",
             source,
             name: options.spriteOutputName,
+            fileName: explicitFileName,
           })
           let fileName = this.getFileName(referenceId)
           let sprite = { fileName }
@@ -545,6 +610,7 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
             state = {
               kind: "server-standalone",
               sprite,
+              publish: serverFirst ? source : undefined,
               rewrite: createSpriteUrlRewriter(knownIds, () => fileName, relative),
             }
           }
@@ -579,6 +645,7 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
 
       async writeBundle(output) {
         let { outDir } = getBuildTarget(this.environment)
+        let session = this.environment && sessions.get(this.environment)
         let build = builds.get(output)
         if (!build) {
           this.warn(`no sprite found for ${outDir}, skipping`)
@@ -595,7 +662,29 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
             symbolIdsByPath: Object.fromEntries(build.symbolIdsByPath),
           }
           await outputFile(getClientBuildRecordPath(), `${JSON.stringify(record)}\n`)
-          clientBuiltInProcess = true
+          if (session && this.environment.name === "client") {
+            session.clientOutDir = outDir
+            // Vite may have emptied the public directory while writing the client.
+            for (let sprites of session.serverSprites.values()) {
+              for (let [fileName, source] of sprites) {
+                await publishServerSprite(outDir, fileName, source)
+              }
+            }
+          }
+          return
+        }
+
+        if (build.kind === "server-standalone" && build.publish !== undefined && session) {
+          let sprites = session.serverSprites.get(this.environment.name)
+          if (!sprites) {
+            sprites = new Map()
+            session.serverSprites.set(this.environment.name, sprites)
+          }
+          let { fileName } = build.sprite
+          sprites.set(fileName, build.publish)
+          if (session.clientOutDir) {
+            await publishServerSprite(session.clientOutDir, fileName, build.publish)
+          }
           return
         }
 

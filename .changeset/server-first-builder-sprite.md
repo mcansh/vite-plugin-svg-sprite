@@ -2,4 +2,4 @@
 "@mcansh/vite-plugin-svg-sprite": patch
 ---
 
-Ignore a client sprite record from an earlier build when an app builder runs the server environment before the client. A rebuild then points server sprite URLs at the sprite file the client build emits. React Router builds the client environment first inside the app builder and still reuses the record written in that process.
+Ignore client sprite records from earlier builds when a Vite app builder runs the server environment first. Publish the server sprite in the client output so SSR URLs work even when the server and client import different SVGs. React Router 8 builds the client first and can reuse that build's record. Standalone SSR builds can also reuse a valid client record when the config includes builder options.
