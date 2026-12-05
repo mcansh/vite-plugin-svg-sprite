@@ -31,16 +31,20 @@ function unwrap(expression: ESTree.Expression): ESTree.Expression {
 function isGlobalBoolean(context: Context, expression: ESTree.Expression): boolean {
   if (expression.type !== "Identifier" || expression.name !== "Boolean") return false
   let scope: Scope | null = context.sourceCode.getScope(expression)
+
   while (scope !== null) {
     let variable = scope.set.get("Boolean")
+
     if (variable !== undefined) return variable.defs.length === 0
     scope = scope.upper
   }
+
   return true
 }
 
 function hasSafeFalsyValue(context: Context, expression: ESTree.Expression): boolean {
   let node = unwrap(expression)
+
   switch (node.type) {
     case "Literal":
       return node.value !== 0 && node.value !== 0n
@@ -57,6 +61,7 @@ function hasSafeFalsyValue(context: Context, expression: ESTree.Expression): boo
       return !node.optional && isGlobalBoolean(context, node.callee)
     case "LogicalExpression":
       if (node.operator === "||") return hasSafeFalsyValue(context, node.right)
+
       return hasSafeFalsyValue(context, node.left) && hasSafeFalsyValue(context, node.right)
     case "ConditionalExpression":
       return (
@@ -92,11 +97,14 @@ export const jsxNoLeakedRenderRule = defineRule({
   create(context) {
     function checkCondition(expression: ESTree.Expression): void {
       let node = unwrap(expression)
+
       if (node.type === "LogicalExpression" && node.operator === "&&") {
         checkCondition(node.left)
         checkCondition(node.right)
+
         return
       }
+
       if (hasSafeFalsyValue(context, node)) return
       context.report({
         node: expression,
@@ -114,6 +122,7 @@ export const jsxNoLeakedRenderRule = defineRule({
 
     function checkRendered(expression: ESTree.Expression): void {
       let node = unwrap(expression)
+
       switch (node.type) {
         case "LogicalExpression":
           if (node.operator === "&&") checkCondition(node.left)
@@ -140,9 +149,11 @@ export const jsxNoLeakedRenderRule = defineRule({
           for (let element of node.elements) {
             if (element !== null && element.type !== "SpreadElement") checkRendered(element)
           }
+
           break
         case "SequenceExpression": {
           let last = node.expressions.at(-1)
+
           if (last !== undefined) checkRendered(last)
           break
         }
@@ -152,6 +163,7 @@ export const jsxNoLeakedRenderRule = defineRule({
     return {
       JSXExpressionContainer(node) {
         if (node.expression.type === "JSXEmptyExpression") return
+
         if (
           node.parent.type === "JSXAttribute" &&
           (node.parent.name.type !== "JSXIdentifier" || node.parent.name.name !== "children")

@@ -15,6 +15,7 @@ async function main() {
   await writeFile(entry, 'import icon from "./icon.svg"; console.log(icon);')
 
   let { build } = await import("vite")
+
   let result = await build({
     root: __dirname,
     configFile: false,
@@ -22,6 +23,7 @@ async function main() {
     plugins: svgSprite(),
     build: { write: false, rollupOptions: { input: entry } },
   })
+
   let sprite = result.output.find((file) => file.type === "asset" && file.fileName.endsWith(".svg"))
   assert.ok(sprite, "Vite emitted an SVG sprite")
   let symbolId = `icon-icon-${createHash("sha512").update("icon.svg").digest("hex").slice(0, 8)}`

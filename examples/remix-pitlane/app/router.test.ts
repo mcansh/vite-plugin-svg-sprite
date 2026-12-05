@@ -6,6 +6,7 @@ import "../svg-module.js"
 // The sprite hook has to be registered before the page's `.svg` imports load.
 async function loadRouter() {
   let { router } = await import("./router.tsx")
+
   return router
 }
 

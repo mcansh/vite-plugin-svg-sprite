@@ -5,9 +5,11 @@ const app = run({
   async loadModule(moduleUrl, exportName) {
     let mod = await import(/* @vite-ignore */ moduleUrl)
     let exported = mod[exportName]
+
     if (!(exported instanceof Function)) {
       throw new TypeError(`Expected export '${exportName}' from '${moduleUrl}' to be a function`)
     }
+
     return exported
   },
 })
