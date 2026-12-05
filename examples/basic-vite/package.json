@@ -11,15 +11,15 @@
     "serve": "vite preview"
   },
   "dependencies": {
-    "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react": "catalog:",
+    "react-dom": "catalog:"
   },
   "devDependencies": {
     "@mcansh/vite-plugin-svg-sprite": "workspace:*",
-    "@types/react": "^19.3.0",
-    "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react-swc": "^4.3.3",
-    "vite": "^8.3.8",
-    "vite-plugin-inspect": "^12.1.0"
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react-swc": "catalog:",
+    "vite": "catalog:",
+    "vite-plugin-inspect": "catalog:"
   }
 }

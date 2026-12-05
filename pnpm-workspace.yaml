@@ -12,30 +12,78 @@ allowBuilds:
 
 catalog:
   "@arethetypeswrong/cli": "^0.18.5"
-  "@changesets/cli": "^3.0.3"
+  "@changesets/cli": "^3.1.0"
   "@manypkg/get-packages": "^3.1.0"
   "@npmcli/package-json": "^8.0.1"
-  "@oxlint/plugins": "^1.94.0"
+  "@oxlint/plugins": "^1.96.0"
+  "@react-router/dev": "^8.5.3"
+  "@react-router/node": "^8.5.3"
+  "@react-router/serve": "^8.5.3"
+  "@remix-run/dev": "^2.17.5"
+  "@remix-run/node": "^2.17.5"
+  # 1.0.1 removes dist/lib/register-hooks.js. Node 20 tests load that file.
+  "@remix-run/node-tsx": "1.0.0"
+  "@remix-run/react": "^2.17.5"
+  "@remix-run/serve": "^2.17.5"
+  "@tailwindcss/vite": "^4.3.5"
   "@total-typescript/tsconfig": "^1.0.4"
   "@types/css-tree": "^3.2.0"
-  "@types/node": "^24.19.2"
+  # Match engines.node. Node 26 types describe APIs this toolchain does not run.
+  "@types/node": "^24.19.4"
   "@types/npmcli__package-json": "^4.0.4"
+  "@types/react": "^19.3.3"
+  "@types/react-dom": "^19.3.0"
+  "@vitejs/plugin-react-swc": "^4.3.3"
+  "clsx": "^2.1.1"
   "css-tree": "^3.2.1"
-  "glob": "^14.0.2"
-  "oxfmt": "^0.79.0"
-  "oxlint": "^1.94.0"
-  "oxlint-tsgolint": "^7.0.2007"
-  "pkg-pr-new": "^0.0.94"
+  "fast-check": "^4.11.0"
+  # glob 15 requires Node 20 or 22+, above the Node 18 floor.
+  "glob": "^14.0.7"
+  "heroicons": "^2.2.0"
+  "isbot": "^5.2.5"
+  "lucide-static": "^1.87.0"
+  "oxfmt": "^0.81.0"
+  "oxlint": "^1.96.0"
+  "oxlint-tsgolint": "^7.0.2009"
+  "pitlane": "1.0.0-alpha.2"
+  "pkg-pr-new": "^0.0.95"
   "publint": "^0.3.25"
+  "react": "^19.3.1"
+  "react-dom": "^19.3.1"
+  "react-router": "^8.5.3"
+  "remix": "3.2.0"
   "svgo": "^4.1.0"
-  "tsdown": "^0.23.7"
+  "tailwind-merge": "^3.7.3"
+  "tailwindcss": "^4.3.5"
+  "tsdown": "^0.23.8"
   "typescript": "^7.0.2"
+  "vite": "^8.4.1"
+  "vite-plugin-inspect": "^12.1.0"
+  "vite5": "npm:vite@^5.4.21"
+  "vite7": "npm:vite@^7.3.8"
+
+catalogs:
+  # Latest Vite 6. The Remix 2 example and the Vite 6 compatibility check both use it.
+  vite6:
+    "vite": "^6.4.6"
+  # Exact Node 18.0.0 types. Later 18.x types include APIs the minimum release does not have.
+  node18:
+    "@types/node": "18.0.0"
+  react18:
+    "@types/react": "^18.3.0"
+    "@types/react-dom": "^18.3.0"
+    "react": "^18.3.1"
+    "react-dom": "^18.3.1"
+  typescript5:
+    "typescript": "^5.9.3"
+  inspect11:
+    "vite-plugin-inspect": "^11.4.1"
 
 overrides:
   "@mcansh/vite-plugin-svg-sprite": "workspace:"
 
   # Remix v2 still declares these vulnerable build-tool ranges.
-  "@remix-run/dev>@npmcli/package-json": "^8.0.1"
+  "@remix-run/dev>@npmcli/package-json": "catalog:"
   "@remix-run/dev>@vanilla-extract/integration": "^8.0.11"
   "@remix-run/dev>cacache": "^21.0.2"
   "@remix-run/dev>minimatch": "^11.0.9"
