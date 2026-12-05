@@ -20,6 +20,16 @@ const iconUrlPlaceholder = /__VITE_SVG_SPRITE_([a-f0-9]{128})__/g
 
 const js = String.raw
 
+// The bundler may place a URL placeholder inside any JavaScript string delimiter.
+function escapeStringContent(value: string) {
+  return JSON.stringify(value)
+    .slice(1, -1)
+    .replace(
+      /['`\u007f-\uffff]|\$(?=\{)/g,
+      (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
+    )
+}
+
 async function outputFile(file: string, content: string) {
   await fs.mkdir(path.dirname(file), { recursive: true })
   await fs.writeFile(file, content)
@@ -51,7 +61,6 @@ type SpriteIcon = {
 
 type EmittedSprite = {
   fileName: string
-  source: string
 }
 
 type BuildMode =
@@ -355,8 +364,10 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
       content.replaceAll(placeholder, (url: string, index: number) => {
         let symbolId = readSymbolId(content, index + url.length, knownIds, knownIdLengths)
         let fileName = resolveFileName(symbolId)
-        if (relative) return path.posix.relative(path.posix.dirname(chunkFileName), fileName)
-        return spriteAssetUrl(base, fileName)
+        let spriteUrl = relative
+          ? path.posix.relative(path.posix.dirname(chunkFileName), fileName)
+          : spriteAssetUrl(base, fileName)
+        return escapeStringContent(spriteUrl)
       })
   }
 
@@ -375,8 +386,7 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
         if (id === resolvedVirtualModuleId) {
           let spritePath = JSON.stringify(getSpriteUrlPlaceholder())
           if (usesRelativeSpriteUrl(this.environment)) {
-            // The actual file name is only known in generateBundle. Keep the path in a
-            // variable so Vite leaves it for our chunk-relative rewrite.
+            // Keep the path in a variable so Vite leaves it for our chunk-relative rewrite.
             return js`const spritePath = ${spritePath}; export default new URL(spritePath, import.meta.url).href;`
           }
           return js`export default ${spritePath}`
@@ -385,6 +395,30 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
 
       configResolved(resolvedConfig) {
         config = resolvedConfig
+        if (config.command !== "build") return
+
+        let assetPlugin = config.plugins.find((plugin) => plugin.name === "vite:asset")
+        let hook = assetPlugin?.generateBundle
+        if (!assetPlugin || !hook) return
+
+        let assetHook = "handler" in hook ? hook : { handler: hook }
+        assetPlugin.generateBundle = {
+          ...assetHook,
+          handler(output, bundle, isWrite) {
+            let state = builds.get(output)
+            if (state?.kind === "server-standalone" || state?.kind === "server-extends-client") {
+              let spriteFileName = state.sprite.fileName
+              // Keep the sprite through Vite's SSR asset filtering so it can be served or
+              // copied to the client. The bundler already registered this file in renderStart.
+              bundle = new Proxy(bundle, {
+                deleteProperty(target, fileName) {
+                  return fileName === spriteFileName || Reflect.deleteProperty(target, fileName)
+                },
+              })
+            }
+            return assetHook.handler.call(this, output, bundle, isWrite)
+          },
+        }
       },
 
       async buildStart() {
@@ -478,7 +512,7 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
             name: options.spriteOutputName,
           })
           let fileName = this.getFileName(referenceId)
-          let sprite = { fileName, source }
+          let sprite = { fileName }
           if (plan.kind === "server-extends-client") {
             state = {
               kind: "server-extends-client",
@@ -519,14 +553,7 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
           let fragment = `#${symbolId}`
           let fileName = inClient && client ? client.spriteFileName : defaultFileName
           let url = relative ? fragment : spriteAssetUrl(base, fileName) + fragment
-          // The bundler may place the marker inside any JavaScript string delimiter.
-          let escapedUrl = JSON.stringify(url)
-            .slice(1, -1)
-            .replace(
-              /['`\u007f-\uffff]|\$(?=\{)/g,
-              (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
-            )
-          iconUrls.set(digest, escapedUrl)
+          iconUrls.set(digest, escapeStringContent(url))
         }
         let rewriteSpriteUrl = state.rewrite
         state.rewrite = (content, chunkFileName) =>
@@ -543,16 +570,6 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
         if (!state) this.error("missing sprite state for this output")
         let content = state.rewrite(code, chunk.fileName)
         if (content !== code) return { code: content, map: null }
-      },
-
-      generateBundle(output, bundle) {
-        let state = builds.get(output)
-        if (!state) this.error("missing sprite state for this output")
-        // Vite can drop assets from SSR output. The server sprite is copied to the client.
-        if ("sprite" in state && !bundle[state.sprite.fileName]) {
-          let { fileName, source } = state.sprite
-          this.emitFile({ type: "asset", fileName, source, name: options.spriteOutputName })
-        }
       },
 
       async writeBundle(output) {

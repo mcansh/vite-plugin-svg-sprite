@@ -381,6 +381,66 @@ test("a lazy chunk gets a new filename when its sprite changes", async (t) => {
   assert.match(sprite, /<symbol\b[^>]*id="icon-arrow"/)
 })
 
+test("quoted asset paths work in virtual sprite and icon URLs", async (t) => {
+  let { config } = await createFixture(t, {
+    "entry.js": `
+      import spriteUrl from "virtual:@mcansh/vite-plugin-svg-sprite";
+      import iconUrl from "./kept.svg";
+      export { spriteUrl, iconUrl };
+    `,
+    "kept.svg": svg,
+  })
+  let result = await build({
+    ...config,
+    build: {
+      write: false,
+      rollupOptions: {
+        ...config.build.rollupOptions,
+        preserveEntrySignatures: "strict",
+        output: { assetFileNames: 'maps"icons/[name]-[hash][extname]' },
+      },
+    },
+  })
+  assert.ok("output" in result)
+  let chunk = result.output.find((file) => file.type === "chunk" && file.isEntry)
+  let sprite = result.output.find((file) => file.type === "asset" && file.fileName.endsWith(".svg"))
+  assert.ok(chunk && sprite)
+  assert.match(sprite.fileName, /^maps"icons\/sprite-/)
+  assert.match(String(sprite.source), /<symbol\b[^>]*id="icon-kept"/)
+  let { spriteUrl, iconUrl } = await import(
+    `data:text/javascript,${encodeURIComponent(chunk.code)}`
+  )
+  assert.equal(spriteUrl, `/${sprite.fileName}`)
+  assert.equal(iconUrl, `/${sprite.fileName}#icon-kept`)
+})
+
+test("standalone SSR emits its sprite without a filename conflict", async (t) => {
+  let { config, readSprite } = await createFixture(t, {
+    "entry.js": `export { default as href } from "./kept.svg";`,
+    "kept.svg": svg,
+  })
+  let warnings: string[] = []
+  let customLogger = createLogger("silent")
+  customLogger.warn = (message) => warnings.push(message)
+  await build({
+    ...config,
+    customLogger,
+    plugins: [
+      ...config.plugins,
+      {
+        name: "unrelated-asset",
+        buildStart() {
+          this.emitFile({ type: "asset", fileName: "unrelated.txt", source: "other asset" })
+        },
+      },
+    ],
+    build: { ...config.build, ssr: true },
+  })
+  assert.match(await readSprite(), /<symbol\b[^>]*id="icon-kept"/)
+  await assert.rejects(fsp.access(path.join(config.root, "dist/unrelated.txt")), { code: "ENOENT" })
+  assert.deepEqual(warnings, [])
+})
+
 test("an external SVG stays out of its environment's sprite", async (t) => {
   let { config, readSprite, writeEntry } = await createFixture(t, {
     "kept.svg": svg,

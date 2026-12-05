@@ -138,6 +138,7 @@ In production, changes to a hashed sprite also update the hashes of the JavaScri
 ## Preload the sprite
 
 `virtual:@mcansh/vite-plugin-svg-sprite` exports the sprite URL with no symbol id.
+Vite's `assetFileNames` pattern can put the sprite in a directory whose name contains quotes. The virtual module and SVG imports preserve those characters in the URL.
 
 ```tsx
 import spriteUrl from "virtual:@mcansh/vite-plugin-svg-sprite"
