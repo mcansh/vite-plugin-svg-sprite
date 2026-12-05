@@ -477,6 +477,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.2
+      fast-check:
+        specifier: ^4.11.0
+        version: 4.11.0
       publint:
         specifier: 'catalog:'
         version: 0.3.25

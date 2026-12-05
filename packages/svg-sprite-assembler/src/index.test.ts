@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import * as css from "css-tree"
+import fc from "fast-check"
 import { optimize, querySelectorAll } from "svgo"
 
 import { renderSprite } from "./index.ts"
@@ -172,4 +173,65 @@ test("unstyled icons keep their optimizations alongside styled icons", () => {
   let symbol = /<symbol id="plain"[^>]*>.*?<\/symbol>/
   assert.ok(solo.match(symbol))
   assert.equal(together.match(symbol)?.[0], solo.match(symbol)?.[0])
+})
+
+const symbolId = fc.stringMatching(/^[a-z][a-z0-9]{0,7}$/)
+
+const alwaysCopied = new Set([
+  "viewBox",
+  "role",
+  "style",
+  "aria-activedescendant",
+  "aria-controls",
+  "aria-describedby",
+  "aria-details",
+  "aria-errormessage",
+  "aria-flowto",
+  "aria-labelledby",
+  "aria-owns",
+])
+
+function propertyIcon(extra = "") {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8" ${extra}><path d="M0 0h1"/></svg>`
+}
+
+test("renderSprite output does not depend on input order", () => {
+  fc.assert(
+    fc.property(fc.uniqueArray(symbolId, { minLength: 1, maxLength: 12 }), (ids) => {
+      let entries = ids.map(
+        (id, index) =>
+          [id, propertyIcon(`fill="#${(index + 1).toString(16).padStart(3, "0")}"`)] as const,
+      )
+      assert.equal(renderSprite([...entries].reverse()), renderSprite(entries))
+    }),
+    { numRuns: 50 },
+  )
+})
+
+test("renderSprite keeps each input symbol id once", () => {
+  fc.assert(
+    fc.property(fc.uniqueArray(symbolId, { minLength: 1, maxLength: 12 }), (ids) => {
+      let sprite = renderSprite(ids.map((id) => [id, propertyIcon()] as const))
+      for (let id of ids) assert.equal(sprite.split(`id="${id}"`).length - 1, 1, id)
+    }),
+    { numRuns: 40 },
+  )
+})
+
+test("copyAttrs copies fill onto the symbol and leaves other attributes off it", () => {
+  fc.assert(
+    fc.property(fc.stringMatching(/^[a-z][a-z0-9-]{0,8}$/), (name) => {
+      fc.pre(
+        !alwaysCopied.has(name) && name !== "id" && name !== "fill" && !name.startsWith("xmlns"),
+      )
+      let sprite = renderSprite([["icon", propertyIcon(`fill="#123" ${name}="kept"`)]], {
+        copyAttrs: ["fill"],
+      })
+      let start = sprite.indexOf("<symbol")
+      let open = sprite.slice(start, sprite.indexOf(">", start))
+      assert.match(open, /fill="#123"/)
+      assert.doesNotMatch(open, new RegExp(String.raw`(?:^|\s)${name}=`))
+    }),
+    { numRuns: 30 },
+  )
 })
