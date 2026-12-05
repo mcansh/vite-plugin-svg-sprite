@@ -22,6 +22,13 @@ function testManifest() {
             dynamicImports: [],
             stylesheets: ["test-global.css"],
           },
+          lazyStar: {
+            file: "test-lazy-star.js",
+            modules: ["app/actions/public/lazy-star.tsx"],
+            imports: [],
+            dynamicImports: [],
+            stylesheets: [],
+          },
           plus: {
             file: "test-plus.js",
             modules: ["app/actions/public/plus-button.tsx"],
@@ -32,6 +39,7 @@ function testManifest() {
         },
         entries: {
           "app/actions/public/entry.ts": "entry",
+          "app/actions/public/lazy-star.tsx": "lazyStar",
           "app/actions/public/plus-button.tsx": "plus",
         },
         assets: { "app/actions/public/global.css": "test-global.css" },
@@ -41,7 +49,7 @@ function testManifest() {
         chunks: {
           server: {
             file: "ssr.js",
-            modules: ["app/entry.server.tsx"],
+            modules: ["app/entry.server.ts"],
             imports: [],
             dynamicImports: [],
             stylesheets: [],

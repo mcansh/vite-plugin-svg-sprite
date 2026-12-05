@@ -1,5 +1,5 @@
 import type { Handle } from "remix/component"
-import { clientEntry, css, on } from "remix/component"
+import { clientEntry, on } from "remix/component"
 
 import plusHref from "../icons/plus.svg"
 import starHref from "../icons/star.svg"
@@ -10,75 +10,44 @@ function randomHex() {
   return `#${hex}`
 }
 
-const icon = css({ height: "2rem", width: "2rem" })
-
-const visuallyHidden = css({
-  position: "absolute",
-  width: "1px",
-  height: "1px",
-  padding: 0,
-  margin: "-1px",
-  overflow: "hidden",
-  clip: "rect(0, 0, 0, 0)",
-  clipPath: "inset(50%)",
-  whiteSpace: "nowrap",
-  border: 0,
-})
-
 export const PlusButton = clientEntry(import.meta.url, function PlusButton(handle: Handle) {
-  let colors: Array<string> = []
+  let stars: Array<{ id: number; color: string }> = []
+  let nextId = 0
 
   return () => (
     <>
-      <div mix={css({ display: "flex", gap: "1.5rem", flexWrap: "wrap" })}>
-        {colors.map((color, index) => (
+      <button
+        class="primary-button"
+        type="button"
+        mix={on("click", () => {
+          stars = [...stars, { id: nextId++, color: randomHex() }]
+          handle.update()
+        })}
+      >
+        <svg aria-hidden="true" width={18} height={18}>
+          <use href={plusHref} />
+        </svg>
+        Add a star
+      </button>
+
+      <div class="star-list">
+        {stars.map(({ id, color }) => (
           <button
-            key={color}
+            key={id}
+            class="star-button"
             type="button"
-            mix={[
-              css({
-                all: "unset",
-                "&:focus-visible": {
-                  outline: "2px solid currentColor",
-                  outlineOffset: "2px",
-                },
-              }),
-              on("click", () => {
-                colors = colors.toSpliced(index, 1)
-                handle.update()
-              }),
-            ]}
+            aria-label="Remove star"
+            mix={on("click", () => {
+              stars = stars.filter((star) => star.id !== id)
+              handle.update()
+            })}
           >
-            <span mix={visuallyHidden}>remove</span>
-            <svg aria-hidden="true" mix={[icon, css({ flexShrink: 0, color })]}>
+            <svg aria-hidden="true" width={26} height={26} style={{ color }}>
               <use href={starHref} />
             </svg>
           </button>
         ))}
       </div>
-
-      <button
-        type="button"
-        mix={[
-          on("click", () => {
-            function addColor() {
-              let length = colors.length
-              colors.push(randomHex())
-              if (length === colors.length) {
-                addColor()
-              }
-            }
-            addColor()
-            handle.update()
-          }),
-          css({ display: "flex", justifyContent: "center", alignItems: "center" }),
-        ]}
-      >
-        <svg aria-hidden="true" mix={icon}>
-          <use href={plusHref} />
-        </svg>
-        Add
-      </button>
     </>
   )
 })

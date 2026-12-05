@@ -12,7 +12,11 @@ export function Document(handle: Handle<{ children?: RemixNode }>) {
         <head>
           <meta charSet="utf-8" />
           <meta name="viewport" content="width=device-width, initial-scale=1" />
-          <title>Remix 3 sprite</title>
+          <title>SVG Sprite Gallery</title>
+          <meta
+            name="description"
+            content="A Remix 3 demo of SVG sprites, style isolation, and lazy imports in Vite."
+          />
           <link rel="icon" href="/favicon.ico" />
           <link rel="stylesheet" href={stylesheetHref} />
           <ImportMap value={scriptEntry.importMap} />

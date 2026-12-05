@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
-import { readFile } from "node:fs/promises"
+import { readdir, readFile } from "node:fs/promises"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
 
@@ -25,14 +25,30 @@ test("the Vercel build serves SSR and packages the assets it references", async 
   const response = await handler.fetch(new Request("https://example.test/"), {})
   assert.equal(response.status, 200)
   const html = await response.text()
-  assert.match(html, /<h1>SVG sprite<\/h1>/)
+  assert.match(html, /<h1>SVG Sprite Gallery<\/h1>/)
+  assert.match(html, /Load star icon/)
 
   const staticDir = new URL("static/", output)
   const icons = [...html.matchAll(/<use href="\/([^"#]+\.svg)#([^"]+)"/g)]
-  assert.deepEqual(
-    icons.map(([, , symbol]) => symbol.split("-")[1]),
-    ["star", "plus"],
+  const clock = icons.find(([, , symbol]) => symbol.startsWith("icon-alarm-clock-"))
+  assert.ok(clock)
+  const linkedSprite = html.match(/<a href="\/([^"]+\.svg)" class="sprite-link"/)?.[1]
+  assert.ok(linkedSprite)
+  const gallerySprite = await readFile(new URL(linkedSprite, staticDir), "utf8")
+  for (const icon of ["sprite-sunrise", "sprite-twilight", "beaker", "eye", "alarm-clock"]) {
+    assert.ok(gallerySprite.includes(`id="icon-${icon}-`), `gallery sprite is missing ${icon}`)
+  }
+  assert.equal(icons.filter(([, , symbol]) => symbol.startsWith("icon-wrench-")).length, 2)
+
+  const assetsDir = new URL("assets/", staticDir)
+  const sprites = (await readdir(assetsDir)).filter((file) => /^sprite-[^.]+\.svg$/.test(file))
+  const contents = await Promise.all(
+    sprites.map((file) => readFile(new URL(file, assetsDir), "utf8")),
   )
+  const clientSprite = contents.find(
+    (sprite) => sprite.includes('id="icon-plus-') && !sprite.includes(`id="${clock[2]}"`),
+  )
+  assert.ok(clientSprite, "client sprite must contain the plus without the server-only clock")
   for (const [, path, symbol] of icons) {
     const sprite = await readFile(new URL(path, staticDir), "utf8")
     assert.ok(sprite.includes(`<symbol id="${symbol}"`), `${path} is missing ${symbol}`)

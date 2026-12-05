@@ -112,7 +112,7 @@ overrides:
 patchedDependencies:
   # The minimatch override above gives Remix v2 minimatch 11, whose CJS export has no makeRe.
   # This patch switches flat-routes ignore matching to new Minimatch(...).match(...).
-  # Drop it with the override or the examples/remix app.
+  # Drop it with the override or the examples/remix-v2 app.
   "@remix-run/dev@2.17.5": patches/@remix-run__dev@2.17.5.patch
 
 update:

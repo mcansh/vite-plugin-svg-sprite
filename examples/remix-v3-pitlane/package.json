@@ -22,6 +22,8 @@
   "devDependencies": {
     "@mcansh/vite-plugin-svg-sprite": "workspace:*",
     "@types/node": "catalog:",
+    "heroicons": "catalog:",
+    "lucide-static": "catalog:",
     "nitro": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
