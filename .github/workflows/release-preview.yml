@@ -35,8 +35,8 @@ jobs:
       - name: Build packages and examples
         run: pnpm run build
 
-      - name: Type-check the Remix Pitlane example
-        run: pnpm --filter remix-pitlane typecheck
+      - name: Type-check workspace packages and Remix Pitlane example
+        run: pnpm run typecheck
 
       - name: Publish preview
         if: >-

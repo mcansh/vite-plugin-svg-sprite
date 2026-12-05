@@ -50,6 +50,7 @@
     "build": "tsdown",
     "dev": "tsc --watch",
     "test": "node --conditions=sprite-source --import ./register-node-tsx.js --test src/index.test.ts",
+    "typecheck": "tsc --noEmit",
     "prepublishOnly": "npm run build"
   },
   "dependencies": {

@@ -52,6 +52,7 @@
     "build": "tsdown",
     "dev": "tsc --watch",
     "test": "node --test src/index.test.ts",
+    "typecheck": "tsc --noEmit",
     "prepublishOnly": "npm run build"
   },
   "dependencies": {

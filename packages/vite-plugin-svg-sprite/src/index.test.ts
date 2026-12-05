@@ -376,6 +376,7 @@ test("a lazy chunk gets a new filename when its sprite changes", async (t) => {
   assert.notEqual(second.chunk, first.chunk, "the old lazy module can remain cached")
   assert.notEqual(second.href, first.href)
   let [spriteFile, symbol] = second.href.slice(1).split("#")
+  assert.ok(spriteFile)
   let sprite = await fsp.readFile(path.join(dist, spriteFile), "utf8")
   assert.equal(symbol, "icon-arrow")
   assert.match(sprite, /<symbol\b[^>]*id="icon-arrow"/)
@@ -404,7 +405,7 @@ test("quoted asset paths work in virtual sprite and icon URLs", async (t) => {
   assert.ok("output" in result)
   let chunk = result.output.find((file) => file.type === "chunk" && file.isEntry)
   let sprite = result.output.find((file) => file.type === "asset" && file.fileName.endsWith(".svg"))
-  assert.ok(chunk && sprite)
+  assert.ok(chunk?.type === "chunk" && sprite?.type === "asset")
   assert.match(sprite.fileName, /^maps"icons\/sprite-/)
   assert.match(String(sprite.source), /<symbol\b[^>]*id="icon-kept"/)
   let { spriteUrl, iconUrl } = await import(
