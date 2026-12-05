@@ -212,6 +212,7 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
   let devSprite: { body: string; etag: string } | undefined
   // The normalized output options are shared by the hooks for a single output.
   let builds = new WeakMap<object, BuildState>()
+  let clientBuiltInProcess = false
 
   function spriteAssetUrl(base: string, fileName: string) {
     return `${base}${fileName.replace(/^\//, "")}`
@@ -463,7 +464,11 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
           if (icon) collected.push(icon)
         }
 
-        let client = isServer ? await readClientBuildRecord() : null
+        // `config.builder` is set only for an app builder, which runs every
+        // environment in this Vite process. Pitlane builds the server environment
+        // before the client buildStart that deletes the on-disk record.
+        let mayReuseClient = isServer && (!config.builder || clientBuiltInProcess)
+        let client = mayReuseClient ? await readClientBuildRecord() : null
         let clientIds = new Set(client?.symbolIds)
         let clientIdsByPath = new Map(Object.entries(client?.symbolIdsByPath ?? {}))
         let clientOwners = new Map(Array.from(clientIdsByPath, ([file, id]) => [id, file]))
@@ -590,6 +595,7 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
             symbolIdsByPath: Object.fromEntries(build.symbolIdsByPath),
           }
           await outputFile(getClientBuildRecordPath(), `${JSON.stringify(record)}\n`)
+          clientBuiltInProcess = true
           return
         }
 
