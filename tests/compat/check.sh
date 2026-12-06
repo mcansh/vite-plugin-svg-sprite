@@ -8,8 +8,6 @@ node_version="${1:?Expected a Node version}"
 vite_major="${2:?Expected a Vite major}"
 
 case "$vite_major" in
-  5) vite_dir="$compat_dir/node_modules/vite5" ;;
-  6) vite_dir="$compat_dir/node_modules/vite" ;;
   7) vite_dir="$compat_dir/node_modules/vite7" ;;
   8) vite_dir="$plugin_dir/node_modules/vite" ;;
   *) echo "Unsupported Vite major: $vite_major" >&2; exit 1 ;;

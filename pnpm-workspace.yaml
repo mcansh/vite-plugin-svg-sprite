@@ -27,12 +27,6 @@ catalog:
   "@react-router/dev": "^8.5.3"
   "@react-router/node": "^8.5.3"
   "@react-router/serve": "^8.5.3"
-  "@remix-run/dev": "^2.17.5"
-  "@remix-run/node": "^2.17.5"
-  # 1.0.1 removes dist/lib/register-hooks.js. Node 20 tests load that file.
-  "@remix-run/node-tsx": "1.0.0"
-  "@remix-run/react": "^2.17.5"
-  "@remix-run/serve": "^2.17.5"
   "@sdxc/markdown": "2026.12.4"
   "@sdxc/result": "2026.10.13"
   "@sdxc/seo": "2026.11.29"
@@ -78,55 +72,14 @@ catalogs:
   docs:
     "pitlane": "1.0.0-alpha.3"
     "remix": "3.2.0"
-  # Aliases so the compatibility check can install these beside Vite 6.
-  # tests/compat/check.sh reads node_modules/vite5 and node_modules/vite7.
-  vite5:
-    "vite5": "npm:vite@^5.4.21"
-  # Latest Vite 6. The Remix 2 example and the Vite 6 compatibility check both use it.
-  vite6:
-    "vite": "^6.4.6"
+  # Check the oldest supported Vite major against the Node.js runtime floor.
   vite7:
     "vite7": "npm:vite@^7.3.8"
-  # Exact Node 18.0.0 types. Later 18.x types include APIs the minimum release does not have.
-  node18:
-    "@types/node": "18.0.0"
-  react18:
-    "@types/react": "^18.3.0"
-    "@types/react-dom": "^18.3.0"
-    "react": "^18.3.1"
-    "react-dom": "^18.3.1"
-  typescript5:
-    "typescript": "^5.9.3"
-  inspect11:
-    "vite-plugin-inspect": "^11.4.1"
-
-# Vite 7's optional @types/node peer starts at 20.19. The compatibility
-# package keeps Node 18.0.0 types for the Node 18 typecheck, which uses Vite 6.
-peerDependencyRules:
-  allowedVersions:
-    "vite@7>@types/node": "18.0.0"
+  node22:
+    "@types/node": "22.12.0"
 
 overrides:
   "@mcansh/vite-plugin-svg-sprite": "workspace:"
-
-  # Remix v2 still declares these vulnerable build-tool ranges.
-  "@remix-run/dev>@npmcli/package-json": "catalog:"
-  "@remix-run/dev>@vanilla-extract/integration": "^8.0.11"
-  "@remix-run/dev>cacache": "^21.0.2"
-  "@remix-run/dev>minimatch": "^11.0.10"
-  "@remix-run/dev>remark-mdx-frontmatter": "^6.0.0"
-  "esbuild@<0.25.0": "^0.25.12"
-
-  # Keep the Remix v2 router packages aligned with the v6 security backport.
-  "@remix-run/router@1.23.3": "1.23.4"
-  "react-router@6.30.4": "6.30.6"
-  "react-router-dom@6.30.4": "6.30.6"
-
-patchedDependencies:
-  # The minimatch override above gives Remix v2 minimatch 11, whose CJS export has no makeRe.
-  # This patch switches flat-routes ignore matching to new Minimatch(...).match(...).
-  # Drop it with the override or the examples/remix-v2 app.
-  "@remix-run/dev@2.17.5": patches/@remix-run__dev@2.17.5.patch
 
 update:
   changeset: true

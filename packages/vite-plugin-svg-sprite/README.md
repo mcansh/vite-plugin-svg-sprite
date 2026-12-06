@@ -170,9 +170,9 @@ You can also add a reference to a declaration file included in your app's TypeSc
 /// <reference types="@mcansh/vite-plugin-svg-sprite/client" />
 ```
 
-## Supported Vite versions
+## Node.js and Vite requirements
 
-The peer dependency accepts Vite 5, Vite 6, Vite 7, or Vite 8, including prereleases of those majors. The declared range is `^5.0.0-0 || ^6.0.0-0 || ^7.0.0-0 || ^8.0.0-0`.
+The plugin requires Node.js 22.12.0 or newer and supports Vite 7 and 8, including prereleases of those majors. The Vite peer range is `^7.0.0-0 || ^8.0.0-0`.
 
 ## Server rendering
 
@@ -180,7 +180,7 @@ React Router and Remix build the client before the server. The client build writ
 
 An app builder that builds the server environment before the client ignores client records from earlier builds. The server bundle uses a sprite made from its current SVG imports. The client build publishes that sprite in its output directory, alongside its own sprite when the two differ. When the server asset naming pattern has no content hash or is a function, the plugin gives the server sprite a content-hashed path under `<assetsDir>/svg-sprite-ssr/`.
 
-An app builder that builds the client first, such as React Router 8, can reuse the record from that build. Remix v2 uses separate `vite.build()` calls for the client and server. Standalone Vite SSR builds can reuse a valid record from an earlier standalone client build, including when the config includes `builder` options.
+An app builder that builds the client first, such as React Router 8, can reuse the record from that build. Standalone Vite SSR builds can reuse a valid record from an earlier standalone client build, including when the config includes `builder` options.
 
 The record stores the project root, the client output directory, the emitted sprite file name, and the symbol ids with their source paths. Older records without source paths still match icons by symbol id.
 
@@ -195,7 +195,7 @@ The plugin uses the record only when the JSON has the expected fields, the root 
 
 `examples/remix-v3-pitlane` is a Node app on Remix 3.4.0, Vite 8, and Pitlane `1.0.0-alpha.4`. Nitro runs the Remix fetch handler and packages it for Vercel. The sprite plugin turns SVG imports into sprite `<use href>` URLs in server-rendered HTML and client components. See `examples/remix-v3-pitlane/README.md`.
 
-The other apps under `examples/` are a Vite app, a React Router app, and a Remix 2 app.
+The other apps under `examples/` are a Vite app and a React Router app.
 
 ## Security
 

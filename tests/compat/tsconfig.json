@@ -7,7 +7,7 @@
     "typeRoots": ["./node_modules/@types"],
     "types": ["node"],
     "paths": {
-      "vite": ["./node_modules/vite"]
+      "vite": ["./node_modules/vite7"]
     }
   },
   "files": ["../../packages/vite-plugin-svg-sprite/src/index.ts"],

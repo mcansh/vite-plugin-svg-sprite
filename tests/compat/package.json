@@ -2,10 +2,8 @@
   "name": "svg-sprite-compat-check",
   "private": true,
   "devDependencies": {
-    "@types/node": "catalog:node18",
+    "@types/node": "catalog:node22",
     "typescript": "catalog:",
-    "vite": "catalog:vite6",
-    "vite5": "catalog:vite5",
     "vite7": "catalog:vite7"
   }
 }

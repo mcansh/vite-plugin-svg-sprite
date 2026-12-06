@@ -51,7 +51,7 @@
   "scripts": {
     "build": "tsdown",
     "dev": "tsc --watch",
-    "test": "node --conditions=sprite-source --import ./register-node-tsx.js --test src/index.test.ts",
+    "test": "node --experimental-strip-types --conditions=sprite-source --test src/index.test.ts",
     "typecheck": "tsc --noEmit",
     "prepublishOnly": "npm run build"
   },
@@ -63,7 +63,6 @@
   "devDependencies": {
     "@arethetypeswrong/cli": "catalog:",
     "@mcansh/svg-sprite-assembler": "workspace:*",
-    "@remix-run/node-tsx": "catalog:",
     "@total-typescript/tsconfig": "catalog:",
     "@types/css-tree": "catalog:",
     "@types/node": "catalog:",
@@ -74,9 +73,9 @@
     "vite": "catalog:"
   },
   "peerDependencies": {
-    "vite": "^5.0.0-0 || ^6.0.0-0 || ^7.0.0-0 || ^8.0.0-0"
+    "vite": "^7.0.0-0 || ^8.0.0-0"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=22.12.0"
   }
 }

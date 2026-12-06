@@ -4,7 +4,7 @@
 
 ## Install and configure
 
-In an existing Vite 5–8 project, install the plugin as a development dependency.
+With Node.js 22.12.0 or newer and Vite 7 or 8, install the plugin as a development dependency.
 
 ```sh
 npm install -D @mcansh/vite-plugin-svg-sprite
@@ -51,5 +51,5 @@ If the icon is blank, check whether the sprite request returns SVG and contains 
 
 - [Vite](https://github.com/mcansh/vite-plugin-svg-sprite/tree/dev/examples/vite) shows a client-rendered app.
 - [React Router](https://github.com/mcansh/vite-plugin-svg-sprite/tree/dev/examples/react-router) shows server and client loader imports.
-- [Remix 2](https://github.com/mcansh/vite-plugin-svg-sprite/tree/dev/examples/remix-v2) and [Remix 3 with Pitlane](https://github.com/mcansh/vite-plugin-svg-sprite/tree/dev/examples/remix-v3-pitlane) show server rendering.
+- [Remix 3 with Pitlane](https://github.com/mcansh/vite-plugin-svg-sprite/tree/dev/examples/remix-v3-pitlane) shows server rendering.
 - [Plugin reference](https://github.com/mcansh/vite-plugin-svg-sprite/blob/dev/packages/vite-plugin-svg-sprite/README.md) covers options, glob imports, and the virtual sprite URL for preloading. Add `@mcansh/vite-plugin-svg-sprite/client` to your TypeScript types when you use the virtual module.

@@ -2040,7 +2040,6 @@ test("en_US and sv_SE builds produce the same sprite", async (t) => {
   await writeProject(root)
   let script = path.join(root, "run-build.mjs")
   let plugin = fileURLToPath(new URL("./index.ts", import.meta.url))
-  let register = fileURLToPath(new URL("../register-node-tsx.js", import.meta.url))
   await fsp.writeFile(
     script,
     `
@@ -2066,7 +2065,7 @@ test("en_US and sv_SE builds produce the same sprite", async (t) => {
   async function spriteFor(locale: string) {
     let result = spawnSync(
       process.execPath,
-      ["--conditions=sprite-source", "--import", register, script],
+      ["--experimental-strip-types", "--conditions=sprite-source", script],
       {
         env: { ...process.env, LC_ALL: locale, LANG: locale },
         encoding: "utf8",

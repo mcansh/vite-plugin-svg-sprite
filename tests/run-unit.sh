@@ -17,7 +17,6 @@ case "$("$node_binary" --version)" in
 esac
 
 # Run from the repository root so LCOV paths match the paths in Git.
-# Node 20's test runner needs the TypeScript loader and explicit test paths.
-exec "$node_binary" --conditions=sprite-source \
-  --import ./packages/vite-plugin-svg-sprite/register-node-tsx.js --test "$@" \
+# Node 22.12 needs the flag to strip TypeScript types.
+exec "$node_binary" --experimental-strip-types --conditions=sprite-source --test "$@" \
   packages/vite-plugin-svg-sprite/src/index.test.ts packages/svg-sprite-assembler/src/index.test.ts

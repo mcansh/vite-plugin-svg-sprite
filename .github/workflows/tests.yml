@@ -52,15 +52,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Vite 6 uses fs/promises.constants, which Node added in 18.4.
-          - node: "18.0.0"
-            vite: "5"
-          - node: "18.20.8"
-            vite: "6"
-          # 22.14.0 is not 20, 22, or 24, so this lane runs the Vite 7 smoke only.
-          - node: "22.14.0"
+          - node: "22.12.0"
             vite: "7"
-          - node: "20"
+          - node: "22.12.0"
             vite: "8"
           - node: "22"
             vite: "8"
@@ -78,14 +72,12 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --strict-peer-dependencies
 
-      - name: Type-check against Node 18
-        if: matrix.node == '18.0.0'
+      - name: Type-check against Node 22.12 and Vite 7
+        if: matrix.vite == '7'
         run: pnpm --dir tests/compat exec tsc --project tsconfig.json
 
-      # Vite 8 needs Node 20.19 or newer, so the Node 18 jobs skip these tests.
-      # The matrix Node runs them. setup-toolchain's Node is always 24.
-      - name: Run unit tests
-        if: matrix.node == '20' || matrix.node == '22'
+      - name: Run unit tests on the minimum Node version
+        if: matrix.node == '22.12.0' && matrix.vite == '8'
         run: bash tests/run-unit.sh "${{ matrix.node }}"
 
       - name: Run unit tests with coverage
