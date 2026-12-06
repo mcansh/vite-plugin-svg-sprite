@@ -20,11 +20,13 @@ export const IGNORE_PATTERNS = [
   "pnpm-workspace.yaml",
   "**/build/**",
   "**/dist/**",
+  "tools/oxlint/readable-spacing/vendor/**",
 ] as const satisfies OxlintConfig["ignorePatterns"]
 
 export default defineConfig({
   extends: [cloudflare],
   env: cloudflare.env,
+  jsPlugins: [...cloudflare.jsPlugins, "./tools/oxlint/readable-spacing/index.ts"],
   ignorePatterns: IGNORE_PATTERNS,
   options: {
     typeAware: true,
@@ -40,6 +42,8 @@ export default defineConfig({
     },
   },
   rules: {
+    "readable-spacing/require-readable-spacing": "error",
+
     // The local rule prefers let inside functions and const at module scope.
     "prefer-const": "off",
 
