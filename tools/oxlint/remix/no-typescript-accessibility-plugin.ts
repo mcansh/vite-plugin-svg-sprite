@@ -28,6 +28,7 @@ const noTypescriptAccessibilityRule = defineRule({
             message:
               "Use native methods: omit 'public'; for private behavior use '#private' fields/methods.",
           })
+
           return
         }
 

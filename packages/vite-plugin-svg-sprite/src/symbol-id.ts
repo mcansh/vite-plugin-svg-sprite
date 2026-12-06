@@ -14,7 +14,9 @@ export function symbolDigest(relativePath: string) {
 function sharedPrefixLength(left: string, right: string) {
   let limit = Math.min(left.length, right.length)
   let index = 0
+
   while (index < limit && left.charCodeAt(index) === right.charCodeAt(index)) index++
+
   return index
 }
 
@@ -24,31 +26,39 @@ function prefixFromShared(digest: string, shared: number) {
 
 export function uniqueHashPrefix(digest: string, others: readonly string[]) {
   let prefix = prefixFromShared(digest, 0)
+
   for (let other of others) {
     if (other === digest || !other.startsWith(prefix)) continue
     prefix = prefixFromShared(digest, sharedPrefixLength(digest, other))
   }
+
   return prefix
 }
 
 export function uniqueHashPrefixes(digests: readonly string[]) {
   let unique: string[] = []
   let seen = new Set<string>()
+
   for (let digest of digests) {
     if (seen.has(digest)) continue
     seen.add(digest)
     unique.push(digest)
   }
+
   unique.sort()
 
   let prefixByDigest = new Map<string, string>()
+
   for (let [index, digest] of unique.entries()) {
     let shared = 0
     let previous = unique[index - 1]
     let next = unique[index + 1]
+
     if (previous !== undefined) shared = sharedPrefixLength(digest, previous)
+
     if (next !== undefined) shared = Math.max(shared, sharedPrefixLength(digest, next))
     prefixByDigest.set(digest, prefixFromShared(digest, shared))
   }
+
   return digests.map((digest) => prefixByDigest.get(digest) ?? digest)
 }

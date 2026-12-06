@@ -11,6 +11,7 @@ export function Document(
 ) {
   return () => {
     let { children, page } = handle.props
+
     return (
       <html lang="en">
         <head>

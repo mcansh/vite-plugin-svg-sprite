@@ -5,6 +5,7 @@ import { RuleTester } from "oxlint/plugins-dev"
 import { jsxNoLeakedRenderRule } from "./jsx-no-leaked-render-plugin.ts"
 
 RuleTester.describe = describe
+
 RuleTester.it = it
 
 const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "tsx" } } })

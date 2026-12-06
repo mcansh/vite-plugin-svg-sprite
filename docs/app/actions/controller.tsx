@@ -22,6 +22,7 @@ export const controller = createController(routes, {
 
     doc(context) {
       let url = new URL(context.request.url)
+
       let doc = pages.find(
         (page) => page.path === url.pathname || page.markdownPath === url.pathname,
       )
@@ -50,6 +51,7 @@ export const controller = createController(routes, {
         defaultDescription: doc.summary,
         twitter: { card: "summary" },
       })
+
       let pageSeo = {
         title: `${doc.title} · ${siteName}`,
         description: doc.summary,
