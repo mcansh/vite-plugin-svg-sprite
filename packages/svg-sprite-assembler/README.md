@@ -23,3 +23,5 @@ Write the returned string to `sprite.svg` and reference the symbol with
 import `SpriteOptions` from the same package. The second argument is optional and defaults to `{}`.
 
 Create a cache with `new SpriteRenderCache()` and pass it as the third argument to reuse prepared symbols across calls. Each icon's preparation uses its source and the current `cleanDefs`, `cleanSymbols`, and `copyAttrs` options. If a callback changes those options, the change applies to the remaining icons in the render. Each render applies the current `svgAttrs` and `symbolAttrs`, including callbacks, and optimizes the sprite with those resolved attributes. The result matches a call without the cache.
+
+Use `symbolIdsInSprite(svg)` to read an existing sprite. It returns a `Set<string>` of non-empty `<symbol>` IDs with XML escapes decoded. Malformed SVG returns an empty set.

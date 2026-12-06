@@ -3,8 +3,7 @@ import * as fs from "node:fs/promises"
 import path from "node:path"
 
 import type { SpriteOptions } from "@mcansh/svg-sprite-assembler"
-import { renderSprite, SpriteRenderCache } from "@mcansh/svg-sprite-assembler"
-import * as svgo from "svgo"
+import { renderSprite, SpriteRenderCache, symbolIdsInSprite } from "@mcansh/svg-sprite-assembler"
 import type { Plugin, ResolvedConfig } from "vite"
 import { normalizePath } from "vite"
 
@@ -149,30 +148,6 @@ function isClientBuildRecord(value: unknown): value is ClientBuildRecord {
 }
 /* oxlint-enable anti-slop/no-unknown-parameters, anti-slop/no-runtime-typeof */
 
-function symbolIdsInSprite(sprite: string) {
-  let ids = new Set<string>()
-  try {
-    svgo.optimize(sprite, {
-      plugins: [
-        {
-          name: "collectSymbolIds",
-          fn: () => ({
-            element: {
-              enter(node) {
-                if (node.name === "symbol" && node.attributes.id) ids.add(node.attributes.id)
-              },
-            },
-          }),
-        },
-      ],
-    })
-  } catch {
-    // A malformed sprite cannot supply any reusable symbols.
-    ids.clear()
-  }
-  return ids
-}
-
 // what an id that isn't known can contain. A known id only matches where an unknown one would
 // end, so it can't claim the start of a longer id that is completed at runtime.
 const unknownIdCharacter = /[^"'`\s\\)]/
@@ -217,7 +192,6 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
   }
 
   let svgstoreOptions: SpriteOptions = {
-    renameDefs: true,
     copyAttrs: DEFAULT_COPY_ATTRS,
     ...options.svgstoreOptions,
   }
