@@ -6,13 +6,18 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 
-// node --conditions=sprite-source tests/bench-sprite.mjs [icon-count] [baseline-index.ts]
+// node --conditions=sprite-source tests/bench-sprite.mjs [icon-count] [baseline-index.ts] [--revalidate]
 const pluginPath = new URL("../packages/vite-plugin-svg-sprite/src/index.ts", import.meta.url)
 const require = createRequire(pluginPath)
 const { createServer } = await import(pathToFileURL(require.resolve("vite")))
 const { svgSprite } = await import(pluginPath)
-const baseline = process.argv[3] && (await import(pathToFileURL(path.resolve(process.argv[3]))))
+const baselinePath = process.argv[3]
+const baseline =
+  baselinePath && !baselinePath.startsWith("--")
+    ? await import(pathToFileURL(path.resolve(baselinePath)))
+    : undefined
 const count = Number(process.argv[2] ?? 2_000)
+const revalidate = process.argv.includes("--revalidate")
 assert.ok(Number.isSafeInteger(count) && count > 0)
 
 let fixtures = Array.from({ length: count }, (_, index) => {
@@ -31,15 +36,43 @@ async function measure(plugin) {
     logLevel: "silent",
     plugins: plugin(),
     optimizeDeps: { noDiscovery: true, include: [] },
-    server: { middlewareMode: true, hmr: false, watch: null, ws: false },
+    server: {
+      middlewareMode: !revalidate,
+      host: "127.0.0.1",
+      port: 0,
+      hmr: false,
+      watch: null,
+      ws: false,
+    },
   })
   try {
+    if (revalidate) await server.listen()
     let started = performance.now()
     for (let { file, url } of fixtures) {
       let result = await server.transformRequest(`/${file}`)
       assert.ok(result?.code.includes(JSON.stringify(url)), file)
     }
-    return Math.round(performance.now() - started)
+    if (!revalidate) return Math.round(performance.now() - started)
+
+    let localUrl = server.resolvedUrls?.local[0]
+    assert.ok(localUrl)
+    let spriteUrl = new URL("/assets/sprite.svg", localUrl)
+    let first = await fetch(spriteUrl)
+    assert.equal(first.status, 200)
+    assert.equal((await first.text()).match(/<symbol\b/g)?.length, count)
+    let etag = first.headers.get("ETag")
+    assert.ok(etag)
+
+    let module = await server.moduleGraph.getModuleByUrl("/icon-0.svg")
+    assert.ok(module)
+    server.moduleGraph.invalidateModule(module)
+    let result = await server.transformRequest("/icon-0.svg")
+    assert.ok(result?.code.includes(fixtures[0].url))
+    started = performance.now()
+    let response = await fetch(spriteUrl, { headers: { "If-None-Match": etag } })
+    assert.equal(response.status, 304)
+    assert.equal(response.headers.get("ETag"), etag)
+    return Number((performance.now() - started).toFixed(2))
   } finally {
     await server.close()
   }
@@ -53,7 +86,7 @@ try {
     let before = baseline && index % 2 === 0 ? await measure(baseline.svgSprite) : undefined
     let after = await measure(svgSprite)
     if (baseline && index % 2 !== 0) before = await measure(baseline.svgSprite)
-    console.log(JSON.stringify({ transforms: count, beforeMs: before, afterMs: after }))
+    console.log(JSON.stringify({ icons: count, revalidate, beforeMs: before, afterMs: after }))
   }
 } finally {
   await rm(root, { recursive: true, force: true })

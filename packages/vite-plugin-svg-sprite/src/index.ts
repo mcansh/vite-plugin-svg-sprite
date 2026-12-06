@@ -129,23 +129,26 @@ export const DEFAULT_COPY_ATTRS = [
 
 /* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-runtime-typeof -- Validate the JSON cache record before using it. */
 function isClientBuildRecord(value: unknown): value is ClientBuildRecord {
-  if (typeof value !== "object" || value === null) return false
-  return (
-    "root" in value &&
-    typeof value.root === "string" &&
-    "outDir" in value &&
-    typeof value.outDir === "string" &&
-    "spriteFileName" in value &&
-    typeof value.spriteFileName === "string" &&
-    "symbolIds" in value &&
-    Array.isArray(value.symbolIds) &&
-    value.symbolIds.every((symbolId) => typeof symbolId === "string") &&
-    (!("symbolIdsByPath" in value) ||
-      (typeof value.symbolIdsByPath === "object" &&
-        value.symbolIdsByPath !== null &&
-        !Array.isArray(value.symbolIdsByPath) &&
-        Object.values(value.symbolIdsByPath).every((symbolId) => typeof symbolId === "string")))
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    !("root" in value) ||
+    typeof value.root !== "string" ||
+    !("outDir" in value) ||
+    typeof value.outDir !== "string" ||
+    !("spriteFileName" in value) ||
+    typeof value.spriteFileName !== "string" ||
+    !("symbolIds" in value) ||
+    !Array.isArray(value.symbolIds) ||
+    !value.symbolIds.every((id) => typeof id === "string")
   )
+    return false
+  if (!("symbolIdsByPath" in value)) return true
+
+  let byPath = value.symbolIdsByPath
+  if (typeof byPath !== "object" || byPath === null || Array.isArray(byPath)) return false
+  let ids = Object.values(byPath)
+  return ids.every((id) => typeof id === "string") && new Set(ids).size === ids.length
 }
 /* oxlint-enable anti-slop/no-unknown-parameters, anti-slop/no-runtime-typeof */
 
@@ -183,6 +186,14 @@ function duplicateSymbolWarning(symbolId: string, id: string, owner: string) {
   return `[${PLUGIN_NAME}] duplicate symbol id "${symbolId}" for ${id} and ${owner}`
 }
 
+function sameSources(left: Map<string, string>, right: Map<string, string>) {
+  if (left.size !== right.size) return false
+  for (let [id, content] of left) {
+    if (right.get(id) !== content) return false
+  }
+  return true
+}
+
 export function svgSprite(configOptions?: Config): Array<Plugin> {
   let config: ResolvedConfig
   let options: Required<Config> = {
@@ -204,7 +215,15 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
   let devIcons = new Map<string, { symbolId: string; content: string }>()
   let pendingDevReads = new Map<string, symbol>()
   let devRenderCache = new SpriteRenderCache()
-  let devSprite: { body: string; etag: string } | undefined
+  let devSprite:
+    | {
+        body: string
+        etag: string
+        entries: Map<string, string>
+        optionsKey: string | undefined
+      }
+    | undefined
+  let devSpriteDirty = true
   // The normalized output options are shared by the hooks for a single output.
   let builds = new WeakMap<object, BuildState>()
   let initializingBuilds = new WeakMap<ResolvedConfig["inlineConfig"], BuildSession>()
@@ -318,7 +337,7 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
         // Move this file to the end so the last transform wins when IDs collide.
         devIcons.delete(file)
         devIcons.set(file, { symbolId, content })
-        devSprite = undefined
+        devSpriteDirty = true
       }
       return symbolId
     } finally {
@@ -327,15 +346,30 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
   }
 
   function getDevSprite() {
-    if (!devSprite) {
-      let entries = new Map<string, string>()
-      for (let icon of devIcons.values()) entries.set(icon.symbolId, icon.content)
+    if (devSprite && !devSpriteDirty) return devSprite
+
+    let entries = new Map<string, string>()
+    for (let icon of devIcons.values()) entries.set(icon.symbolId, icon.content)
+    let { svgAttrs, symbolAttrs, cleanDefs, cleanSymbols, copyAttrs, renameDefs } = svgstoreOptions
+    let optionsKey =
+      svgAttrs || symbolAttrs
+        ? undefined
+        : JSON.stringify([cleanDefs, cleanSymbols, copyAttrs, renameDefs])
+    if (
+      !devSprite ||
+      optionsKey === undefined ||
+      devSprite.optionsKey !== optionsKey ||
+      !sameSources(devSprite.entries, entries)
+    ) {
       let body = renderSprite(entries, svgstoreOptions, devRenderCache)
       devSprite = {
         body,
         etag: `"${createHash("sha256").update(body).digest("hex")}"`,
+        entries,
+        optionsKey,
       }
     }
+    devSpriteDirty = false
     return devSprite
   }
 
@@ -704,7 +738,7 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
           let key = normalizePath(path.resolve(watchCwd, file))
           // Forget pending reads so completions from before unlink cannot publish.
           pendingDevReads.delete(key)
-          if (devIcons.delete(key)) devSprite = undefined
+          if (devIcons.delete(key)) devSpriteDirty = true
         })
 
         server.middlewares.use((req, res, next) => {

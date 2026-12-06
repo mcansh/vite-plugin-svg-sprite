@@ -16,11 +16,17 @@ Distinct full digests receive distinct hash prefixes during dev registration. If
 
 In builds, all strings with a given prefix form a contiguous interval in lexicographic order. If any earlier or later digest shares a prefix with a given digest, the immediate neighbor on that side shares at least the same prefix. The maximum shared prefix therefore comes from one of those neighbors. The batch implementation uses that maximum to choose the shortest unique prefix subject to the eight-character minimum.
 
-## SSR reuse counterexample
+## Dev response reuse
+
+The inputs to a dev render are the current map of symbol IDs to winning source bytes and the options that affect assembly. Vite's last transform still decides the winning source when paths share a symbol ID. The assembler sorts distinct IDs, so changing the insertion order of an equivalent map has no effect. The option key includes the current cleanup, copied attribute, and ID-rewriting settings. Attribute maps can execute callbacks, so a render with either attribute map skips response reuse. Given equal source maps and equal option keys, the assembler produces the same body and ETag.
+
+## SSR reuse
 
 `readClientBuildRecord` intersects the recorded IDs with the symbol IDs parsed from the sprite. A reused ID therefore existed in the file at the time of that read. This assumes the file is still served from that path and the recorded path-to-ID mapping is accurate.
 
-In the Vite fixture for a missing client symbol, keep only `icon-shared` in the client sprite and set the record's `symbolIds` to `["icon-shared"]`. Map both `kept.svg` and `shared.svg` to `icon-shared` in `symbolIdsByPath`. The server build emits `/assets/client.svg#icon-shared` for both imports and gives no warning. The shape and membership checks accept the incorrect mapping.
+A client build creates the path-to-ID map from a map keyed by symbol ID. Each symbol ID appears at most once, and overwriting by path cannot duplicate any value. The record validator now checks that invariant too.
+
+A Vite fixture reproduced the earlier failure. It kept only `icon-shared` in the sprite and mapped both `kept.svg` and `shared.svg` to that ID. The server pointed both imports at `icon-shared` without a warning. A property now generates aliasing paths and checks that the server warns and emits its own icon. The validator still trusts which path owns an existing ID. A bijective mapping that swaps IDs can pass the check.
 
 ## Historical coverage
 
@@ -41,3 +47,7 @@ Run the regression properties with `pnpm test`. The proofs above cover the dev p
 `node --conditions=sprite-source tests/bench-sprite.mjs 6000 [baseline-index.ts]` times first transforms of prewritten SVG files through Vite dev. The optional baseline must have its original sibling sources and workspace dependencies available. The benchmark checks every returned symbol URL and excludes fixture creation, server startup, sprite rendering, and teardown.
 
 With 6,000 transforms per run, the old median was 3,587 ms (3,295–3,988 ms) and the bucketed median was 3,006 ms (2,881–3,322 ms), across five paired runs on Node 24.21.0. A separate baseline CPU profile sampled the per-icon digest scan alongside Vite hooks and filesystem work. At 1,000 transforms the measured ranges overlap substantially.
+
+Add `--revalidate` to time a loopback conditional GET after Vite retransforms an unchanged file. The benchmark first checks that the sprite contains every fixture symbol. The timed request must return `304` with the original ETag. Initial sprite generation and the preceding retransform are outside the timed region.
+
+At 6,000 icons, the previous implementation took a median of 272.92 ms (271.44–335.20 ms), compared with 2.66 ms (1.51–2.99 ms) after the change. These are five paired runs on Node 24.21.0. At 3,000 icons, the corresponding medians were 96.10 ms and 1.30 ms.

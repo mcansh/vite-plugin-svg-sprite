@@ -736,31 +736,37 @@ test("SSR warns and emits a standalone sprite for invalid client build records",
   } satisfies InlineConfig
 
   await fsp.mkdir(recordDir, { recursive: true })
-  await fsp.writeFile(path.join(recordDir, "existing.svg"), svg)
+  let baseRecord = { root: config.root, outDir: recordDir, spriteFileName: "existing.svg" }
+  await fsp.writeFile(
+    path.join(recordDir, "existing.svg"),
+    '<svg xmlns="http://www.w3.org/2000/svg"><symbol id="icon-other"/></svg>',
+  )
   await fsp.mkdir(path.join(recordDir, "directory.svg"))
-  for (let record of [
+  let invalidRecords = [
     null,
-    {
-      root: config.root,
-      outDir: recordDir,
-      spriteFileName: "existing.svg",
-      symbolIds: [123, "icon-kept"],
-    },
-    {
-      root: config.root,
-      outDir: recordDir,
-      spriteFileName: "directory.svg",
-      symbolIds: ["icon-kept"],
-    },
-  ]) {
-    await fsp.writeFile(recordPath, JSON.stringify(record))
-    warnings.length = 0
+    { ...baseRecord, symbolIds: [123, "icon-kept"] },
+    { ...baseRecord, spriteFileName: "directory.svg", symbolIds: ["icon-kept"] },
+  ]
+  let duplicatedOwners = fc.stringMatching(/^[a-z]{1,12}$/).map((name) => ({
+    ...baseRecord,
+    symbolIds: ["icon-other"],
+    symbolIdsByPath: { "kept.svg": "icon-other", [`other/${name}.svg`]: "icon-other" },
+  }))
+  await fc.assert(
+    fc.asyncProperty(
+      fc.oneof(fc.constantFrom(...invalidRecords), duplicatedOwners),
+      async (record) => {
+        await fsp.writeFile(recordPath, JSON.stringify(record))
+        warnings.length = 0
 
-    await build(ssrConfig)
+        await build(ssrConfig)
 
-    assert.ok(warnings.some((warning) => warning.includes("ignoring invalid")))
-    assert.match(await readSprite(), /id="icon-kept"/)
-  }
+        assert.ok(warnings.some((warning) => warning.includes("ignoring invalid")))
+        assert.match(await readSprite(), /id="icon-kept"/)
+      },
+    ),
+    { numRuns: 18, examples: invalidRecords.map((record) => [record]) },
+  )
 })
 
 test(
@@ -2092,6 +2098,48 @@ test("dev sprite cache uses the copy attributes in effect for each icon", async 
   let next = await (await fetch(url)).text()
   assert.match(next, /<symbol\b[^>]*id="b"/)
   assert.doesNotMatch(next, /data-label=/)
+})
+
+test("dev revalidates unchanged sources against current sprite options", async (t) => {
+  let { config, cleanup } = await createFixture(t, {
+    "icon.svg": svg.replace("<svg ", '<svg fill="#123" '),
+  })
+  let copyAttrs: string[] = []
+  let server = await createServer({
+    ...config,
+    plugins: svgSprite({ svgstoreOptions: { copyAttrs } }),
+    server: { host: "127.0.0.1", port: 0, hmr: false, watch: null },
+  })
+  cleanup(() => server.close())
+  await server.listen()
+  let rootUrl = server.resolvedUrls?.local[0]
+  assert.ok(rootUrl)
+  let url = new URL("/assets/sprite.svg", rootUrl)
+  await server.transformRequest("/icon.svg")
+  let icon = await server.moduleGraph.getModuleByUrl("/icon.svg")
+  assert.ok(icon)
+
+  await fc.assert(
+    fc.asyncProperty(fc.array(fc.boolean(), { minLength: 2, maxLength: 5 }), async (fills) => {
+      for (let includeFill of fills) {
+        copyAttrs.splice(0, copyAttrs.length, ...(includeFill ? ["fill"] : []))
+        server.moduleGraph.invalidateModule(icon)
+        await server.transformRequest("/icon.svg")
+        let response = await fetch(url)
+        let body = await response.text()
+        assert.equal(body.includes('fill="#123"'), includeFill)
+        let etag = response.headers.get("ETag")
+        assert.ok(etag)
+
+        server.moduleGraph.invalidateModule(icon)
+        await server.transformRequest("/icon.svg")
+        let conditional = await fetch(url, { headers: { "If-None-Match": etag } })
+        assert.equal(conditional.status, 304)
+        assert.equal(conditional.headers.get("ETag"), etag)
+      }
+    }),
+    { numRuns: 5, examples: [[[false, true, false]]] },
+  )
 })
 
 test(
