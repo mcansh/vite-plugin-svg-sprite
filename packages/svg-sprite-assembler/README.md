@@ -23,3 +23,5 @@ Write the returned string to `sprite.svg` and reference the symbol with
 import `SpriteOptions` from the same package. The second argument is optional and defaults to `{}`.
 
 Local ids and class names are prefixed with the symbol id, as `<symbol id>__<name>`, and references in `href`, `url()`, ARIA id lists, `begin`, `end`, and id or class selectors are updated to match. Characters outside an ASCII letter, digit, or `-` are spelled as `_` plus the hex code point plus `_`. Pass `{ renameDefs: false }` to keep the original ids and class names.
+
+Create a cache with `new SpriteRenderCache()` and pass it as the third argument to reuse prepared symbols across calls. Each icon's preparation uses its source and the current `cleanDefs`, `cleanSymbols`, and `copyAttrs` options. If a callback changes those options, the change applies to the remaining icons in the render. Each render applies the current `svgAttrs` and `symbolAttrs`, including callbacks, and optimizes the sprite with those resolved attributes. The result matches a call without the cache.
