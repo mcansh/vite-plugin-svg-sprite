@@ -29,11 +29,14 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --strict-peer-dependencies
 
-      - name: Build packages and example apps
+      - name: Build packages, examples, and docs
         run: pnpm -r run build
 
-      - name: Type-check packages and example apps
+      - name: Type-check packages, examples, and docs
         run: pnpm -r run typecheck
+
+      - name: Test the docs Worker
+        run: pnpm --filter svg-sprite-docs test:worker
 
       - name: Test the Remix Pitlane app
         run: pnpm --filter remix-pitlane test

@@ -1,0 +1,26 @@
+{
+  "name": "svg-sprite-docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "preview": "vite preview",
+    "deploy": "cf deploy",
+    "test:worker": "node --test tests/smoke.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@sdxc/markdown": "catalog:",
+    "@sdxc/result": "catalog:",
+    "@sdxc/seo": "catalog:",
+    "pitlane": "catalog:",
+    "remix": "catalog:"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "catalog:",
+    "cf": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:"
+  }
+}
