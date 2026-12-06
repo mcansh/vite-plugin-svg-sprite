@@ -44,7 +44,7 @@ Run the regression properties with `pnpm test`. The proofs above cover the dev p
 
 ## Performance baseline
 
-`node --conditions=sprite-source tests/bench-sprite.mjs 6000 [baseline-index.ts]` times first transforms of prewritten SVG files through Vite dev. The optional baseline must have its original sibling sources and workspace dependencies available. The benchmark checks every returned symbol URL and excludes fixture creation, server startup, sprite rendering, and teardown.
+`node tests/bench-sprite.mjs 6000 [baseline-index.ts]` times first transforms of prewritten SVG files through Vite dev. The optional baseline must have its original sibling sources and workspace dependencies available. The benchmark checks every returned symbol URL and excludes fixture creation, server startup, sprite rendering, and teardown.
 
 With 6,000 transforms per run, the old median was 3,587 ms (3,295–3,988 ms) and the bucketed median was 3,006 ms (2,881–3,322 ms), across five paired runs on Node 24.21.0. A separate baseline CPU profile sampled the per-icon digest scan alongside Vite hooks and filesystem work. At 1,000 transforms the measured ranges overlap substantially.
 

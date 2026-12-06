@@ -48,7 +48,7 @@
   "scripts": {
     "build": "tsdown",
     "dev": "tsc --watch",
-    "test": "node --experimental-strip-types --conditions=sprite-source --test src/index.test.ts",
+    "test": "node --experimental-strip-types --test src/index.test.ts",
     "typecheck": "tsc --noEmit",
     "prepublishOnly": "npm run build"
   },

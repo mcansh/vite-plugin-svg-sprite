@@ -6,7 +6,7 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 
-// node --conditions=sprite-source tests/bench-sprite.mjs [icon-count] [baseline-index.ts] [--revalidate]
+// node tests/bench-sprite.mjs [icon-count] [baseline-index.ts] [--revalidate]
 const pluginPath = new URL("../packages/vite-plugin-svg-sprite/src/index.ts", import.meta.url)
 const require = createRequire(pluginPath)
 const { createServer } = await import(pathToFileURL(require.resolve("vite")))

@@ -2063,14 +2063,10 @@ test("en_US and sv_SE builds produce the same sprite", async (t) => {
   )
 
   async function spriteFor(locale: string) {
-    let result = spawnSync(
-      process.execPath,
-      ["--experimental-strip-types", "--conditions=sprite-source", script],
-      {
-        env: { ...process.env, LC_ALL: locale, LANG: locale },
-        encoding: "utf8",
-      },
-    )
+    let result = spawnSync(process.execPath, ["--experimental-strip-types", script], {
+      env: { ...process.env, LC_ALL: locale, LANG: locale },
+      encoding: "utf8",
+    })
 
     assert.equal(result.status, 0, result.stderr)
 

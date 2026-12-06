@@ -15,4 +15,17 @@ export default defineConfig({
   tsconfig: "tsconfig.json",
   attw: true,
   publint: true,
+  exports: {
+    devExports: true,
+    customExports(exports, { isPublish }) {
+      if (!isPublish) return exports
+
+      return Object.fromEntries(
+        Object.entries(exports).map(([subpath, target]) => [
+          subpath,
+          typeof target === "string" && target.endsWith(".js") ? { import: target } : target,
+        ]),
+      )
+    },
+  },
 })

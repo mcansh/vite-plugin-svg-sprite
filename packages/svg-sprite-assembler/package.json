@@ -16,30 +16,34 @@
     }
   ],
   "files": [
-    "dist",
-    "src/*.ts",
-    "!src/*.test.ts"
+    "dist"
   ],
   "type": "module",
   "sideEffects": false,
   "types": "./dist/index.d.ts",
   "exports": {
-    ".": {
-      "sprite-source": "./src/index.ts",
-      "import": "./dist/index.js"
-    },
-    "./sprite-animation": {
-      "import": "./dist/sprite-animation.js"
-    },
-    "./sprite-options": {
-      "import": "./dist/sprite-options.js"
-    },
-    "./sprite-style-fallback": {
-      "import": "./dist/sprite-style-fallback.js"
-    },
+    ".": "./src/index.ts",
+    "./sprite-animation": "./src/sprite-animation.ts",
+    "./sprite-options": "./src/sprite-options.ts",
+    "./sprite-style-fallback": "./src/sprite-style-fallback.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
+    "exports": {
+      ".": {
+        "import": "./dist/index.js"
+      },
+      "./sprite-animation": {
+        "import": "./dist/sprite-animation.js"
+      },
+      "./sprite-options": {
+        "import": "./dist/sprite-options.js"
+      },
+      "./sprite-style-fallback": {
+        "import": "./dist/sprite-style-fallback.js"
+      },
+      "./package.json": "./package.json"
+    },
     "access": "public",
     "provenance": true
   },

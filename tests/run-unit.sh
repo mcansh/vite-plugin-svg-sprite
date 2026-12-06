@@ -18,5 +18,5 @@ esac
 
 # Run from the repository root so LCOV paths match the paths in Git.
 # Node 22.12 needs the flag to strip TypeScript types.
-exec "$node_binary" --experimental-strip-types --conditions=sprite-source --test "$@" \
+exec "$node_binary" --experimental-strip-types --test "$@" \
   packages/vite-plugin-svg-sprite/src/index.test.ts packages/svg-sprite-assembler/src/index.test.ts
