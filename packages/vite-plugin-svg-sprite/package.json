@@ -40,15 +40,15 @@
     }
   },
   "publishConfig": {
-    "access": "public",
-    "provenance": true,
     "exports": {
       ".": "./dist/index.js",
       "./package.json": "./package.json",
       "./client": {
         "types": "./client.d.ts"
       }
-    }
+    },
+    "access": "public",
+    "provenance": true
   },
   "scripts": {
     "build": "tsdown",
