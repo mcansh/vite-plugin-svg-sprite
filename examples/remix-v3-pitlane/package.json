@@ -1,0 +1,35 @@
+{
+  "name": "remix-pitlane",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "imports": {
+    "#app/*": "./app/*"
+  },
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "preview": "vite preview",
+    "start": "node .output/server/index.mjs",
+    "test": "node --import remix/node-tsx --test",
+    "test:vercel": "node --test tests/vercel.mjs",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "pitlane": "catalog:",
+    "remix": "catalog:"
+  },
+  "devDependencies": {
+    "@mcansh/vite-plugin-svg-sprite": "workspace:*",
+    "@types/node": "catalog:",
+    "heroicons": "catalog:",
+    "lucide-static": "catalog:",
+    "nitro": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vite-plugin-devtools-json": "catalog:"
+  },
+  "engines": {
+    "node": "24.x"
+  }
+}

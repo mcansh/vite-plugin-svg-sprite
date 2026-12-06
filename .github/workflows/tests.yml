@@ -13,6 +13,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  workspace:
+    name: Workspace (Node 24)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js and pnpm
+        uses: ./.github/actions/setup-toolchain
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --strict-peer-dependencies
+
+      - name: Build packages and example apps
+        run: pnpm -r run build
+
+      - name: Type-check packages and example apps
+        run: pnpm -r run typecheck
+
+      - name: Test the Remix Pitlane app
+        run: pnpm --filter remix-pitlane test
+
+      - name: Test the Remix Pitlane Vercel output
+        run: pnpm --filter remix-pitlane test:vercel
+
   compatibility:
     name: Node ${{ matrix.node }} and Vite ${{ matrix.vite }}
     runs-on: ubuntu-latest
@@ -77,15 +105,6 @@ jobs:
 
       - name: Build the plugin
         run: pnpm --filter @mcansh/vite-plugin-svg-sprite build
-
-      # The Remix 3 example needs Vite 8 and the toolchain Node (24).
-      - name: Type-check workspace packages and Remix Pitlane example
-        if: matrix.node == '24'
-        run: pnpm run typecheck
-
-      - name: Build the Remix Pitlane example
-        if: matrix.node == '24'
-        run: pnpm --filter remix-pitlane build
 
       - name: Test the packed plugin
         env:

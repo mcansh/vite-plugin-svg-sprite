@@ -7,8 +7,12 @@ packages:
 allowBuilds:
   "@swc/core": true
   "@tailwindcss/oxide": true
-  esbuild: true
   unrs-resolver: true
+  remix: true
+  # Binaries arrive via optional platform packages; the postinstall
+  # scripts are redundant.
+  esbuild: false
+  sharp: false
 
 catalog:
   "@arethetypeswrong/cli": "^0.18.5"
@@ -40,6 +44,7 @@ catalog:
   "heroicons": "^2.2.0"
   "isbot": "^5.2.5"
   "lucide-static": "^1.87.0"
+  "nitro": "3.0.261103-rc"
   "oxfmt": "^0.81.0"
   "oxlint": "^1.96.0"
   "oxlint-tsgolint": "^7.0.2009"
@@ -56,6 +61,7 @@ catalog:
   "tsdown": "^0.23.8"
   "typescript": "^7.0.2"
   "vite": "^8.4.1"
+  "vite-plugin-devtools-json": "^1.0.0"
   "vite-plugin-inspect": "^12.1.0"
 
 catalogs:
@@ -106,9 +112,17 @@ overrides:
 patchedDependencies:
   # The minimatch override above gives Remix v2 minimatch 11, whose CJS export has no makeRe.
   # This patch switches flat-routes ignore matching to new Minimatch(...).match(...).
-  # Drop it with the override or the examples/remix app.
+  # Drop it with the override or the examples/remix-v2 app.
   "@remix-run/dev@2.17.5": patches/@remix-run__dev@2.17.5.patch
 
 update:
   changeset: true
   githubActions: true
+
+# Trust Remix and Pitlane's own packages at any release age; everything else
+# keeps pnpm's default minimum-release-age protection.
+minimumReleaseAgeExclude:
+    - "@pitlane/*"
+    - "@remix-run/*"
+    - "pitlane"
+    - "remix"
