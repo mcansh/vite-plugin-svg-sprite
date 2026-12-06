@@ -508,3 +508,26 @@ function assembleSprite(attributes: Record<string, string>, symbols: svgo.XastEl
     },
   }
 }
+
+export function symbolIdsInSprite(sprite: string) {
+  let ids = new Set<string>()
+  try {
+    svgo.optimize(sprite, {
+      plugins: [
+        {
+          name: "collectSymbolIds",
+          fn: () => ({
+            element: {
+              enter(node) {
+                if (node.name === "symbol" && node.attributes.id) ids.add(node.attributes.id)
+              },
+            },
+          }),
+        },
+      ],
+    })
+  } catch {
+    return new Set<string>()
+  }
+  return ids
+}

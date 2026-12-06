@@ -5,11 +5,22 @@ import * as css from "css-tree"
 import fc from "fast-check"
 import { optimize, querySelectorAll } from "svgo"
 
-import { renderSprite, SpriteRenderCache } from "./index.ts"
+import { renderSprite, SpriteRenderCache, symbolIdsInSprite } from "./index.ts"
 
 function spriteIcon(content: string) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">${content}</svg>`
 }
+
+test("symbol inspection returns decoded IDs from symbol elements", () => {
+  let sprite = spriteIcon(
+    '<symbol id="a&amp;b"/><symbol id=""/><path id="path"/><!-- <symbol id="comment"/> -->',
+  )
+  assert.deepEqual(symbolIdsInSprite(sprite), new Set(["a&b"]))
+})
+
+test("symbol inspection returns an empty set for malformed SVG", () => {
+  assert.deepEqual(symbolIdsInSprite('<svg><symbol id="valid"/></svgg>'), new Set())
+})
 
 test("a render cache matches a fresh sprite and drops changed options and icons", () => {
   let icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8" fill="#123"><path d="M0 0h1"/></svg>`
