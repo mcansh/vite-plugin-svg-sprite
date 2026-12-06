@@ -22,70 +22,40 @@ test("symbol inspection returns an empty set for malformed SVG", () => {
   assert.deepEqual(symbolIdsInSprite('<svg><symbol id="valid"/></svgg>'), new Set())
 })
 
-test("a render cache matches a fresh sprite and drops changed options and icons", () => {
-  let icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8" fill="#123"><path d="M0 0h1"/></svg>`
-  let other = icon.replace("h1", "h2")
-  let cache = new SpriteRenderCache()
-  let withFill = { copyAttrs: ["fill"] }
-  let first = renderSprite(
-    [
-      ["a", icon],
-      ["b", other],
-    ],
-    withFill,
-    cache,
-  )
-  assert.equal(
-    renderSprite(
-      [
-        ["a", icon],
-        ["b", other],
-      ],
-      withFill,
-      cache,
-    ),
-    first,
-  )
-  assert.equal(
-    first,
-    renderSprite(
-      [
-        ["a", icon],
-        ["b", other],
-      ],
-      withFill,
-    ),
-  )
-  assert.match(first, /fill="#123"/)
+test("a render cache matches fresh renders after edits, removals, and option changes", () => {
+  fc.assert(
+    fc.property(
+      fc.uniqueArray(fc.integer({ min: 1, max: 90 }), { minLength: 3, maxLength: 10 }),
+      ([before, after, ...otherWidths]) => {
+        assert.ok(before !== undefined && after !== undefined)
+        let icon = (width: number) =>
+          spriteIcon(`<path d="M0 0h${width}"/>`).replace("<svg ", '<svg fill="#123" ')
+        let other = otherWidths.map((width) => [`other-${width}`, icon(width)] as const)
+        let original = [["edited", icon(before)], ...other] as const
+        let changed = [["edited", icon(after)], ...other] as const
+        let cache = new SpriteRenderCache()
+        let withFill = { copyAttrs: ["fill"] }
+        let withoutFill = { copyAttrs: false }
 
-  let edited = icon.replace("h1", "h3")
-  let next = renderSprite(
-    [
-      ["a", edited],
-      ["b", other],
-    ],
-    withFill,
-    cache,
-  )
-  assert.equal(
-    next,
-    renderSprite(
-      [
-        ["a", edited],
-        ["b", other],
-      ],
-      withFill,
+        let first = renderSprite(original, withFill, cache)
+        assert.equal(first, renderSprite(original, withFill))
+        assert.equal(renderSprite(original, withFill, cache), first)
+        assert.match(first, /<symbol[^>]*fill="#123"/)
+
+        let next = renderSprite(changed, withFill, cache)
+        assert.equal(next, renderSprite(changed, withFill))
+        assert.notEqual(next, first)
+        assert.match(next, new RegExp(`<symbol[^>]*id="edited"[^>]*><path d="M0 0h${after}"/>`))
+        let dropped = renderSprite(other, withFill, cache)
+        assert.equal(dropped, renderSprite(other, withFill))
+        assert.doesNotMatch(dropped, /id="edited"/)
+
+        let noFill = renderSprite(other, withoutFill, cache)
+        assert.equal(noFill, renderSprite(other, withoutFill))
+        assert.doesNotMatch(noFill, /fill="#123"/)
+      },
     ),
   )
-  assert.match(next, /h3/)
-
-  let dropped = renderSprite([["b", other]], withFill, cache)
-  assert.equal(dropped, renderSprite([["b", other]], withFill))
-  assert.doesNotMatch(dropped, /id="a"/)
-
-  let noFill = renderSprite([["b", other]], { copyAttrs: false }, cache)
-  assert.equal(noFill, renderSprite([["b", other]], { copyAttrs: false }))
-  assert.doesNotMatch(noFill, /fill="#123"/)
 })
 
 test("cached symbols reapply attribute callbacks to the source attributes", () => {

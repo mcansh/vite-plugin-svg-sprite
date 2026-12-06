@@ -1359,48 +1359,45 @@ test("server URLs tell apart ids that start with another icon's id", async (t) =
   await assertServerIconsAreServed(config.root, "a")
 })
 
-async function buildFixture(config: InlineConfig, base: string) {
-  await build({
-    ...config,
-    base,
-    build: {
-      ...config.build,
-      rollupOptions: {
-        ...config.build?.rollupOptions,
-        output: {
-          ...config.build?.rollupOptions?.output,
-          entryFileNames: "entry.js",
-        },
-      },
-    },
-  })
-}
-
-async function readBuiltModule(root: string) {
-  return fsp.readFile(path.join(root, "dist/entry.js"), "utf8")
-}
-
 const baseEntry = `
   import icon from "./kept.svg";
   import spriteUrl from "virtual:@mcansh/vite-plugin-svg-sprite";
   console.log(icon, spriteUrl);
 `
 
-test("a production build prefixes sprite URLs with an absolute base", async (t) => {
-  let { config } = await createFixture(t, {
-    "entry.js": baseEntry,
-    "kept.svg": svg,
-  })
-
-  await buildFixture(config, "/app/")
-
-  let js = await readBuiltModule(config.root)
-  assert.match(js, /\/app\/sprite\.svg#icon-kept/)
-  assert.match(js, /\/app\/sprite\.svg/)
-  assert.doesNotMatch(js, /["'`]\/sprite\.svg/)
-  assert.match(
-    await fsp.readFile(path.join(config.root, "dist/sprite.svg"), "utf8"),
-    /id="icon-kept"/,
+test("production sprite URLs respect absolute Vite bases", async (t) => {
+  let { config, readSprite } = await createFixture(t, { "entry.js": baseEntry, "kept.svg": svg })
+  let basePath = fc.stringMatching(/^[a-z][a-z0-9-]{0,12}$/)
+  await fc.assert(
+    fc.asyncProperty(
+      fc.constantFrom("", "https://app.example.com"),
+      basePath,
+      async (origin, part) => {
+        let base = `${origin}/${part}/`
+        await build({
+          ...config,
+          base,
+          build: {
+            rollupOptions: {
+              ...config.build.rollupOptions,
+              output: { ...config.build.rollupOptions.output, entryFileNames: "entry.js" },
+            },
+          },
+        })
+        let entryPath = path.join(config.root, "dist/entry.js")
+        let output = execFileSync(process.execPath, [entryPath], { encoding: "utf8" }).trim()
+        let expected = `${base}sprite.svg`
+        assert.equal(output, `${expected}#icon-kept ${expected}`)
+        assert.match(await readSprite(), /id="icon-kept"/)
+      },
+    ),
+    {
+      numRuns: 12,
+      examples: [
+        ["", "app"],
+        ["https://app.example.com", "static"],
+      ],
+    },
   )
 })
 
@@ -1454,23 +1451,6 @@ test("a nested page resolves relative sprite URLs from the built module", async 
   let spriteUrl = new URL("../../sprite.svg", pageUrl)
   assert.equal(output.trim(), `${spriteUrl.href}#icon-kept ${spriteUrl.href}`)
   assert.match(await readSprite(), /id="icon-kept"/)
-})
-
-test("a production build preserves an absolute same-origin base", async (t) => {
-  let { config } = await createFixture(t, {
-    "entry.js": baseEntry,
-    "kept.svg": svg,
-  })
-
-  await buildFixture(config, "https://app.example.com/static/")
-
-  let js = await readBuiltModule(config.root)
-  assert.match(js, /https:\/\/app\.example\.com\/static\/sprite\.svg#icon-kept/)
-  assert.match(js, /https:\/\/app\.example\.com\/static\/sprite\.svg["'`]/)
-  assert.match(
-    await fsp.readFile(path.join(config.root, "dist/sprite.svg"), "utf8"),
-    /id="icon-kept"/,
-  )
 })
 
 test("dev keeps the sprite URL on /assets when base is /app/", async (t) => {
@@ -1667,25 +1647,32 @@ test("distinct files do not silently share a symbol id", async () => {
   )
 })
 
-for (let separator of ["-", ".", "@", "+", ",", "한"]) {
-  test(`a known id doesn't claim a longer id continued with ${separator} at runtime`, async (t) => {
-    let { config } = await createFixture(t, {
-      "client.js": 'import arrow from "./arrow.svg"; console.log(arrow);',
-      // what a bundler leaves after folding `spriteUrl + "#icon-arrow." + direction`
-      "a.js": `
-        import "./arrow${separator}left.svg";
-        export let hrefs = ["/assets/sprite.svg#icon-arrow${separator}" + (globalThis.direction ?? "left")];
-      `,
-      "arrow.svg": svg,
-      [`arrow${separator}left.svg`]: svg,
-    })
+test("a known id cannot claim a longer id continued at runtime", async (t) => {
+  let separators = ["-", ".", "@", "+", ",", "한"]
+  await fc.assert(
+    fc.asyncProperty(
+      fc
+        .array(fc.constantFrom(...separators), { minLength: 1, maxLength: 3 })
+        .map((parts) => parts.join("")),
+      async (separator) => {
+        let { config } = await createFixture(t, {
+          "client.js": 'import arrow from "./arrow.svg"; console.log(arrow);',
+          "a.js": `
+            import "./arrow${separator}left.svg";
+            export let hrefs = ["/assets/sprite.svg#icon-arrow${separator}" + (globalThis.direction ?? "left")];
+          `,
+          "arrow.svg": svg,
+          [`arrow${separator}left.svg`]: svg,
+        })
 
-    await buildEntry(config.root, "client")
-    await buildEntry(config.root, "a")
-
-    await assertServerIconsAreServed(config.root, "a")
-  })
-}
+        await buildEntry(config.root, "client")
+        await buildEntry(config.root, "a")
+        await assertServerIconsAreServed(config.root, "a")
+      },
+    ),
+    { numRuns: 20, examples: separators.map((separator) => [separator]) },
+  )
+})
 
 test("hash prefixes are unique, stable, and at least 8 characters", () => {
   fc.assert(
@@ -2107,55 +2094,79 @@ test("dev sprite cache uses the copy attributes in effect for each icon", async 
   assert.doesNotMatch(next, /data-label=/)
 })
 
-test("dev ignores an icon read that started before unlink", { timeout: 10_000 }, async (t) => {
-  let { config, cleanup } = await createFixture(t, { "icon.svg": svg })
-  let server = await createServer({
-    ...config,
-    server: { host: "127.0.0.1", port: 0, watch: null },
-  })
-  cleanup(() => server.close())
-  await server.listen()
+test(
+  "dev serves the newest icon when overlapping reads finish out of order",
+  { timeout: 10_000 },
+  async (t) => {
+    await fc.assert(
+      fc.asyncProperty(fc.boolean(), fc.integer({ min: 2, max: 99 }), async (unlink, height) => {
+        let { config, cleanup } = await createFixture(t, { "icon.svg": svg })
+        let server = await createServer({
+          ...config,
+          server: { host: "127.0.0.1", port: 0, hmr: false, watch: null },
+        })
+        cleanup(() => server.close())
+        await server.listen()
 
-  let iconPath = path.join(config.root, "icon.svg")
-  let startRead = () => {}
-  let finishRead = () => {}
-  let readStarted = new Promise<void>((resolve) => {
-    startRead = resolve
-  })
-  let readFinished = new Promise<void>((resolve) => {
-    finishRead = resolve
-  })
-  let paused = false
-  t.mock.method(fileOps, "readFile", async (file: string, encoding: BufferEncoding) => {
-    let content = await fsp.readFile(file, encoding)
-    if (file === iconPath && !paused) {
-      paused = true
-      startRead()
-      await readFinished
-    }
-    return content
-  })
+        let iconPath = path.join(config.root, "icon.svg")
+        let startRead = () => {}
+        let finishRead = () => {}
+        let readStarted = new Promise<void>((resolve) => {
+          startRead = resolve
+        })
+        let readFinished = new Promise<void>((resolve) => {
+          finishRead = resolve
+        })
+        let paused = false
+        let read = t.mock.method(
+          fileOps,
+          "readFile",
+          async (file: string, encoding: BufferEncoding) => {
+            let content = await fsp.readFile(file, encoding)
+            if (file === iconPath && !paused) {
+              paused = true
+              startRead()
+              await readFinished
+            }
+            return content
+          },
+        )
 
-  let oldTransform = server.transformRequest("/icon.svg")
-  let changedSvg = svg.replace("h1v1", "h1v2")
-  try {
-    await Promise.race([readStarted, oldTransform])
-    let iconModule = await server.moduleGraph.getModuleByUrl("/icon.svg")
-    assert.ok(iconModule)
-    await fsp.rm(iconPath)
-    server.watcher.emit("unlink", iconPath)
-    server.moduleGraph.invalidateModule(iconModule)
-    await fsp.writeFile(iconPath, changedSvg)
-    await server.transformRequest("/icon.svg")
-  } finally {
-    finishRead()
-    await oldTransform
-  }
+        let oldTransform = server.transformRequest("/icon.svg")
+        let viewBox = `0 0 1 ${height}`
+        try {
+          await Promise.race([readStarted, oldTransform])
+          let iconModule = await server.moduleGraph.getModuleByUrl("/icon.svg")
+          assert.ok(iconModule)
+          if (unlink) {
+            await fsp.rm(iconPath)
+            server.watcher.emit("unlink", iconPath)
+          }
+          await fsp.writeFile(iconPath, svg.replace("0 0 1 1", viewBox))
+          server.moduleGraph.invalidateModule(iconModule)
+          await server.transformRequest("/icon.svg")
+        } finally {
+          finishRead()
+          read.mock.restore()
+          await oldTransform
+        }
 
-  let response = await fetch(`http://127.0.0.1:${server.config.server.port}/assets/sprite.svg`)
-  assert.equal(response.status, 200)
-  assert.match(await response.text(), /h1v2/)
-})
+        let response = await fetch(
+          `http://127.0.0.1:${server.config.server.port}/assets/sprite.svg`,
+        )
+        assert.equal(response.status, 200)
+        assert.match(await response.text(), new RegExp(`viewBox="${viewBox}"`))
+      }),
+      {
+        numRuns: 12,
+        examples: [
+          [true, 2],
+          [false, 2],
+        ],
+      },
+    )
+  },
+)
 
 test("createFixture runs cleanup hooks in LIFO order before removing the temp root", async (t) => {
   let events: string[] = []
@@ -2184,6 +2195,7 @@ async function findAgentDocs(dir: string): Promise<string[]> {
   for (let entry of entries) {
     if (
       entry.name === ".git" ||
+      entry.name === ".lane" ||
       entry.name === "node_modules" ||
       entry.name === "dist" ||
       entry.name === "build"

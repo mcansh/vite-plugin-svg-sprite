@@ -1,4 +1,5 @@
 {
+  "name": "svg-sprite-tools",
   "private": true,
   "type": "module",
   "scripts": {

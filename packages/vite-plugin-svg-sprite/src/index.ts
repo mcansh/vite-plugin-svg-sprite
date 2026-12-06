@@ -9,6 +9,7 @@ import { normalizePath } from "vite"
 
 import { fileOps } from "./file-ops.ts"
 import {
+  MIN_HASH_PREFIX_LENGTH,
   relativePosixPath,
   symbolDigest,
   uniqueHashPrefix,
@@ -198,9 +199,10 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
 
   // Content is keyed by file so a deleted file can leave the sprite.
   let devSymbolOwners = new Map<string, string>()
-  let devIconsByPath = new Map<string, { digest: string; symbolId: string }>()
+  let devIdsByPath = new Map<string, string>()
+  let devDigestsByPrefix = new Map<string, string[]>()
   let devIcons = new Map<string, { symbolId: string; content: string }>()
-  let pendingDevReads = new Map<string, { count: number }>()
+  let pendingDevReads = new Map<string, symbol>()
   let devRenderCache = new SpriteRenderCache()
   let devSprite: { body: string; etag: string } | undefined
   // The normalized output options are shared by the hooks for a single output.
@@ -297,31 +299,30 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
 
   async function readDevIcon(id: string) {
     let file = normalizePath(path.resolve(id))
-    let pending = pendingDevReads.get(file) ?? { count: 0 }
+    let pending = Symbol()
     pendingDevReads.set(file, pending)
-    pending.count++
     try {
       let content = await fileOps.readFile(id, "utf-8")
       let relativePath = relativePosixPath(config.root, id)
-      let digest = symbolDigest(relativePath)
-      let known = devIconsByPath.get(relativePath)
-      if (!known) {
-        let others = Array.from(devIconsByPath.values(), (entry) => entry.digest)
-        known = { digest, symbolId: symbolIdFor(id, uniqueHashPrefix(digest, others)) }
-        devIconsByPath.set(relativePath, known)
+      let symbolId = devIdsByPath.get(relativePath)
+      if (symbolId === undefined) {
+        let digest = symbolDigest(relativePath)
+        let prefix = digest.slice(0, MIN_HASH_PREFIX_LENGTH)
+        let others = devDigestsByPrefix.get(prefix) ?? []
+        symbolId = symbolIdFor(id, uniqueHashPrefix(digest, others))
+        others.push(digest)
+        devDigestsByPrefix.set(prefix, others)
+        devIdsByPath.set(relativePath, symbolId)
       }
       if (pendingDevReads.get(file) === pending) {
         // Move this file to the end so the last transform wins when IDs collide.
         devIcons.delete(file)
-        devIcons.set(file, { symbolId: known.symbolId, content })
+        devIcons.set(file, { symbolId, content })
         devSprite = undefined
       }
-      return { symbolId: known.symbolId, content }
+      return symbolId
     } finally {
-      pending.count--
-      if (pending.count === 0 && pendingDevReads.get(file) === pending) {
-        pendingDevReads.delete(file)
-      }
+      if (pendingDevReads.get(file) === pending) pendingDevReads.delete(file)
     }
   }
 
@@ -465,11 +466,11 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
           return { code, map: { mappings: "" }, meta: { [PLUGIN_NAME]: icon } }
         }
 
-        let icon = await readDevIcon(id)
-        let owner = devSymbolOwners.get(icon.symbolId)
-        if (owner === undefined) devSymbolOwners.set(icon.symbolId, id)
-        else if (owner !== id) this.warn(duplicateSymbolWarning(icon.symbolId, id, owner))
-        let url = `${getSpriteUrlPlaceholder()}#${icon.symbolId}`
+        let symbolId = await readDevIcon(id)
+        let owner = devSymbolOwners.get(symbolId)
+        if (owner === undefined) devSymbolOwners.set(symbolId, id)
+        else if (owner !== id) this.warn(duplicateSymbolWarning(symbolId, id, owner))
+        let url = `${getSpriteUrlPlaceholder()}#${symbolId}`
         return { code: js`export default ${JSON.stringify(url)};`, map: { mappings: "" } }
       },
 
