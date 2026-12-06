@@ -5,6 +5,9 @@ packages:
   - tests/compat
   - tools
 
+engineStrict: true
+shellEmulator: true
+
 allowBuilds:
   "@swc/core": true
   "@tailwindcss/oxide": true
