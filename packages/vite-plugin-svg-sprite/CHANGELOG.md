@@ -1,5 +1,32 @@
 # @mcansh/vite-plugin-svg-sprite
 
+## 0.9.0
+
+### Minor Changes
+
+- b778e29: Isolate styles and SVG fragment references for each icon in dev and production sprites. Icons can reuse gradient IDs and CSS classes while keeping their own colors, masks, and filters.
+
+  SVG imports still point to the same public symbol IDs. The sprite now keeps `<defs>` inside each symbol and rewrites internal IDs by default. Update CSS selectors, DOM queries, or direct fragment references that depend on the old markup. Set `svgstoreOptions.renameDefs` to `false` to preserve source IDs inside icons.
+
+- 7061e21: Remove the deprecated `logging` option and `createSvgSpritePlugin` export. Use Vite's `logLevel` to control logging, and import `svgSprite` in place of `createSvgSpritePlugin`.
+
+### Patch Changes
+
+- d4bf212: Include the `svgstoreOptions` type directly in the published ESM and CommonJS declarations. This removes the package's dependency on a separate `svgstore` type shim.
+- 8e6a5ca: Reuse each icon's prepared symbol in the dev server. A one-icon edit prepares that icon again, then the sprite is assembled as before. The dev ETag is still the quoted SHA-256 of the sprite body.
+- 2531839: Fix SVG imports through Vite's `import.meta.glob`. Eager imports return sprite symbol URLs, and lazy loaders resolve to them. Include the generated sprite in the build manifest when `build.manifest` is enabled.
+- c68b557: Speed up dev icon registration and keep successful SVG reads available while overlapping reads are pending or fail. Reuse the dev sprite response when a retransform leaves its inputs unchanged. Reject client sprite records that assign one symbol ID to multiple paths.
+- 00a4d47: Expose `symbolIdsInSprite` for inspecting an existing SVG sprite. The Vite plugin uses it to verify which symbols are available for SSR reuse.
+- c68b557: Use explicit runtime schemas for cached sprite build records and callback options.
+- 28edcf9: Include the final sprite URL in production JavaScript chunk hashes so cached chunks do not point to an old sprite after a rebuild.
+
+  Escape quoted sprite asset paths in production builds and preserve the original sprite asset when Vite filters SSR output.
+
+- efa9433: Link the security policy from the readme.
+- b8702c6: Ignore client sprite records from earlier builds when a Vite app builder runs the server environment first. Publish the server sprite in the client output so SSR URLs work even when the server and client import different SVGs. React Router 8 builds the client first and can reuse that build's record. Standalone SSR builds can also reuse a valid client record when the config includes builder options.
+- e080de9: Mark the package as side-effect free so bundlers can tree-shake unused exports. Importing it only defines the plugin; sprite files are written from Vite hooks.
+- 1ad2708: During a build, compute symbol hash prefixes from one sort of the icon digests. A prefix is still the shortest one of at least 8 characters that is not a prefix of another icon's digest.
+
 ## 0.8.0
 
 ### Minor Changes
