@@ -17,7 +17,7 @@ function testManifest() {
         chunks: {
           entry: {
             file: "test-entry.js",
-            modules: ["app/actions/public/entry.ts"],
+            modules: ["app/entry.browser.ts"],
             imports: [],
             dynamicImports: [],
             stylesheets: ["test-global.css"],
@@ -38,7 +38,7 @@ function testManifest() {
           },
         },
         entries: {
-          "app/actions/public/entry.ts": "entry",
+          "app/entry.browser.ts": "entry",
           "app/actions/public/lazy-star.tsx": "lazyStar",
           "app/actions/public/plus-button.tsx": "plus",
         },
@@ -104,5 +104,5 @@ export const assets = {
 
 // These calls stay on the resolver Vite scans, so the entry and stylesheet
 // are registered as browser inputs.
-export const scriptEntry = await resolved.getScriptEntry("app/actions/public/entry.ts")
+export const scriptEntry = await resolved.getScriptEntry("app/entry.browser.ts")
 export const stylesheetHref = await resolved.getHref("app/actions/public/global.css")
