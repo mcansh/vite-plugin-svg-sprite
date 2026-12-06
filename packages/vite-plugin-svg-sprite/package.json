@@ -33,7 +33,7 @@
   "sideEffects": false,
   "types": "./dist/index.d.ts",
   "exports": {
-    ".": "./dist/index.js",
+    ".": "./src/index.ts",
     "./package.json": "./package.json",
     "./client": {
       "types": "./client.d.ts"
@@ -41,7 +41,14 @@
   },
   "publishConfig": {
     "access": "public",
-    "provenance": true
+    "provenance": true,
+    "exports": {
+      ".": "./dist/index.js",
+      "./package.json": "./package.json",
+      "./client": {
+        "types": "./client.d.ts"
+      }
+    }
   },
   "scripts": {
     "build": "tsdown",

@@ -14,6 +14,7 @@ export default defineConfig({
   outDir: "dist",
   nodeProtocol: true,
   failOnWarn: true,
+  suppressWarnings: ["The `tsgo` generator on TypeScript 7.0 is deprecated"],
   platform: "node",
   tsconfig: "tsconfig.json",
   attw: true,
