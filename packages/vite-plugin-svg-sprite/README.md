@@ -2,6 +2,8 @@
 
 Vite plugin that combines imported SVGs into a single optimized sprite sheet, with each import resolving to a `<use href>`-ready symbol URL.
 
+Follow the [integration guide](https://github.com/mcansh/vite-plugin-svg-sprite/blob/dev/docs/content/integration.md) for setup and build checks. See the [documentation site source](https://github.com/mcansh/vite-plugin-svg-sprite/tree/dev/docs) for the Markdown and agent endpoints.
+
 ## Why use a sprite
 
 The browser downloads one sprite file and can cache it. Each icon in the page is a symbol URL. The page does not repeat the SVG markup inline.

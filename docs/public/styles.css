@@ -1,0 +1,364 @@
+:root {
+  color-scheme: light;
+  --paper: #f8f3e8;
+  --masthead: #eee5d2;
+  --ink: #302818;
+  --muted: #62553e;
+  --accent: #883d23;
+  --rule: #cec0a6;
+  --code: #efe6d3;
+  --selection: #e9c6a6;
+  --serif: Georgia, "Times New Roman", serif;
+  --gutter: clamp(1.25rem, 5vw, 3.5rem);
+
+  background: var(--paper);
+  color: var(--ink);
+  font:
+    100% / 1.65 system-ui,
+    sans-serif;
+  scrollbar-color: var(--rule) var(--paper);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --paper: #221e17;
+    --masthead: #2c251b;
+    --ink: #f6ebd6;
+    --muted: #c6b79f;
+    --accent: #f4b690;
+    --rule: #5e503b;
+    --code: #332b20;
+    --selection: #67442d;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+::selection {
+  background: var(--selection);
+  color: var(--ink);
+}
+
+a {
+  color: var(--accent);
+  text-underline-offset: 0.2em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.skip-link {
+  position: absolute;
+  inset: 0 auto auto var(--gutter);
+  z-index: 2;
+  padding: 0.45rem 0.75rem;
+  transform: translateY(-125%);
+  background: var(--paper);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+.topbar {
+  background: var(--masthead);
+  border-bottom: 1px solid var(--rule);
+}
+
+.masthead,
+.layout,
+.missing-page {
+  width: min(100%, 72rem);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.masthead {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: clamp(1.25rem, 4vw, 3.5rem);
+}
+
+.wordmark {
+  color: var(--ink);
+  font: 700 1.1rem / 1.2 var(--serif);
+  text-decoration: none;
+}
+
+.chapters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 clamp(0.9rem, 2.7vw, 1.75rem);
+}
+
+.chapters a,
+.repo-link {
+  font-size: 0.875rem;
+}
+
+.chapters a {
+  display: flex;
+  align-items: center;
+  min-height: 4rem;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+  text-decoration: none;
+}
+
+.chapters a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.chapters a[aria-current="page"] {
+  border-color: var(--accent);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.repo-link {
+  color: var(--ink);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 43rem) minmax(10rem, 1fr);
+  align-items: start;
+  column-gap: clamp(2rem, 6vw, 5rem);
+  padding-block: clamp(2.25rem, 5vw, 4.25rem) 5rem;
+}
+
+.margin {
+  position: sticky;
+  top: 1.5rem;
+  padding-top: 0.65rem;
+  font-size: 0.875rem;
+}
+
+.outline,
+.agent-links {
+  border-top: 1px solid var(--rule);
+  padding-top: 0.8rem;
+}
+
+.outline p {
+  margin: 0 0 0.4rem;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.outline-links {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.outline a,
+.agent-links a,
+.mobile-outline a {
+  display: block;
+  padding-block: 0.3rem;
+  overflow-wrap: anywhere;
+}
+
+.outline a,
+.mobile-outline a {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.outline a:hover,
+.mobile-outline a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.agent-links {
+  margin-top: 1.15rem;
+}
+
+.mobile-outline {
+  display: none;
+}
+
+article {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+article h1,
+.missing-page h1 {
+  margin: 0 0 1rem;
+  font: 500 clamp(2rem, 5vw, 3.3rem) / 1.08 var(--serif);
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.quickstart h1 {
+  max-inline-size: 16ch;
+  font-size: clamp(2.25rem, 6vw, 4rem);
+}
+
+article h1 + p {
+  max-inline-size: 58ch;
+  color: var(--muted);
+  font-size: 1.09rem;
+}
+
+article h2 {
+  margin: 2.85rem 0 0.65rem;
+  padding-top: 1.05rem;
+  border-top: 1px solid var(--rule);
+  font: 600 1.55rem / 1.3 var(--serif);
+  letter-spacing: -0.02em;
+  scroll-margin-top: 1rem;
+}
+
+.quickstart h2:first-of-type {
+  margin-top: 1.8rem;
+}
+
+article h3 {
+  margin: 1.8rem 0 0.45rem;
+  font-size: 1.05rem;
+}
+
+article p,
+article ul,
+article ol {
+  margin-block: 0.7rem 1rem;
+}
+
+article li + li {
+  margin-top: 0.4rem;
+}
+
+code {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.87em;
+  font-variant-ligatures: none;
+}
+
+:not(pre) > code {
+  padding: 0.1em 0.23em;
+  border-radius: 0.16em;
+  background: var(--code);
+  box-decoration-break: clone;
+}
+
+article pre {
+  --ui-neutral-bg-tint: var(--code);
+  --ui-neutral-border: var(--rule);
+
+  margin: 0.9rem 0 1.1rem;
+  padding: 0.95rem 1.1rem;
+  overflow-x: auto;
+  border: 1px solid var(--rule);
+  border-radius: 0.25rem;
+  background: var(--code);
+  color: var(--ink);
+  line-height: 1.6;
+  overflow-wrap: normal;
+}
+
+article pre.language-sh {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+article table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+article td,
+article th {
+  padding: 0.65rem;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+}
+
+article th {
+  background: var(--code);
+}
+
+.missing-page {
+  padding-block: 4rem;
+}
+
+@media (max-width: 56rem) {
+  .layout {
+    grid-template-columns: minmax(0, 43rem);
+    justify-content: center;
+  }
+
+  .margin {
+    position: static;
+    padding-top: 1.5rem;
+  }
+
+  .outline {
+    display: none;
+  }
+
+  .mobile-outline {
+    display: block;
+    margin-bottom: 1.5rem;
+    border-block: 1px solid var(--rule);
+    font-size: 0.875rem;
+  }
+
+  .mobile-outline summary {
+    padding-block: 0.55rem;
+    cursor: pointer;
+    font-weight: 650;
+  }
+
+  .mobile-outline nav {
+    padding: 0 0 0.65rem 1rem;
+  }
+
+  .agent-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.4rem;
+  }
+}
+
+@media (max-width: 41rem) {
+  .masthead {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-top: 0.85rem;
+    row-gap: 0.15rem;
+  }
+
+  .chapters {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .chapters a {
+    min-height: 2.7rem;
+  }
+
+  .layout {
+    padding-block: 1rem 3rem;
+  }
+
+  article td,
+  article th {
+    padding-inline: 0.35rem;
+  }
+}
