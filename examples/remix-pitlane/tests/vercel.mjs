@@ -9,7 +9,7 @@ test("the Vercel build serves SSR and packages the assets it references", async 
   const vite = new URL("./bin/vite.js", import.meta.resolve("vite/package.json"))
   execFileSync(process.execPath, [fileURLToPath(vite), "build"], {
     cwd: app,
-    env: { ...process.env, VERCEL: "1" },
+    env: { ...process.env, VERCEL: "1", NITRO_PRESET: "vercel" },
   })
 
   const output = new URL(".vercel/output/", app)

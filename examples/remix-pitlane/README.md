@@ -8,7 +8,7 @@ Pitlane builds the browser and server entries. Nitro runs the Remix fetch handle
 
 ## Deploy to Vercel
 
-Import the repository and set the project Root Directory to `examples/remix-v3-pitlane`. Enable **Include source files outside of the Root Directory** so Vercel can build the workspace packages. Use Node.js 24 and set `ENABLE_EXPERIMENTAL_COREPACK=1` in the project's build environment so Vercel uses the pnpm version pinned at the workspace root.
+Import the repository and set the project Root Directory to `examples/remix-pitlane`. Enable **Include source files outside of the Root Directory** so Vercel can build the workspace packages. Use Node.js 24 and set `ENABLE_EXPERIMENTAL_COREPACK=1` in the project's build environment so Vercel uses the pnpm version pinned at the workspace root.
 
 The checked-in [Vercel configuration](./vercel.json) builds the example and its workspace dependencies. Vercel sets `VERCEL=1`, which tells Nitro to write the SSR function and static files to `.vercel/output`.
 
@@ -19,7 +19,7 @@ Install and build from the repository root, then enter the example.
 ```sh
 pnpm install --frozen-lockfile
 pnpm --filter '@mcansh/vite-plugin-svg-sprite...' run build
-cd examples/remix-v3-pitlane
+cd examples/remix-pitlane
 ```
 
 ```sh

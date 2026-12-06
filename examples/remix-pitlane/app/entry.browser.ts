@@ -6,6 +6,7 @@ const app = run({
     let mod = await import(/* @vite-ignore */ moduleUrl)
     let exported = mod[exportName]
 
+    // oxlint-disable-next-line anti-slop/no-runtime-typeof -- Validate the dynamically imported component before handing it to Remix.
     if (typeof exported !== "function") {
       throw new TypeError(`Expected export '${exportName}' from '${moduleUrl}' to be a function`)
     }

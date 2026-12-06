@@ -1,4 +1,5 @@
-import { clientEntry, on, type Handle } from "remix/component"
+import type { Handle } from "remix/component"
+import { clientEntry, on } from "remix/component"
 
 type Star = { status: "idle" | "loading" | "error" } | { status: "loaded"; href: string }
 

@@ -191,7 +191,7 @@ The plugin uses the record only when the JSON has the expected fields, the root 
 
 ## Examples
 
-`examples/remix-v3-pitlane` is a Node app on Remix 3.2.0, Vite 8, and Pitlane `1.0.0-alpha.2`. Nitro runs the Remix fetch handler and packages it for Vercel. The sprite plugin turns SVG imports into sprite `<use href>` URLs in server-rendered HTML and client components. See `examples/remix-v3-pitlane/README.md`.
+`examples/remix-pitlane` is a Node app on Remix 3.2.0, Vite 8, and Pitlane `1.0.0-alpha.2`. Nitro runs the Remix fetch handler and packages it for Vercel. The sprite plugin turns SVG imports into sprite `<use href>` URLs in server-rendered HTML and client components. See `examples/remix-pitlane/README.md`.
 
 The other apps under `examples/` are a Vite app, a React Router app, and a Remix 2 app.
 
