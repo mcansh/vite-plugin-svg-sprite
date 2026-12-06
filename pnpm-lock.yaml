@@ -534,7 +534,7 @@ importers:
         specifier: catalog:inspect11
         version: 11.4.1(vite@6.4.6(@types/node@24.19.4)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))
 
-  examples/remix-pitlane:
+  examples/remix-v3-pitlane:
     dependencies:
       pitlane:
         specifier: 'catalog:'
