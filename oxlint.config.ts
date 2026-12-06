@@ -79,39 +79,51 @@ export default defineConfig({
   overrides: [
     {
       files: [
-        "examples/remix-pitlane/server.ts",
-        "examples/remix/app/entry.server.tsx",
+        "examples/remix-v2/app/entry.server.tsx",
         "scripts/remove-prerelease-changelogs.js",
+        "tests/bench-sprite.mjs",
         "tests/compat/smoke.cjs",
       ],
       rules: { "no-console": "off" },
     },
     {
-      files: ["examples/remix-pitlane/app/actions/**/*.tsx"],
+      files: ["examples/remix-v3-pitlane/app/actions/**/*.tsx"],
       rules: {
         "react/display-name": "off",
         "react/no-unknown-property": "off",
       },
     },
     {
-      files: ["examples/basic-vite/src/app.tsx"],
+      files: ["docs/app/actions/document.tsx"],
+      rules: { "react/display-name": "off" },
+    },
+    {
+      files: ["examples/vite/src/app.tsx"],
       rules: { "react/button-has-type": "off" },
     },
     {
       files: [
         "**/*.test.ts",
-        "examples/remix-pitlane/app/actions/public/plus-button.tsx",
+        "docs/tests/smoke.mjs",
+        "examples/remix-v3-pitlane/app/actions/public/lazy-star.tsx",
+        "examples/remix-v3-pitlane/app/actions/public/plus-button.tsx",
+        "examples/remix-v3-pitlane/tests/vercel.mjs",
         "scripts/remove-prerelease-changelogs.js",
       ],
       rules: { "typescript/no-floating-promises": "off" },
     },
     {
-      files: ["examples/my-react-router-app/app/routes/home.tsx", "**/*.test.ts"],
+      files: ["examples/react-router/app/routes/home.tsx", "**/*.test.ts"],
       rules: { "typescript/no-misused-promises": "off" },
+    },
+    {
+      files: ["packages/vite-plugin-svg-sprite/register-node-tsx.js"],
+      rules: { "typescript/await-thenable": "off" },
     },
     {
       files: ["packages/vite-plugin-svg-sprite/src/index.test.ts"],
       rules: {
+        "no-promise-executor-return": "off",
         "promise/no-return-in-finally": "off",
         "typescript/no-misused-spread": "off",
         "typescript/no-unsafe-type-assertion": "off",
