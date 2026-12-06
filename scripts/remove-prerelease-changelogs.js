@@ -8,8 +8,10 @@ const __dirname = url.fileURLToPath(new URL(".", import.meta.url))
 const rootDir = path.join(__dirname, "..")
 
 const DRY_RUN = false
+
 // pre-release headings look like: "1.15.0-pre.2"
 const PRE_RELEASE_HEADING_REGEXP = /^\d+\.\d+\.\d+-pre\.\d+$/i
+
 // stable headings look like: "1.15.0"
 const STABLE_HEADING_REGEXP = /^\d+\.\d+\.\d+$/i
 
@@ -18,8 +20,10 @@ main()
 async function main() {
   if (isPrereleaseMode()) {
     console.log("🚫 Skipping changelog removal in prerelease mode")
+
     return
   }
+
   await removePreReleaseChangelogs()
   console.log("✅ Removed pre-release changelogs")
 }
@@ -29,11 +33,14 @@ async function removePreReleaseChangelogs() {
 
   /** @type {Promise<any>[]} */
   let processes = []
+
   for (let pkg of allPackages) {
     let changelogPath = path.join(pkg.dir, "CHANGELOG.md")
+
     if (!fs.existsSync(changelogPath)) {
       continue
     }
+
     let changelogFileContents = fs.readFileSync(changelogPath, "utf-8")
     processes.push(
       (async () => {
@@ -73,12 +80,14 @@ async function removePreReleaseChangelogs() {
       })(),
     )
   }
+
   return Promise.all(processes)
 }
 
 function isPrereleaseMode() {
   try {
     let prereleaseFilePath = path.join(rootDir, ".changeset", "pre.json")
+
     return fs.existsSync(prereleaseFilePath)
   } catch (err) {
     return false
@@ -93,8 +102,10 @@ function findHeadingLineIndex(markdownContents, { level, startAtIndex, matcher }
   let index = markdownContents.split("\n").findIndex((line, i) => {
     if (i < startAtIndex || !line.startsWith(`${"#".repeat(level)} `)) return false
     let headingContents = line.slice(level + 1).trim()
+
     return matcher.test(headingContents)
   })
+
   return index
 }
 
@@ -105,5 +116,6 @@ function findHeadingLineIndex(markdownContents, { level, startAtIndex, matcher }
 function removeLines(markdownContents, { start, end }) {
   let lines = markdownContents.split("\n")
   lines.splice(start, end === "max" ? lines.length - start : end - start)
+
   return lines.join("\n")
 }

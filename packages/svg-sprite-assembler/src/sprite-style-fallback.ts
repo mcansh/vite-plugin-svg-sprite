@@ -13,12 +13,14 @@ export function applyStyleFallback(root: svgo.XastRoot, info: svgo.PluginInfo) {
   let restore = new Map<svgo.XastElement, svgo.XastChild[]>()
   let allStatic = true
   let selectedAttributes = new Set<string>()
+
   for (let node of svgo.querySelectorAll(root, "style")) {
     if (node.type !== "element" || (node.attributes.type && node.attributes.type !== "text/css")) {
       continue
     }
 
     let ast = css.parse(styleText(node))
+
     if (ast.type !== "StyleSheet") continue
     css.walk(ast, {
       visit: "AttributeSelector",
@@ -26,6 +28,7 @@ export function applyStyleFallback(root: svgo.XastRoot, info: svgo.PluginInfo) {
         selectedAttributes.add(css.ident.decode(name.name))
       },
     })
+
     let unconditional = ast.children.filter(
       (rule): rule is css.Rule =>
         rule.type === "Rule" &&
@@ -40,22 +43,28 @@ export function applyStyleFallback(root: svgo.XastRoot, info: svgo.PluginInfo) {
             part.type === "Raw",
         ),
     )
+
     let media = node.attributes.media
+
     if (media && media.toLowerCase() !== "all") unconditional.clear()
+
     if (unconditional.size !== ast.children.size) allStatic = false
     restore.set(node, node.children)
     node.children = [
       { type: "text", value: [...unconditional].map((rule) => css.generate(rule)).join("") },
     ]
   }
+
   if (!restore.size) return
 
   let originalAttrs = new Map<svgo.XastElement, Record<string, string>>()
+
   if (!allStatic) {
     for (let node of svgo.querySelectorAll(root, "*")) {
       if (node.type === "element") originalAttrs.set(node, { ...node.attributes })
     }
   }
+
   let visitor = inlineStyles?.fn(
     root,
     {
@@ -65,19 +74,23 @@ export function applyStyleFallback(root: svgo.XastRoot, info: svgo.PluginInfo) {
     },
     info,
   )
+
   return {
     ...visitor,
     root: {
       exit() {
         visitor?.root?.exit?.(root, null)
+
         for (let [node, children] of restore) node.children = children
 
         // Presentation attributes give browsers a fallback without overriding conditional CSS.
         for (let [node, attributes] of originalAttrs) {
           let style = node.attributes.style
           node.attributes = attributes
+
           if (!style || style === attributes.style) continue
           let inlineProperties = new Set<string>()
+
           if (attributes.style) {
             css.walk(css.parse(attributes.style, { context: "declarationList" }), {
               visit: "Declaration",
@@ -86,6 +99,7 @@ export function applyStyleFallback(root: svgo.XastRoot, info: svgo.PluginInfo) {
               },
             })
           }
+
           css.walk(css.parse(style, { context: "declarationList" }), {
             visit: "Declaration",
             enter({ property, value }) {

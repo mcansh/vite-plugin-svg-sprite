@@ -12,21 +12,27 @@ const require = createRequire(pluginPath)
 const { createServer } = await import(pathToFileURL(require.resolve("vite")))
 const { svgSprite } = await import(pluginPath)
 const baselinePath = process.argv[3]
+
 const baseline =
   baselinePath && !baselinePath.startsWith("--")
     ? await import(pathToFileURL(path.resolve(baselinePath)))
     : undefined
+
 const count = Number(process.argv[2] ?? 2_000)
 const revalidate = process.argv.includes("--revalidate")
+
 assert.ok(Number.isSafeInteger(count) && count > 0)
 
 let fixtures = Array.from({ length: count }, (_, index) => {
   let name = `icon-${index}`
   let file = `${name}.svg`
   let digest = createHash("sha512").update(file).digest("hex").slice(0, 8)
+
   return { file, digest, url: `/assets/sprite.svg#icon-${name}-${digest}` }
 })
+
 assert.equal(new Set(fixtures.map(({ digest }) => digest)).size, count)
+
 let root = await mkdtemp(path.join(tmpdir(), "svg-sprite-bench-"))
 
 async function measure(plugin) {
@@ -45,13 +51,16 @@ async function measure(plugin) {
       ws: false,
     },
   })
+
   try {
     if (revalidate) await server.listen()
     let started = performance.now()
+
     for (let { file, url } of fixtures) {
       let result = await server.transformRequest(`/${file}`)
       assert.ok(result?.code.includes(JSON.stringify(url)), file)
     }
+
     if (!revalidate) return Math.round(performance.now() - started)
 
     let localUrl = server.resolvedUrls?.local[0]
@@ -72,6 +81,7 @@ async function measure(plugin) {
     let response = await fetch(spriteUrl, { headers: { "If-None-Match": etag } })
     assert.equal(response.status, 304)
     assert.equal(response.headers.get("ETag"), etag)
+
     return Number((performance.now() - started).toFixed(2))
   } finally {
     await server.close()
@@ -82,9 +92,11 @@ try {
   for (let { file } of fixtures) {
     await writeFile(path.join(root, file), '<svg viewBox="0 0 1 1"><path d="M0 0h1v1z"/></svg>')
   }
+
   for (let index = 0; index < 5; index++) {
     let before = baseline && index % 2 === 0 ? await measure(baseline.svgSprite) : undefined
     let after = await measure(svgSprite)
+
     if (baseline && index % 2 !== 0) before = await measure(baseline.svgSprite)
     console.log(JSON.stringify({ icons: count, revalidate, beforeMs: before, afterMs: after }))
   }

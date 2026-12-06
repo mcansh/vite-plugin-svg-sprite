@@ -19,6 +19,7 @@ allowBuilds:
 catalog:
   "@arethetypeswrong/cli": "^0.18.5"
   "@changesets/cli": "^3.1.0"
+  "@cloudflare/oxlint-config": "^0.2.0"
   "@cloudflare/vite-plugin": "2.0.0-rc.9"
   "@manypkg/get-packages": "^3.1.0"
   "@npmcli/package-json": "^8.0.1"
@@ -54,7 +55,6 @@ catalog:
   "nitro": "3.0.261103-rc"
   "oxfmt": "^0.81.0"
   "oxlint": "^1.96.0"
-  "oxlint-tsgolint": "^7.0.2009"
   "pitlane": "1.0.0-alpha.2"
   "pkg-pr-new": "^0.0.95"
   "publint": "^0.3.25"
@@ -66,6 +66,7 @@ catalog:
   "tailwind-merge": "^3.7.3"
   "tailwindcss": "^4.3.5"
   "tsdown": "^0.23.8"
+  "tsrs": "^7.1.0-beta.tsrs9"
   "typescript": "^7.0.2"
   "valibot": "^1.5.0"
   "vite": "^8.4.1"

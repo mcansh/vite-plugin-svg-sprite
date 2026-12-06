@@ -1,7 +1,9 @@
+import cloudflare from "@cloudflare/oxlint-config"
 import type { OxlintConfig } from "oxlint"
 import { defineConfig } from "oxlint"
 
 export const IGNORE_PATTERNS = [
+  ...cloudflare.ignorePatterns,
   ".agent/**",
   ".agents/**",
   ".claude/**",
@@ -14,30 +16,18 @@ export const IGNORE_PATTERNS = [
   ".roo/**",
   ".windsurf/**",
   "**/coverage/**",
-  "node_modules/**",
   "pnpm-lock.yaml",
   "pnpm-workspace.yaml",
-  "tools/oxlint/anti-slop/**",
   "**/build/**",
   "**/dist/**",
+  "tools/oxlint/readable-spacing/vendor/**",
 ] as const satisfies OxlintConfig["ignorePatterns"]
 
 export default defineConfig({
-  // Ensure only explicitly enabled rules are used.
-  categories: {
-    correctness: "off",
-    nursery: "off",
-    pedantic: "off",
-    perf: "off",
-    restriction: "off",
-    style: "off",
-    suspicious: "off",
-  },
-  env: {
-    builtin: true,
-  },
+  extends: [cloudflare],
+  env: cloudflare.env,
+  jsPlugins: [...cloudflare.jsPlugins, "./tools/oxlint/readable-spacing/index.ts"],
   ignorePatterns: IGNORE_PATTERNS,
-  jsPlugins: [{ name: "anti-slop", specifier: "./tools/oxlint/anti-slop/index.ts" }],
   options: {
     typeAware: true,
     reportUnusedDisableDirectives: "error",
@@ -52,22 +42,33 @@ export default defineConfig({
     },
   },
   rules: {
-    "typescript/no-non-null-assertion": "error",
-    "anti-slop/no-chained-type-assertions": "error",
-    "anti-slop/no-conditional-empty-object-spread": "error",
-    "anti-slop/no-known-value-widening": "error",
-    "anti-slop/no-module-mocking": "error",
-    "anti-slop/no-object-parameters": "error",
-    "anti-slop/no-reflect-apply": "error",
-    "anti-slop/no-reflect-get": "error",
-    "anti-slop/no-runtime-typeof": "error",
-    "anti-slop/no-shape-in-symbol-names": "error",
-    "anti-slop/no-unknown-parameters": "error",
-    "anti-slop/no-unknown-returns": "error",
-    "anti-slop/no-unknown-type-aliases": "error",
-    "anti-slop/no-unsafe-dictionary-type": "error",
-    "anti-slop/no-widen-then-assert": "error",
-    "anti-slop/require-safety-comment-for-type-assertion": "error",
+    "readable-spacing/require-readable-spacing": "error",
+
+    // The local rule prefers let inside functions and const at module scope.
+    "prefer-const": "off",
+
+    // Adopt these preset rules separately from the tooling migration.
+    "@nkzw/no-instanceof": "off",
+    curly: "off",
+    eqeqeq: "off",
+    "import/no-namespace": "off",
+    "typescript/array-type": "off",
+    "typescript/no-unsafe-argument": "off",
+    "typescript/no-unsafe-assignment": "off",
+    "typescript/no-unsafe-call": "off",
+    "typescript/no-unsafe-member-access": "off",
+    "typescript/no-unsafe-return": "off",
+    "typescript/switch-exhaustiveness-check": "off",
+    "unicorn/catch-error-name": "off",
+    "unicorn/consistent-function-scoping": "off",
+    "unicorn/numeric-separators-style": "off",
+    "unicorn/prefer-array-some": "off",
+    "unicorn/prefer-optional-catch-binding": "off",
+    "unicorn/prefer-string-raw": "off",
+    "unicorn/prefer-string-replace-all": "off",
+    "unicorn/prefer-top-level-await": "off",
+    "unicorn/text-encoding-identifier-case": "off",
+
     "no-unused-vars": "off",
     "no-unused-expressions": "off",
     "no-useless-escape": "off",
@@ -76,6 +77,66 @@ export default defineConfig({
     "no-useless-catch": "off",
   },
   overrides: [
+    {
+      files: [
+        "examples/remix-v2/app/entry.server.tsx",
+        "scripts/remove-prerelease-changelogs.js",
+        "tests/bench-sprite.mjs",
+        "tests/compat/smoke.cjs",
+      ],
+      rules: { "no-console": "off" },
+    },
+    {
+      files: ["examples/remix-v3-pitlane/app/actions/**/*.tsx"],
+      rules: {
+        "react/display-name": "off",
+        "react/no-unknown-property": "off",
+      },
+    },
+    {
+      files: ["docs/app/actions/document.tsx"],
+      rules: { "react/display-name": "off" },
+    },
+    {
+      files: ["examples/vite/src/app.tsx"],
+      rules: { "react/button-has-type": "off" },
+    },
+    {
+      files: [
+        "**/*.test.ts",
+        "docs/tests/smoke.mjs",
+        "examples/remix-v3-pitlane/app/actions/public/lazy-star.tsx",
+        "examples/remix-v3-pitlane/app/actions/public/plus-button.tsx",
+        "examples/remix-v3-pitlane/tests/vercel.mjs",
+        "scripts/remove-prerelease-changelogs.js",
+      ],
+      rules: { "typescript/no-floating-promises": "off" },
+    },
+    {
+      files: ["examples/react-router/app/routes/home.tsx", "**/*.test.ts"],
+      rules: { "typescript/no-misused-promises": "off" },
+    },
+    {
+      files: ["packages/vite-plugin-svg-sprite/register-node-tsx.js"],
+      rules: { "typescript/await-thenable": "off" },
+    },
+    {
+      files: ["packages/vite-plugin-svg-sprite/src/index.test.ts"],
+      rules: {
+        "no-promise-executor-return": "off",
+        "promise/no-return-in-finally": "off",
+        "typescript/no-misused-spread": "off",
+        "typescript/no-unsafe-type-assertion": "off",
+        "unicorn/prefer-import-meta-properties": "off",
+      },
+    },
+    {
+      files: ["tests/compat/smoke.cjs"],
+      rules: {
+        "typescript/no-require-imports": "off",
+        "typescript/use-unknown-in-catch-callback-variable": "off",
+      },
+    },
     {
       files: ["**/*.{ts,tsx}"],
       plugins: ["typescript", "import"],
@@ -121,6 +182,14 @@ export default defineConfig({
       rules: {
         "sprite-test/no-after-close-after-fixture": "error",
       },
+    },
+    {
+      // The Cloudflare preset turns this rule off for tests. Keep the error.
+      files: [
+        "**/*.{test,spec,integration,e2e}.{ts,tsx,mts,cts}",
+        "**/__tests__/**/*.{ts,tsx,mts,cts}",
+      ],
+      rules: { "typescript/no-non-null-assertion": "error" },
     },
   ],
 })

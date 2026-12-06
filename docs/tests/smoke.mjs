@@ -14,6 +14,7 @@ test("the built Worker serves the site and its agent documentation", async (t) =
     let response = await fetch(new URL(path, origin))
     assert.equal(response.status, 200, path)
     assert.match(response.headers.get("Content-Type") ?? "", contentType, path)
+
     return response.text()
   }
 

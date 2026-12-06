@@ -29,6 +29,7 @@ const previews = [
 function Icon(handle: Handle<{ href: string; size: number }>) {
   return () => {
     let { href, size } = handle.props
+
     return (
       <svg width={size} height={size} aria-hidden="true">
         <use href={href} />
@@ -40,6 +41,7 @@ function Icon(handle: Handle<{ href: string; size: number }>) {
 function IconCollection(handle: Handle<{ title: string; icons: GalleryIcon[] }>) {
   return () => {
     let { title, icons } = handle.props
+
     return (
       <section class="panel collection" aria-label={title}>
         <h3>{title}</h3>
