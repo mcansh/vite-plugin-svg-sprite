@@ -1,0 +1,333 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-06T16:12:02Z",
+  "title": "Design System: Vite SVG Sprite docs",
+  "extensions": {
+    "colorMeta": {
+      "rust": {
+        "role": "primary",
+        "displayName": "Rust",
+        "tonalRamp": [
+          "oklch(15% 0.038 39.2)",
+          "oklch(25% 0.060 39.2)",
+          "oklch(35% 0.088 39.2)",
+          "oklch(45% 0.110 39.2)",
+          "oklch(55% 0.110 39.2)",
+          "oklch(65% 0.093 39.2)",
+          "oklch(80% 0.066 39.2)",
+          "oklch(95% 0.027 39.2)"
+        ]
+      },
+      "light-rust": {
+        "role": "primary",
+        "displayName": "Light rust",
+        "tonalRamp": [
+          "oklch(15% 0.031 52.6)",
+          "oklch(25% 0.049 52.6)",
+          "oklch(35% 0.071 52.6)",
+          "oklch(45% 0.088 52.6)",
+          "oklch(55% 0.088 52.6)",
+          "oklch(65% 0.075 52.6)",
+          "oklch(80% 0.053 52.6)",
+          "oklch(95% 0.022 52.6)"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "tonalRamp": [
+          "oklch(15% 0.005 86.4)",
+          "oklch(25% 0.009 86.4)",
+          "oklch(35% 0.012 86.4)",
+          "oklch(45% 0.016 86.4)",
+          "oklch(55% 0.016 86.4)",
+          "oklch(65% 0.013 86.4)",
+          "oklch(80% 0.009 86.4)",
+          "oklch(95% 0.004 86.4)"
+        ]
+      },
+      "masthead": {
+        "role": "neutral",
+        "displayName": "Masthead paper",
+        "tonalRamp": [
+          "oklch(15% 0.009 85.7)",
+          "oklch(25% 0.015 85.7)",
+          "oklch(35% 0.022 85.7)",
+          "oklch(45% 0.027 85.7)",
+          "oklch(55% 0.027 85.7)",
+          "oklch(65% 0.023 85.7)",
+          "oklch(80% 0.016 85.7)",
+          "oklch(95% 0.007 85.7)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "tonalRamp": [
+          "oklch(15% 0.010 84.1)",
+          "oklch(25% 0.016 84.1)",
+          "oklch(35% 0.024 84.1)",
+          "oklch(45% 0.029 84.1)",
+          "oklch(55% 0.029 84.1)",
+          "oklch(65% 0.025 84.1)",
+          "oklch(80% 0.018 84.1)",
+          "oklch(95% 0.007 84.1)"
+        ]
+      },
+      "muted-ink": {
+        "role": "neutral",
+        "displayName": "Muted ink",
+        "tonalRamp": [
+          "oklch(15% 0.014 81.6)",
+          "oklch(25% 0.021 81.6)",
+          "oklch(35% 0.031 81.6)",
+          "oklch(45% 0.039 81.6)",
+          "oklch(55% 0.039 81.6)",
+          "oklch(65% 0.033 81.6)",
+          "oklch(80% 0.023 81.6)",
+          "oklch(95% 0.010 81.6)"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Rule",
+        "tonalRamp": [
+          "oklch(15% 0.014 83.0)",
+          "oklch(25% 0.021 83.0)",
+          "oklch(35% 0.031 83.0)",
+          "oklch(45% 0.039 83.0)",
+          "oklch(55% 0.039 83.0)",
+          "oklch(65% 0.033 83.0)",
+          "oklch(80% 0.023 83.0)",
+          "oklch(95% 0.010 83.0)"
+        ]
+      },
+      "code-paper": {
+        "role": "neutral",
+        "displayName": "Code paper",
+        "tonalRamp": [
+          "oklch(15% 0.009 85.7)",
+          "oklch(25% 0.015 85.7)",
+          "oklch(35% 0.022 85.7)",
+          "oklch(45% 0.027 85.7)",
+          "oklch(55% 0.027 85.7)",
+          "oklch(65% 0.023 85.7)",
+          "oklch(80% 0.016 85.7)",
+          "oklch(95% 0.007 85.7)"
+        ]
+      },
+      "selection": {
+        "role": "neutral",
+        "displayName": "Selection",
+        "tonalRamp": [
+          "oklch(15% 0.020 64.4)",
+          "oklch(25% 0.032 64.4)",
+          "oklch(35% 0.047 64.4)",
+          "oklch(45% 0.058 64.4)",
+          "oklch(55% 0.058 64.4)",
+          "oklch(65% 0.050 64.4)",
+          "oklch(80% 0.035 64.4)",
+          "oklch(95% 0.015 64.4)"
+        ]
+      },
+      "dark-paper": {
+        "role": "neutral",
+        "displayName": "Dark paper",
+        "tonalRamp": [
+          "oklch(15% 0.005 81.6)",
+          "oklch(25% 0.008 81.6)",
+          "oklch(35% 0.011 81.6)",
+          "oklch(45% 0.014 81.6)",
+          "oklch(55% 0.014 81.6)",
+          "oklch(65% 0.012 81.6)",
+          "oklch(80% 0.009 81.6)",
+          "oklch(95% 0.004 81.6)"
+        ]
+      },
+      "dark-masthead": {
+        "role": "neutral",
+        "displayName": "Dark masthead paper",
+        "tonalRamp": [
+          "oklch(15% 0.007 76.5)",
+          "oklch(25% 0.011 76.5)",
+          "oklch(35% 0.016 76.5)",
+          "oklch(45% 0.020 76.5)",
+          "oklch(55% 0.020 76.5)",
+          "oklch(65% 0.017 76.5)",
+          "oklch(80% 0.012 76.5)",
+          "oklch(95% 0.005 76.5)"
+        ]
+      },
+      "light-ink": {
+        "role": "neutral",
+        "displayName": "Light ink",
+        "tonalRamp": [
+          "oklch(15% 0.011 83.6)",
+          "oklch(25% 0.017 83.6)",
+          "oklch(35% 0.024 83.6)",
+          "oklch(45% 0.030 83.6)",
+          "oklch(55% 0.030 83.6)",
+          "oklch(65% 0.026 83.6)",
+          "oklch(80% 0.018 83.6)",
+          "oklch(95% 0.008 83.6)"
+        ]
+      },
+      "light-muted-ink": {
+        "role": "neutral",
+        "displayName": "Light muted ink",
+        "tonalRamp": [
+          "oklch(15% 0.013 79.6)",
+          "oklch(25% 0.020 79.6)",
+          "oklch(35% 0.030 79.6)",
+          "oklch(45% 0.037 79.6)",
+          "oklch(55% 0.037 79.6)",
+          "oklch(65% 0.032 79.6)",
+          "oklch(80% 0.022 79.6)",
+          "oklch(95% 0.009 79.6)"
+        ]
+      },
+      "dark-rule": {
+        "role": "neutral",
+        "displayName": "Dark rule",
+        "tonalRamp": [
+          "oklch(15% 0.013 77.6)",
+          "oklch(25% 0.021 77.6)",
+          "oklch(35% 0.030 77.6)",
+          "oklch(45% 0.037 77.6)",
+          "oklch(55% 0.037 77.6)",
+          "oklch(65% 0.032 77.6)",
+          "oklch(80% 0.022 77.6)",
+          "oklch(95% 0.009 77.6)"
+        ]
+      },
+      "dark-code-paper": {
+        "role": "neutral",
+        "displayName": "Dark code paper",
+        "tonalRamp": [
+          "oklch(15% 0.008 75.5)",
+          "oklch(25% 0.012 75.5)",
+          "oklch(35% 0.018 75.5)",
+          "oklch(45% 0.022 75.5)",
+          "oklch(55% 0.022 75.5)",
+          "oklch(65% 0.019 75.5)",
+          "oklch(80% 0.013 75.5)",
+          "oklch(95% 0.006 75.5)"
+        ]
+      },
+      "dark-selection": {
+        "role": "neutral",
+        "displayName": "Dark selection",
+        "tonalRamp": [
+          "oklch(15% 0.021 53.7)",
+          "oklch(25% 0.033 53.7)",
+          "oklch(35% 0.048 53.7)",
+          "oklch(45% 0.060 53.7)",
+          "oklch(55% 0.060 53.7)",
+          "oklch(65% 0.051 53.7)",
+          "oklch(80% 0.036 53.7)",
+          "oklch(95% 0.015 53.7)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Quickstart article title."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Reference page title."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Article section headings."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Article prose."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Masthead links and contents."
+      },
+      "code": {
+        "displayName": "Code",
+        "purpose": "Commands, code examples, and inline identifiers."
+      }
+    },
+    "breakpoints": [
+      {
+        "name": "Single-column article",
+        "value": "56rem"
+      },
+      {
+        "name": "Two-row masthead",
+        "value": "41rem"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Chapter navigation",
+      "kind": "nav",
+      "refersTo": "chapter-navigation",
+      "description": "The masthead links to the quickstart and package references.",
+      "html": "<nav class=\"ds-chapters\" aria-label=\"Documentation\"><a href=\"/\" aria-current=\"page\">Get started</a><a href=\"/reference\">Plugin reference</a><a href=\"/assembler\">Sprite assembler</a></nav>",
+      "css": ".ds-chapters { display: flex; flex-wrap: wrap; gap: 0 clamp(0.9rem, 2.7vw, 1.75rem); background: var(--masthead, #eee5d2); border-bottom: 1px solid var(--rule, #cec0a6); font: 0.875rem / 1.65 system-ui, sans-serif; } .ds-chapters a { display: flex; align-items: center; min-height: 4rem; color: var(--muted, #62553e); border-bottom: 2px solid transparent; text-decoration: none; } .ds-chapters a:hover { color: var(--ink, #302818); text-decoration: underline; } .ds-chapters a[aria-current=\"page\"] { border-color: var(--accent, #883d23); color: var(--ink, #302818); font-weight: 700; } .ds-chapters a:focus-visible { outline: 2px solid var(--accent, #883d23); outline-offset: 4px; } @media (max-width: 41rem) { .ds-chapters a { min-height: 2.7rem; } }"
+    },
+    {
+      "name": "Section outline",
+      "kind": "nav",
+      "refersTo": "section-outline",
+      "description": "Article section links sit in the margin on wide screens.",
+      "html": "<nav class=\"ds-outline\" aria-label=\"On this page\"><p>On this page</p><ul><li><a href=\"#install-and-configure\">Install and configure</a></li><li><a href=\"#render-an-icon\">Render an icon</a></li><li><a href=\"#verify-the-build\">Verify the build</a></li><li><a href=\"#use-framework-examples\">Use framework examples</a></li></ul></nav>",
+      "css": ".ds-outline { border-top: 1px solid var(--rule, #cec0a6); padding-top: 0.8rem; font: 0.875rem / 1.65 system-ui, sans-serif; } .ds-outline p { margin: 0 0 0.4rem; color: var(--ink, #302818); font-weight: 700; } .ds-outline ul { list-style: none; margin: 0; padding: 0; } .ds-outline a { display: block; padding-block: 0.3rem; color: var(--muted, #62553e); text-decoration: none; } .ds-outline a:hover { color: var(--accent, #883d23); text-decoration: underline; } .ds-outline a:focus-visible { outline: 2px solid var(--accent, #883d23); outline-offset: 4px; }"
+    },
+    {
+      "name": "Outline disclosure",
+      "kind": "nav",
+      "refersTo": "outline-disclosure",
+      "description": "A native disclosure gives narrow screens the same section links.",
+      "html": "<details class=\"ds-outline-disclosure\"><summary>On this page</summary><nav aria-label=\"On this page\"><ul><li><a href=\"#install-and-configure\">Install and configure</a></li><li><a href=\"#render-an-icon\">Render an icon</a></li><li><a href=\"#verify-the-build\">Verify the build</a></li><li><a href=\"#use-framework-examples\">Use framework examples</a></li></ul></nav></details>",
+      "css": ".ds-outline-disclosure { border-block: 1px solid var(--rule, #cec0a6); color: var(--ink, #302818); font: 0.875rem / 1.65 system-ui, sans-serif; } .ds-outline-disclosure summary { padding-block: 0.55rem; cursor: pointer; font-weight: 650; } .ds-outline-disclosure nav { padding: 0 0 0.65rem 1rem; } .ds-outline-disclosure summary:focus-visible { outline: 2px solid var(--accent, #883d23); outline-offset: 4px; } .ds-outline-disclosure ul { list-style: none; margin: 0; padding: 0; } .ds-outline-disclosure a { display: block; padding-block: 0.3rem; color: var(--muted, #62553e); text-decoration: none; } .ds-outline-disclosure a:hover { color: var(--accent, #883d23); text-decoration: underline; } .ds-outline-disclosure a:focus-visible { outline: 2px solid var(--accent, #883d23); outline-offset: 4px; }"
+    },
+    {
+      "name": "Code block",
+      "kind": "custom",
+      "refersTo": "code-block",
+      "description": "Inset code examples use a thin border. Shell commands wrap.",
+      "html": "<pre class=\"ds-code-block ds-code-shell\"><code>npm install -D @mcansh/vite-plugin-svg-sprite</code></pre>",
+      "css": ".ds-code-block { margin: 0.9rem 0 1.1rem; padding: 0.95rem 1.1rem; overflow-x: auto; border: 1px solid var(--rule, #cec0a6); border-radius: 0.25rem; background: var(--code, #efe6d3); color: var(--ink, #302818); line-height: 1.6; } .ds-code-block code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.87em; font-variant-ligatures: none; } .ds-code-shell { white-space: pre-wrap; overflow-wrap: anywhere; }"
+    },
+    {
+      "name": "Inline code",
+      "kind": "custom",
+      "refersTo": "inline-code",
+      "description": "Inline code identifies a command, filename, or symbol inside a sentence.",
+      "html": "<code class=\"ds-inline-code\">vite.config.ts</code>",
+      "css": ".ds-inline-code { padding: 0.1em 0.23em; border-radius: 0.16em; background: var(--code, #efe6d3); color: var(--ink, #302818); box-decoration-break: clone; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.87em; font-variant-ligatures: none; }"
+    },
+    {
+      "name": "Reference table",
+      "kind": "custom",
+      "refersTo": "reference-table",
+      "description": "Reference tables use shaded headers and thin row rules.",
+      "html": "<table class=\"ds-reference-table\"><thead><tr><th>Option</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>spriteOutputName</code></td><td><code>&quot;sprite.svg&quot;</code></td><td>Asset name of the sprite file.</td></tr></tbody></table>",
+      "css": ".ds-reference-table { width: 100%; border-collapse: collapse; color: var(--ink, #302818); font: 0.9rem / 1.65 system-ui, sans-serif; } .ds-reference-table th, .ds-reference-table td { padding: 0.65rem; border-bottom: 1px solid var(--rule, #cec0a6); text-align: left; vertical-align: top; } .ds-reference-table th { background: var(--code, #efe6d3); } @media (max-width: 41rem) { .ds-reference-table th, .ds-reference-table td { padding-inline: 0.35rem; } }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Handbook",
+    "overview": "The docs read like a technical handbook. A chapter masthead sets the context, a wide article holds the instructions, and a small contents margin keeps section links within reach.\n\nWarm paper and serif headings give the guide its character. Examples sit on inset paper so commands and code are easy to find while reading.",
+    "keyCharacteristics": [
+      "Warm light and dark palettes with one link accent.",
+      "Serif article headings, system body text, and monospace code.",
+      "Chapter navigation above the article and section links beside it or in a disclosure."
+    ],
+    "dos": [
+      "Do identify the current chapter with `aria-current=\"page\"` and the active chapter style.",
+      "Do keep section links within reach above the article on narrow screens.",
+      "Do let shell commands wrap within the article width."
+    ]
+  }
+}
