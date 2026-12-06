@@ -4,6 +4,7 @@ import path from "node:path"
 
 import type { SpriteOptions } from "@mcansh/svg-sprite-assembler"
 import { renderSprite, SpriteRenderCache, symbolIdsInSprite } from "@mcansh/svg-sprite-assembler"
+import * as v from "valibot"
 import type { Plugin, ResolvedConfig } from "vite"
 import { normalizePath } from "vite"
 
@@ -56,13 +57,25 @@ export type Config = Partial<{
  * Written by a client build so that server builds of the same project can
  * point at the client sprite and only add the icons it doesn't have.
  */
-type ClientBuildRecord = {
-  root: string
-  outDir: string
-  spriteFileName: string
-  symbolIds: Array<string>
-  symbolIdsByPath?: Record<string, string>
-}
+const StringValue = v.string()
+const ClientBuildRecordSchema = v.object({
+  root: StringValue,
+  outDir: StringValue,
+  spriteFileName: StringValue,
+  symbolIds: v.array(StringValue),
+  symbolIdsByPath: v.optional(
+    v.pipe(
+      v.unknown(),
+      v.check((value) => !Array.isArray(value)),
+      v.record(StringValue, StringValue),
+      v.check((byPath) => {
+        let ids = Object.values(byPath)
+        return new Set(ids).size === ids.length
+      }),
+    ),
+  ),
+})
+type ClientBuildRecord = v.InferOutput<typeof ClientBuildRecordSchema>
 
 type SpriteIcon = {
   relativePath: string
@@ -126,31 +139,6 @@ export const DEFAULT_COPY_ATTRS = [
   "stroke-dasharray",
   "stroke-dashoffset",
 ]
-
-/* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-runtime-typeof -- Validate the JSON cache record before using it. */
-function isClientBuildRecord(value: unknown): value is ClientBuildRecord {
-  if (
-    typeof value !== "object" ||
-    value === null ||
-    !("root" in value) ||
-    typeof value.root !== "string" ||
-    !("outDir" in value) ||
-    typeof value.outDir !== "string" ||
-    !("spriteFileName" in value) ||
-    typeof value.spriteFileName !== "string" ||
-    !("symbolIds" in value) ||
-    !Array.isArray(value.symbolIds) ||
-    !value.symbolIds.every((id) => typeof id === "string")
-  )
-    return false
-  if (!("symbolIdsByPath" in value)) return true
-
-  let byPath = value.symbolIdsByPath
-  if (typeof byPath !== "object" || byPath === null || Array.isArray(byPath)) return false
-  let ids = Object.values(byPath)
-  return ids.every((id) => typeof id === "string") && new Set(ids).size === ids.length
-}
-/* oxlint-enable anti-slop/no-unknown-parameters, anti-slop/no-runtime-typeof */
 
 // what an id that isn't known can contain. A known id only matches where an unknown one would
 // end, so it can't claim the start of a longer id that is completed at runtime.
@@ -259,9 +247,9 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
 
   async function readClientBuildRecord(): Promise<ClientBuildRecord | null> {
     let recordPath = getClientBuildRecordPath()
-    let record: unknown
+    let parsed: unknown
     try {
-      record = JSON.parse(await fs.readFile(recordPath, "utf-8"))
+      parsed = JSON.parse(await fs.readFile(recordPath, "utf-8"))
     } catch (error) {
       if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) {
         config.logger.warn(`[${PLUGIN_NAME}] ignoring unreadable ${recordPath}: ${String(error)}`)
@@ -269,11 +257,13 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
       return null
     }
 
-    if (!isClientBuildRecord(record)) {
+    let result = v.safeParse(ClientBuildRecordSchema, parsed)
+    if (!result.success) {
       config.logger.warn(`[${PLUGIN_NAME}] ignoring invalid ${recordPath}`)
       return null
     }
 
+    let record = result.output
     if (record.root !== config.root) return null
     let clientSprite = path.join(record.outDir, record.spriteFileName)
     let spriteStat = await fs.stat(clientSprite).catch(() => null)
@@ -574,8 +564,7 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
           let explicitFileName: string | undefined
           if (
             serverFirst &&
-            // oxlint-disable-next-line anti-slop/no-runtime-typeof -- Vite accepts a pattern or a callback.
-            (typeof output.assetFileNames !== "string" ||
+            (!v.is(StringValue, output.assetFileNames) ||
               !/\[hash(?::\d+)?\]/.test(output.assetFileNames))
           ) {
             // A fixed asset filename can refer to different sprites in each

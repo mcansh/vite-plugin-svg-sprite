@@ -56,7 +56,8 @@
   },
   "dependencies": {
     "css-tree": "catalog:",
-    "svgo": "catalog:"
+    "svgo": "catalog:",
+    "valibot": "catalog:"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "catalog:",

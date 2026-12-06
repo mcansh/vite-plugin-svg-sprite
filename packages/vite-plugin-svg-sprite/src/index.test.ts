@@ -488,7 +488,7 @@ test("an external SVG stays out of its environment's sprite", async (t) => {
 function spriteBuilderConfig(
   root: string,
   cacheDir: string,
-  assetFileNames = "assets/[name]-[hash][extname]",
+  assetFileNames: string | (() => string) = "assets/[name]-[hash][extname]",
 ): InlineConfig {
   let output = { entryFileNames: "[name].mjs", assetFileNames }
   return {
@@ -656,8 +656,12 @@ test("a server-first builder ignores a client sprite record from an earlier buil
   assert.match(sprite, /viewBox="0 0 3 3"/)
 })
 
-for (let assetFileNames of ["assets/[name]-[hash][extname]", "assets/[name][extname]"]) {
-  test(`a server-first rebuild publishes the SSR sprite with ${assetFileNames}`, async (t) => {
+for (let [name, assetFileNames] of [
+  ["a hashed pattern", "assets/[name]-[hash][extname]"],
+  ["a fixed pattern", "assets/[name][extname]"],
+  ["a filename callback", () => "assets/[name][extname]"],
+] as const) {
+  test(`a server-first rebuild publishes the SSR sprite with ${name}`, async (t) => {
     let { config } = await createFixture(t, {
       "client.js": `
         import kept from "./kept.svg";
@@ -745,6 +749,7 @@ test("SSR warns and emits a standalone sprite for invalid client build records",
   let invalidRecords = [
     null,
     { ...baseRecord, symbolIds: [123, "icon-kept"] },
+    { ...baseRecord, symbolIds: ["icon-other"], symbolIdsByPath: ["icon-other"] },
     { ...baseRecord, spriteFileName: "directory.svg", symbolIds: ["icon-kept"] },
   ]
   let duplicatedOwners = fc.stringMatching(/^[a-z]{1,12}$/).map((name) => ({

@@ -1,5 +1,6 @@
 import * as css from "css-tree"
 import * as svgo from "svgo"
+import { is, nullish, string } from "valibot"
 
 import type { AnimationNames } from "./sprite-animation.ts"
 import {
@@ -212,11 +213,12 @@ function cleanIcon(root: svgo.XastRoot, options: SpriteOptions) {
   if (cleanDefs.length || cleanSymbols.length) cleanChildren(root, false)
 }
 
+const LiteralAttribute = nullish(string())
+
 function setAttributes(target: Record<string, string>, option: SpriteOptions["symbolAttrs"]) {
   if (option === undefined || option === true || option === false) return
   for (let [name, value] of Object.entries(option)) {
-    // oxlint-disable-next-line anti-slop/no-runtime-typeof -- Legacy attribute options accept function values.
-    let attr = typeof value === "function" ? value(target[name]) : value
+    let attr = is(LiteralAttribute, value) ? value : value(target[name])
     if (attr === null) delete target[name]
     else if (attr !== undefined) target[name] = attr
   }
