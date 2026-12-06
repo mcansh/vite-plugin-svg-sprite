@@ -10,25 +10,25 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@remix-run/node": "^2.17.5",
-    "@remix-run/react": "^2.17.5",
-    "@remix-run/serve": "^2.17.5",
-    "clsx": "^2.1.1",
-    "isbot": "^5.2.3",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "tailwind-merge": "^3.7.0"
+    "@remix-run/node": "catalog:",
+    "@remix-run/react": "catalog:",
+    "@remix-run/serve": "catalog:",
+    "clsx": "catalog:",
+    "isbot": "catalog:",
+    "react": "catalog:react18",
+    "react-dom": "catalog:react18",
+    "tailwind-merge": "catalog:"
   },
   "devDependencies": {
     "@mcansh/vite-plugin-svg-sprite": "workspace:*",
-    "@remix-run/dev": "^2.17.5",
-    "@types/react": "^18.3.0",
-    "@types/react-dom": "^18.3.0",
-    "heroicons": "^2.2.0",
-    "lucide-static": "^1.75.0",
-    "typescript": "^5.9.3",
-    "vite": "^6.4.1",
-    "vite-plugin-inspect": "^11.3.0"
+    "@remix-run/dev": "catalog:",
+    "@types/react": "catalog:react18",
+    "@types/react-dom": "catalog:react18",
+    "heroicons": "catalog:",
+    "lucide-static": "catalog:",
+    "typescript": "catalog:typescript5",
+    "vite": "catalog:vite6",
+    "vite-plugin-inspect": "catalog:inspect11"
   },
   "engines": {
     "node": ">=18.0.0"

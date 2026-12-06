@@ -17,16 +17,16 @@
     "lint": "oxlint --fix"
   },
   "dependencies": {
-    "pitlane": "1.0.0-alpha.2",
-    "remix": "3.2.0"
+    "pitlane": "catalog:",
+    "remix": "catalog:"
   },
   "devDependencies": {
     "@mcansh/vite-plugin-svg-sprite": "workspace:*",
-    "@types/node": "^24.19.2",
-    "oxfmt": "^0.79.0",
-    "oxlint": "^1.94.0",
-    "typescript": "^7.0.2",
-    "vite": "^8.3.8"
+    "@types/node": "catalog:",
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:"
   },
   "engines": {
     "node": ">=24.3.0"

@@ -61,15 +61,15 @@
   "devDependencies": {
     "@arethetypeswrong/cli": "catalog:",
     "@mcansh/svg-sprite-assembler": "workspace:*",
-    "@remix-run/node-tsx": "^1.0.0",
+    "@remix-run/node-tsx": "catalog:",
     "@total-typescript/tsconfig": "catalog:",
     "@types/css-tree": "catalog:",
     "@types/node": "catalog:",
-    "fast-check": "^4.11.0",
+    "fast-check": "catalog:",
     "publint": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",
-    "vite": "^8.3.8"
+    "vite": "catalog:"
   },
   "peerDependencies": {
     "vite": "^5.0.0-0 || ^6.0.0-0 || ^7.0.0-0 || ^8.0.0-0"
