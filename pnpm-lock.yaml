@@ -280,8 +280,8 @@ catalogs:
       specifier: ^5.2.5
       version: 5.2.5
     lucide-static:
-      specifier: ^1.87.0
-      version: 1.87.0
+      specifier: ^1.88.0
+      version: 1.88.0
     nitro:
       specifier: 3.0.261103-rc
       version: 3.0.261103-rc
@@ -292,8 +292,8 @@ catalogs:
       specifier: ^1.96.0
       version: 1.96.0
     pitlane:
-      specifier: 1.0.0-alpha.2
-      version: 1.0.0-alpha.2
+      specifier: 1.0.0-alpha.4
+      version: 1.0.0-alpha.4
     pkg-pr-new:
       specifier: ^0.0.95
       version: 0.0.95
@@ -310,8 +310,8 @@ catalogs:
       specifier: ^8.5.3
       version: 8.5.3
     remix:
-      specifier: 3.2.0
-      version: 3.2.0
+      specifier: 3.4.0
+      version: 3.4.0
     svgo:
       specifier: ^4.1.0
       version: 4.1.0
@@ -331,17 +331,24 @@ catalogs:
       specifier: ^7.0.2
       version: 7.0.2
     valibot:
-      specifier: ^1.5.0
-      version: 1.5.0
+      specifier: ^1.6.0
+      version: 1.6.0
     vite:
       specifier: ^8.4.1
       version: 8.4.1
     vite-plugin-devtools-json:
-      specifier: ^1.0.0
+      specifier: ^1.1.2
       version: 1.1.2
     vite-plugin-inspect:
       specifier: ^12.1.0
       version: 12.1.0
+  docs:
+    pitlane:
+      specifier: 1.0.0-alpha.3
+      version: 1.0.0-alpha.3
+    remix:
+      specifier: 3.2.0
+      version: 3.2.0
   inspect11:
     vite-plugin-inspect:
       specifier: ^11.4.1
@@ -385,7 +392,7 @@ overrides:
   '@remix-run/dev>@npmcli/package-json': ^8.0.1
   '@remix-run/dev>@vanilla-extract/integration': ^8.0.11
   '@remix-run/dev>cacache': ^21.0.2
-  '@remix-run/dev>minimatch': ^11.0.9
+  '@remix-run/dev>minimatch': ^11.0.10
   '@remix-run/dev>remark-mdx-frontmatter': ^6.0.0
   esbuild@<0.25.0: ^0.25.12
   '@remix-run/router@1.23.3': 1.23.4
@@ -451,10 +458,10 @@ importers:
         specifier: 'catalog:'
         version: 2026.11.29(@sdxc/cli@2026.11.10(remix@3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)))(remix@3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))
       pitlane:
-        specifier: 'catalog:'
-        version: 1.0.0-alpha.2(remix@3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+        specifier: catalog:docs
+        version: 1.0.0-alpha.3(remix@3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       remix:
-        specifier: 'catalog:'
+        specifier: catalog:docs
         version: 3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)
     devDependencies:
       '@cloudflare/vite-plugin':
@@ -520,7 +527,7 @@ importers:
         version: 2.2.0
       lucide-static:
         specifier: 'catalog:'
-        version: 1.87.0
+        version: 1.88.0
       tailwindcss:
         specifier: 'catalog:'
         version: 4.3.5
@@ -578,7 +585,7 @@ importers:
         version: 2.2.0
       lucide-static:
         specifier: 'catalog:'
-        version: 1.87.0
+        version: 1.88.0
       typescript:
         specifier: catalog:typescript5
         version: 5.9.3
@@ -593,10 +600,10 @@ importers:
     dependencies:
       pitlane:
         specifier: 'catalog:'
-        version: 1.0.0-alpha.2(remix@3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+        version: 1.0.0-alpha.4(remix@3.4.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       remix:
         specifier: 'catalog:'
-        version: 3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)
+        version: 3.4.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)
     devDependencies:
       '@mcansh/vite-plugin-svg-sprite':
         specifier: 'workspace:'
@@ -609,7 +616,7 @@ importers:
         version: 2.2.0
       lucide-static:
         specifier: 'catalog:'
-        version: 1.87.0
+        version: 1.88.0
       nitro:
         specifier: 'catalog:'
         version: 3.0.261103-rc
@@ -661,7 +668,7 @@ importers:
         version: 4.1.0
       valibot:
         specifier: 'catalog:'
-        version: 1.5.0(typescript@7.0.2)
+        version: 1.6.0(typescript@7.0.2)
     devDependencies:
       '@arethetypeswrong/cli':
         specifier: 'catalog:'
@@ -698,7 +705,7 @@ importers:
         version: 4.1.0
       valibot:
         specifier: 'catalog:'
-        version: 1.5.0(typescript@7.0.2)
+        version: 1.6.0(typescript@7.0.2)
     devDependencies:
       '@arethetypeswrong/cli':
         specifier: 'catalog:'
@@ -2609,8 +2616,8 @@ packages:
     resolution: {integrity: sha512-BeFxs0TMVwJgHRbGGRsnTqgCgs3nst0VcCirPJAlxxezvJekrL321ZIpyQ5TwP3QomZtYzeL494gys/kmeM1ZQ==}
     engines: {node: ^12.22.0 || ^14.17.0 || >=16.0.0}
 
-  '@pitlane/assets@0.1.0':
-    resolution: {integrity: sha512-4eXUkhK6eSLLH+LmcWB+GoAMy1AOeb+I1YhtpDrsDIerEH+FI93Yfkj2gQBdawNxpsLAOK/1BH7OhIOab1hLuA==}
+  '@pitlane/assets@0.2.1':
+    resolution: {integrity: sha512-j1b1lrydkqxLlChPyvBKdtC3r5JpPbWmEZpKobN/9Et2D5Up0oZtUik2mflPSDr16sRZj8oc1qIO/9sXDkyg4w==}
     engines: {node: ^20.19.0 || >=22.12.0}
     peerDependencies:
       vite: '>=8.1.0'
@@ -2618,8 +2625,17 @@ packages:
       vite:
         optional: true
 
-  '@pitlane/content@0.4.0':
-    resolution: {integrity: sha512-/pKanAMFox9TRPkblHTB6qd+7jSlwiDRcf6bo7vxVeI+jyzAA2sFYPNtVqtb5cRjCQgLoU5TN86AmegRgZfiQw==}
+  '@pitlane/assets@0.2.2':
+    resolution: {integrity: sha512-Z03cRczoEwEFne8d58LIisby+xhNL8FwcEgqNmnxCpIR8BsxXIeG91KM5vQ8VGEEr8LUfCJ1OkO/9DNAqAherg==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    peerDependencies:
+      vite: '>=8.1.0'
+    peerDependenciesMeta:
+      vite:
+        optional: true
+
+  '@pitlane/content@0.4.1':
+    resolution: {integrity: sha512-1ofa+2EZ6XQr5ngJNUbViWRSDbqDB342jsuFAFXlktlIZdy6Tu6yelnAxoWFIDs/ymXTQEOgS242ZmLqAPtjRA==}
     engines: {node: ^20.19.0 || >=22.12.0}
     peerDependencies:
       remix: ^3.0.0
@@ -2633,32 +2649,38 @@ packages:
       vite:
         optional: true
 
-  '@pitlane/crawler@0.3.0':
-    resolution: {integrity: sha512-dDrNjGmbvEEXfdi9H0+Ki4SSpFEr5oG1/uUntoVUeiQXOO2ooNmzeFDQCi6uc/RHWvvCwjIJ96mMAaLHsoVZyQ==}
+  '@pitlane/crawler@0.3.1':
+    resolution: {integrity: sha512-7X8k4uxEmCPCdJ1+iFZuyf4Oem1RxSfxVoc474S0lFmQYjjWvXRWFDNjw6PUTWRQ8sQU1E1Wx5cWl+pSKfLH2Q==}
     engines: {node: ^20.19.0 || >=22.12.0}
     peerDependencies:
       remix: ^3.0.0
 
-  '@pitlane/data-table-d1@0.3.0':
-    resolution: {integrity: sha512-Fjl0z+ZW8OBK1wiFSwT9h3yMhgqd7axq2cyDLTBH75fCRyFH9Mx7FKXHZ+P802U+piq14jyKIU8vNTJk3EotkQ==}
+  '@pitlane/data-table-d1@0.3.1':
+    resolution: {integrity: sha512-takHUR91J1fFWJSDnxwSwIlE5HSdZYgxggX7rQqGGArrYmjf7XRdg78n3WuVWULczCYoo1ikIzWsnREtMMDDvA==}
     engines: {node: ^20.19.0 || >=22.12.0}
     peerDependencies:
       remix: ^3.0.0
 
-  '@pitlane/theme@0.5.0':
-    resolution: {integrity: sha512-zRVoo8VvDL3QI8yHI3ovfd2mcrybf/oTsACJ4PnJoD3EVim+wU+a00b8/IgvQtQz7v+M7bzgtRhFIjImRkPLjA==}
+  '@pitlane/data-table-d1@0.4.0':
+    resolution: {integrity: sha512-AVu5bwnvyKbl18i9JZTC9S010+Xq6GucI1Eci0lZysQ5eeF1vFCeEOcOCeKkGB50Y6KExSl9FMHQtA/WEwdj8Q==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    peerDependencies:
+      remix: ^3.3.0
+
+  '@pitlane/theme@0.5.1':
+    resolution: {integrity: sha512-Zl9y+/7Y+2/Ol2vkx2lX0wrd04kL+U9nt3qayijl3VKFnBJfD7jGggAykDjDaW0ELxtck2fgnMrerusW0973JQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
     peerDependencies:
       remix: ^3.0.0
 
-  '@pitlane/vite-plugin-fetch-server@0.1.0':
-    resolution: {integrity: sha512-NckJEBc1ECO45ddDSJc12LIPsbuKd1629hA/x3egppG4rKiU7TdfDhnIWw2bDi+36DYMeo8UFGBBEe7THY6o6Q==}
+  '@pitlane/vite-plugin-fetch-server@0.1.1':
+    resolution: {integrity: sha512-QHwCbEiXyOZ7Ar3+CXpKvByNnK5JS1v02RTBQbdvwa2bxx7ZYUGkM3RH2DCS8+dmmLIAylXLKL0NZC/9LQ4Xqg==}
     engines: {node: ^20.19.0 || >=22.12.0}
     peerDependencies:
       vite: '>=8.1.0'
 
-  '@pitlane/vite-plugin-remix@0.8.0':
-    resolution: {integrity: sha512-xblDN9btIaPAb7JdrUfW4YzqIUQ37raE7vQWzcx5NuTqWLJgBTAlpU3wud4XrCWBRMb6m5Cq/sn5BK0Jx1+33w==}
+  '@pitlane/vite-plugin-remix@0.9.1':
+    resolution: {integrity: sha512-bRGdDRSSAlGSotJGJkFUUXeJma2TPRofbJQQh6USkth168lrZZOhxoHs7m+0J78bsJopZsqxU7PTEm6XGtBHVg==}
     engines: {node: ^20.19.0 || >=22.12.0}
     peerDependencies:
       remix: ^3.0.0
@@ -5045,8 +5067,8 @@ packages:
   lru-cache@5.1.1:
     resolution: {integrity: sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w==}
 
-  lucide-static@1.87.0:
-    resolution: {integrity: sha512-PqBn/aXv1MQLE18HqRO9iBzaH7nehke0Yu9B1Js/PFv0penav2j7LcyHr7lf30ssB1cNjW13OkuYmFfOwYGj+g==}
+  lucide-static@1.88.0:
+    resolution: {integrity: sha512-/E43zb8yw9O9PKXZQjH9lxf/5Bqq5FhRgVx23y+b+WlHhLsMxjUMo6N59L6A18DVjBx31GRGek303JI4Ia+/2A==}
 
   magic-string@0.30.21:
     resolution: {integrity: sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ==}
@@ -5270,6 +5292,10 @@ packages:
     peerDependenciesMeta:
       kerberos:
         optional: true
+
+  minimatch@11.0.10:
+    resolution: {integrity: sha512-L3/cjhQ5E6lft0VCp/2mO3Ic74RnutKy3rz7iGwp/6w1hKcO262g2rbfacFyw6eBig5OdI0nu5PpuA0/WQs9Tw==}
+    engines: {node: 20 || >=22}
 
   minimatch@11.0.9:
     resolution: {integrity: sha512-KCFkfyjqerNlSstjlhIGNXIKZGA/6O4V4RlhZ+Dsr621SPPw0mzlypE9D9ZOoPiVefHID+j7/XuMMlqfD/F60Q==}
@@ -5574,11 +5600,22 @@ packages:
     engines: {node: '>=0.10'}
     hasBin: true
 
-  pitlane@1.0.0-alpha.2:
-    resolution: {integrity: sha512-vqwEJZL/v7A1eNQyqqI77nRIvKlNU3XTYxO5W6Yul20pPBLVPurPtDODYj7ooTApXc9+pGZsIyTQqZoF6b3QZg==}
+  pitlane@1.0.0-alpha.3:
+    resolution: {integrity: sha512-O4PDXHEg7tdJakRk4aWsxTGhuw1bNyszXlfLSITvBEkHR/Ap6RvtCdqLiHWdW/PhigtwmJlcap2HMDE7eQERpg==}
     engines: {node: ^20.19.0 || >=22.12.0}
     peerDependencies:
       remix: ^3.0.0
+      satteri: ^0.10.5
+      vite: '>=8.1.0'
+    peerDependenciesMeta:
+      satteri:
+        optional: true
+
+  pitlane@1.0.0-alpha.4:
+    resolution: {integrity: sha512-Tk6k0fch6I6BL4zRE9A0HryTWrN9QLhT6ESqCbBgb6ZfA74BWm2rBorm4O4qneEBecXOAR4eKvfUYRuLqBq4eg==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    peerDependencies:
+      remix: ^3.3.0
       satteri: ^0.10.5
       vite: '>=8.1.0'
     peerDependenciesMeta:
@@ -5823,6 +5860,25 @@ packages:
   remix@3.2.0:
     resolution: {integrity: sha512-qQ9/KYFIFvz1LCVEVl/sLL7ScBNnh5WZeh/FKu13/d/dOVPZv8YhsvOsCV2njo3HnxUN89MsNiRz36/ynxojPg==}
     engines: {node: '>=24.3.0'}
+    hasBin: true
+    peerDependencies:
+      mysql2: ^3.15.3
+      pg: ^8.16.3
+      playwright: ^1.60.0
+      redis: ^5.10.0
+    peerDependenciesMeta:
+      mysql2:
+        optional: true
+      pg:
+        optional: true
+      playwright:
+        optional: true
+      redis:
+        optional: true
+
+  remix@3.4.0:
+    resolution: {integrity: sha512-RmtGuJ9yHlcdrbrpoisuMGb0nburHrFIVzL0CkP4HllzhfpOe2Lg5XJEuO87q/AqDVZi+PSqaj7WzqVCln1/Ow==}
+    engines: {bun: '>=1.4.3', node: '>=24.3.0'}
     hasBin: true
     peerDependencies:
       mysql2: ^3.15.3
@@ -6347,8 +6403,8 @@ packages:
     resolution: {integrity: sha512-kiGUalWN+rgBJ/1OHZsBtU4rXZOfj/7rKQxULKlIzwzQSvMJUUNgPwJEEh7gU6xEVxC0ahoOBvN2YI8GH6FNgA==}
     engines: {node: '>=10.12.0'}
 
-  valibot@1.5.0:
-    resolution: {integrity: sha512-nil6AkP2TChWL43Z5uJ6GTxX01CUA+g8LWUM+N/rB9NBbkUMaUsi9PUNzlUPgoKASgmx9f7eGOYpJ04/fSa6FQ==}
+  valibot@1.6.0:
+    resolution: {integrity: sha512-r8Cpu38zehdfONp8KbtWDDAFR3S3sklmSm0hAn61yC5WUKJvMr4LTds+c3kQqkjw4bKliHlo29doqZk0mbiTXQ==}
     peerDependencies:
       typescript: '>=5'
     peerDependenciesMeta:
@@ -8065,13 +8121,19 @@ snapshots:
 
   '@oxlint/plugins@1.96.0': {}
 
-  '@pitlane/assets@0.1.0(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))':
+  '@pitlane/assets@0.2.1(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))':
     dependencies:
       magic-string: 0.30.21
     optionalDependencies:
       vite: 8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
 
-  '@pitlane/content@0.4.0(remix@3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))':
+  '@pitlane/assets@0.2.2(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))':
+    dependencies:
+      magic-string: 0.30.21
+    optionalDependencies:
+      vite: 8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+
+  '@pitlane/content@0.4.1(remix@3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))':
     dependencies:
       es-module-lexer: 2.3.2
       yaml: 2.9.1
@@ -8079,31 +8141,61 @@ snapshots:
       remix: 3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)
       vite: 8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
 
-  '@pitlane/crawler@0.3.0(remix@3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))':
+  '@pitlane/content@0.4.1(remix@3.4.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))':
+    dependencies:
+      es-module-lexer: 2.3.2
+      yaml: 2.9.1
+    optionalDependencies:
+      remix: 3.4.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)
+      vite: 8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+
+  '@pitlane/crawler@0.3.1(remix@3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))':
     dependencies:
       remix: 3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)
 
-  '@pitlane/data-table-d1@0.3.0(remix@3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))':
+  '@pitlane/crawler@0.3.1(remix@3.4.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))':
+    dependencies:
+      remix: 3.4.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)
+
+  '@pitlane/data-table-d1@0.3.1(remix@3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))':
     dependencies:
       remix: 3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)
 
-  '@pitlane/theme@0.5.0(remix@3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))':
+  '@pitlane/data-table-d1@0.4.0(remix@3.4.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))':
+    dependencies:
+      remix: 3.4.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)
+
+  '@pitlane/theme@0.5.1(remix@3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))':
     dependencies:
       csstype: 3.2.4
       remix: 3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)
 
-  '@pitlane/vite-plugin-fetch-server@0.1.0(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))':
+  '@pitlane/theme@0.5.1(remix@3.4.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))':
+    dependencies:
+      csstype: 3.2.4
+      remix: 3.4.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)
+
+  '@pitlane/vite-plugin-fetch-server@0.1.1(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))':
     dependencies:
       '@remix-run/node-fetch-server': 1.1.0
       vite: 8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
 
-  '@pitlane/vite-plugin-remix@0.8.0(remix@3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))':
+  '@pitlane/vite-plugin-remix@0.9.1(remix@3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))':
     dependencies:
-      '@pitlane/assets': 0.1.0(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
-      '@pitlane/crawler': 0.3.0(remix@3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))
-      '@pitlane/vite-plugin-fetch-server': 0.1.0(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+      '@pitlane/assets': 0.2.1(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+      '@pitlane/crawler': 0.3.1(remix@3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))
+      '@pitlane/vite-plugin-fetch-server': 0.1.1(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       magic-string: 0.30.21
       remix: 3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)
+      vite: 8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+
+  '@pitlane/vite-plugin-remix@0.9.1(remix@3.4.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))':
+    dependencies:
+      '@pitlane/assets': 0.2.1(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+      '@pitlane/crawler': 0.3.1(remix@3.4.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))
+      '@pitlane/vite-plugin-fetch-server': 0.1.1(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+      magic-string: 0.30.21
+      remix: 3.4.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)
       vite: 8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
 
   '@pnpm/deps.graph-sequencer@1100.0.1': {}
@@ -8156,7 +8248,7 @@ snapshots:
       semver: 7.8.6
       signal-exit: 4.1.0
       tinyglobby: 0.2.17
-      valibot: 1.5.0(typescript@7.0.2)
+      valibot: 1.6.0(typescript@7.0.2)
       vite: 8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
     optionalDependencies:
       '@react-router/serve': 8.5.3(react-router@8.5.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@7.2.0)(typescript@7.0.2)
@@ -8347,7 +8439,7 @@ snapshots:
       json5: 2.2.3
       lodash: 4.18.1
       lodash.debounce: 4.0.8
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       ora: 5.4.1
       pathe: 1.1.2
       picocolors: 1.1.1
@@ -8366,7 +8458,7 @@ snapshots:
       set-cookie-parser: 2.7.3
       tar-fs: 2.1.6
       tsconfig-paths: 4.2.0
-      valibot: 1.5.0(typescript@5.9.3)
+      valibot: 1.6.0(typescript@5.9.3)
       vite-node: 3.2.4(@types/node@24.19.4)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@7.2.0)(yaml@2.9.1)
       ws: 7.5.14
     optionalDependencies:
@@ -10494,7 +10586,7 @@ snapshots:
     dependencies:
       yallist: 3.1.1
 
-  lucide-static@1.87.0: {}
+  lucide-static@1.88.0: {}
 
   magic-string@0.30.21:
     dependencies:
@@ -10907,6 +10999,11 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
+  minimatch@11.0.10:
+    dependencies:
+      '@isaacs/nonrecursive-glob-match': 1.1.0
+      brace-expansion: 5.1.0
+
   minimatch@11.0.9:
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.0
@@ -11302,16 +11399,28 @@ snapshots:
 
   pidtree@0.6.1: {}
 
-  pitlane@1.0.0-alpha.2(remix@3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)):
+  pitlane@1.0.0-alpha.3(remix@3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)):
     dependencies:
-      '@pitlane/assets': 0.1.0(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
-      '@pitlane/content': 0.4.0(remix@3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
-      '@pitlane/crawler': 0.3.0(remix@3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))
-      '@pitlane/data-table-d1': 0.3.0(remix@3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))
-      '@pitlane/theme': 0.5.0(remix@3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))
-      '@pitlane/vite-plugin-fetch-server': 0.1.0(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
-      '@pitlane/vite-plugin-remix': 0.8.0(remix@3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+      '@pitlane/assets': 0.2.1(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+      '@pitlane/content': 0.4.1(remix@3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+      '@pitlane/crawler': 0.3.1(remix@3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))
+      '@pitlane/data-table-d1': 0.3.1(remix@3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))
+      '@pitlane/theme': 0.5.1(remix@3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))
+      '@pitlane/vite-plugin-fetch-server': 0.1.1(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+      '@pitlane/vite-plugin-remix': 0.9.1(remix@3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       remix: 3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)
+      vite: 8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+
+  pitlane@1.0.0-alpha.4(remix@3.4.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)):
+    dependencies:
+      '@pitlane/assets': 0.2.2(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+      '@pitlane/content': 0.4.1(remix@3.4.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+      '@pitlane/crawler': 0.3.1(remix@3.4.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))
+      '@pitlane/data-table-d1': 0.4.0(remix@3.4.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))
+      '@pitlane/theme': 0.5.1(remix@3.4.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))
+      '@pitlane/vite-plugin-fetch-server': 0.1.1(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+      '@pitlane/vite-plugin-remix': 0.9.1(remix@3.4.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+      remix: 3.4.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)
       vite: 8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
 
   pkg-pr-new@0.0.95: {}
@@ -11572,6 +11681,61 @@ snapshots:
       unified: 10.1.2
 
   remix@3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3):
+    dependencies:
+      '@remix-run/assert': 1.0.0
+      '@remix-run/assets': 1.0.4(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)
+      '@remix-run/async-context-middleware': 1.0.2
+      '@remix-run/auth': 1.0.3
+      '@remix-run/auth-middleware': 1.0.3
+      '@remix-run/cli': 1.0.4(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)
+      '@remix-run/component': 1.4.0
+      '@remix-run/component-hmr': 1.0.3(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)
+      '@remix-run/compression-middleware': 1.0.4
+      '@remix-run/cookie': 1.0.4
+      '@remix-run/cop-middleware': 1.0.2
+      '@remix-run/cors-middleware': 1.0.4
+      '@remix-run/csp-middleware': 1.0.2
+      '@remix-run/csrf-middleware': 1.0.3
+      '@remix-run/data-schema': 1.0.2
+      '@remix-run/data-table': 1.2.0
+      '@remix-run/data-table-mysql': 1.1.1
+      '@remix-run/data-table-postgres': 1.0.2
+      '@remix-run/data-table-sqlite': 1.1.1
+      '@remix-run/fetch-proxy': 1.0.4
+      '@remix-run/fetch-router': 1.1.0
+      '@remix-run/file-storage': 1.0.2
+      '@remix-run/file-storage-s3': 1.1.2
+      '@remix-run/form-data-middleware': 1.1.3
+      '@remix-run/form-data-parser': 1.1.3
+      '@remix-run/fs': 1.0.1
+      '@remix-run/headers': 1.1.2
+      '@remix-run/html-template': 1.0.0
+      '@remix-run/lazy-file': 5.0.9
+      '@remix-run/logger-middleware': 1.0.2
+      '@remix-run/method-override-middleware': 1.0.2
+      '@remix-run/mime': 1.0.1
+      '@remix-run/multipart-parser': 1.1.3
+      '@remix-run/multiple-import-maps-polyfill': 1.0.2
+      '@remix-run/node-fetch-server': 1.1.0
+      '@remix-run/node-hmr': 1.0.2(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)
+      '@remix-run/node-tsx': 1.0.1(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)
+      '@remix-run/render-middleware': 1.1.2(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)
+      '@remix-run/response': 1.0.4
+      '@remix-run/route-pattern': 1.1.0
+      '@remix-run/session': 1.0.1
+      '@remix-run/session-middleware': 1.0.4
+      '@remix-run/session-storage-memcache': 1.0.1
+      '@remix-run/session-storage-redis': 1.0.1
+      '@remix-run/spa': 1.0.4(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)
+      '@remix-run/static-middleware': 1.0.4
+      '@remix-run/tar-parser': 1.0.1
+      '@remix-run/terminal': 1.0.0
+      '@remix-run/test': 1.2.1(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)
+    transitivePeerDependencies:
+      - '@emnapi/core'
+      - '@emnapi/runtime'
+
+  remix@3.4.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3):
     dependencies:
       '@remix-run/assert': 1.0.0
       '@remix-run/assets': 1.0.4(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)
@@ -12259,11 +12423,11 @@ snapshots:
       '@types/istanbul-lib-coverage': 2.0.6
       convert-source-map: 2.0.0
 
-  valibot@1.5.0(typescript@5.9.3):
+  valibot@1.6.0(typescript@5.9.3):
     optionalDependencies:
       typescript: 5.9.3
 
-  valibot@1.5.0(typescript@7.0.2):
+  valibot@1.6.0(typescript@7.0.2):
     optionalDependencies:
       typescript: 7.0.2
 

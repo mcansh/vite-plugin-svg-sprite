@@ -15,7 +15,7 @@ runs:
     - name: Install Nub and Node.js
       uses: nubjs/setup-nub@8c7bade1432a9acf9a7ad169aa7288713d046161 # v0.6.2
       with:
-        nub-version: "0.11.0"
+        nub-version: "0.11.4"
         node-version-file: package.json
         cache: ${{ inputs.cache }}
         registry-url: ${{ inputs.registry-url }}

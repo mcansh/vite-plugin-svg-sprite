@@ -14,8 +14,8 @@
     "@sdxc/markdown": "catalog:",
     "@sdxc/result": "catalog:",
     "@sdxc/seo": "catalog:",
-    "pitlane": "catalog:",
-    "remix": "catalog:"
+    "pitlane": "catalog:docs",
+    "remix": "catalog:docs"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "catalog:",

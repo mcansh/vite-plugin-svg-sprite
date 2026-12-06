@@ -51,29 +51,33 @@ catalog:
   "fast-check": "^4.11.0"
   "heroicons": "^2.2.0"
   "isbot": "^5.2.5"
-  "lucide-static": "^1.87.0"
+  "lucide-static": "^1.88.0"
   "nitro": "3.0.261103-rc"
   "oxfmt": "^0.81.0"
   "oxlint": "^1.96.0"
-  "pitlane": "1.0.0-alpha.2"
+  "pitlane": "1.0.0-alpha.4"
   "pkg-pr-new": "^0.0.95"
   "publint": "^0.3.25"
   "react": "^19.3.1"
   "react-dom": "^19.3.1"
   "react-router": "^8.5.3"
-  "remix": "3.2.0"
+  "remix": "3.4.0"
   "svgo": "^4.1.0"
   "tailwind-merge": "^3.7.3"
   "tailwindcss": "^4.3.5"
   "tsdown": "^0.23.8"
   "tsrs": "^7.1.0-beta.tsrs9"
   "typescript": "^7.0.2"
-  "valibot": "^1.5.0"
+  "valibot": "^1.6.0"
   "vite": "^8.4.1"
-  "vite-plugin-devtools-json": "^1.0.0"
+  "vite-plugin-devtools-json": "^1.1.2"
   "vite-plugin-inspect": "^12.1.0"
 
 catalogs:
+  # The docs site's @sdxc packages require Remix 3.2.0.
+  docs:
+    "pitlane": "1.0.0-alpha.3"
+    "remix": "3.2.0"
   # Aliases so the compatibility check can install these beside Vite 6.
   # tests/compat/check.sh reads node_modules/vite5 and node_modules/vite7.
   vite5:
@@ -109,7 +113,7 @@ overrides:
   "@remix-run/dev>@npmcli/package-json": "catalog:"
   "@remix-run/dev>@vanilla-extract/integration": "^8.0.11"
   "@remix-run/dev>cacache": "^21.0.2"
-  "@remix-run/dev>minimatch": "^11.0.9"
+  "@remix-run/dev>minimatch": "^11.0.10"
   "@remix-run/dev>remark-mdx-frontmatter": "^6.0.0"
   "esbuild@<0.25.0": "^0.25.12"
 
