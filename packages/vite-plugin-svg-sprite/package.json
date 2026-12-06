@@ -10,6 +10,7 @@
     "vite",
     "vite-plugin"
   ],
+  "homepage": "https://sprite.mcan.sh",
   "license": "MIT",
   "author": "Logan McAnsh <logan@mcan.sh> (https://mcan.sh)",
   "repository": {

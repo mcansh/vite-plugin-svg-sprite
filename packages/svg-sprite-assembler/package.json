@@ -2,6 +2,7 @@
   "name": "@mcansh/svg-sprite-assembler",
   "version": "0.0.0",
   "description": "Assemble SVG icons into a sprite sheet with isolated styles and internal references.",
+  "homepage": "https://sprite.mcan.sh",
   "license": "MIT",
   "author": "Logan McAnsh <logan@mcan.sh> (https://mcan.sh)",
   "repository": {
