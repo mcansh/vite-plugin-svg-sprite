@@ -2216,6 +2216,84 @@ test(
   },
 )
 
+function pauseNextRead() {
+  let paused = (_resume: () => void) => {}
+  let started = new Promise<() => void>((resolve) => {
+    paused = resolve
+  })
+  return { started, wait: () => new Promise<void>((resolve) => paused(resolve)) }
+}
+
+for (let failSsr of [false, true]) {
+  test(
+    `a client SVG import is served while an overlapping SSR read ${failSsr ? "fails" : "succeeds"}`,
+    { timeout: 10_000 },
+    async (t) => {
+      let { config, cleanup } = await createFixture(t, { "icon.svg": svg })
+      let server = await createServer({
+        ...config,
+        server: { host: "127.0.0.1", port: 0, hmr: false, watch: null },
+      })
+      cleanup(() => server.close())
+      await server.listen()
+
+      let origin = server.resolvedUrls?.local[0]
+      assert.ok(origin)
+      let url = new URL("/assets/sprite.svg", origin)
+      let iconPath = path.join(config.root, "icon.svg")
+      let clientRead = pauseNextRead()
+      let ssrRead = pauseNextRead()
+      let reads = 0
+      t.mock.method(fileOps, "readFile", async (file: string, encoding: BufferEncoding) => {
+        let content = await fsp.readFile(file, encoding)
+        if (file !== iconPath) return content
+        let read = ++reads
+        if (read === 1) await clientRead.wait()
+        if (read === 2) {
+          await ssrRead.wait()
+          if (failSsr) throw new Error("SSR SVG read failed")
+        }
+        return content
+      })
+
+      let client = server.transformRequest("/icon.svg")
+      let resumeClient = await Promise.race([
+        clientRead.started,
+        client.then(() => assert.fail("expected a pending client SVG read")),
+      ])
+      try {
+        await fsp.writeFile(iconPath, svg.replace("0 0 1 1", "0 0 1 2"))
+        let ssr = server.environments.ssr.transformRequest("/icon.svg")
+        let resumeSsr = await Promise.race([
+          ssrRead.started,
+          ssr.then(() => assert.fail("expected a pending SSR SVG read")),
+        ])
+        try {
+          resumeClient()
+          assert.match((await client)?.code ?? "", /\/assets\/sprite\.svg#icon-icon/)
+          let first = await fetch(url)
+          assert.equal(first.status, 200)
+          assert.match(
+            await first.text(),
+            /<symbol\b(?=[^>]*id="icon-icon")(?=[^>]*viewBox="0 0 1 1")/,
+          )
+        } finally {
+          resumeSsr()
+          if (failSsr) await assert.rejects(ssr, /SSR SVG read failed/)
+          else assert.match((await ssr)?.code ?? "", /\/assets\/sprite\.svg#icon-icon/)
+        }
+
+        let final = await fetch(url)
+        assert.equal(final.status, 200)
+        assert.match(await final.text(), new RegExp(`viewBox="0 0 1 ${failSsr ? 1 : 2}"`))
+      } finally {
+        resumeClient()
+        await client
+      }
+    },
+  )
+}
+
 test("createFixture runs cleanup hooks in LIFO order before removing the temp root", async (t) => {
   let events: string[] = []
   let fixtureRoot = ""

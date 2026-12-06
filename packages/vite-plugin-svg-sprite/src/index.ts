@@ -213,7 +213,7 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
   let devIdsByPath = new Map<string, string>()
   let devDigestsByPrefix = new Map<string, string[]>()
   let devIcons = new Map<string, { symbolId: string; content: string }>()
-  let pendingDevReads = new Map<string, symbol>()
+  let pendingDevReads = new Map<string, { active: number; started: number; published: number }>()
   let devRenderCache = new SpriteRenderCache()
   let devSprite:
     | {
@@ -318,8 +318,10 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
 
   async function readDevIcon(id: string) {
     let file = normalizePath(path.resolve(id))
-    let pending = Symbol()
+    let pending = pendingDevReads.get(file) ?? { active: 0, started: 0, published: 0 }
     pendingDevReads.set(file, pending)
+    let read = ++pending.started
+    pending.active++
     try {
       let content = await fileOps.readFile(id, "utf-8")
       let relativePath = relativePosixPath(config.root, id)
@@ -333,7 +335,8 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
         devDigestsByPrefix.set(prefix, others)
         devIdsByPath.set(relativePath, symbolId)
       }
-      if (pendingDevReads.get(file) === pending) {
+      if (pendingDevReads.get(file) === pending && read > pending.published) {
+        pending.published = read
         // Move this file to the end so the last transform wins when IDs collide.
         devIcons.delete(file)
         devIcons.set(file, { symbolId, content })
@@ -341,7 +344,9 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
       }
       return symbolId
     } finally {
-      if (pendingDevReads.get(file) === pending) pendingDevReads.delete(file)
+      pending.active--
+      if (pending.active === 0 && pendingDevReads.get(file) === pending)
+        pendingDevReads.delete(file)
     }
   }
 

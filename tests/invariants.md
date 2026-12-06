@@ -2,11 +2,11 @@
 
 ## Dev read publication
 
-For a normalized file path, an unfinished read may publish only if no later read or unlink has occurred for that path. Let `T` be the token stored for the path, or `none` when the map has no entry. A start replaces `T` with a fresh token. Unlink sets `T` to `none` and removes the current icon. Completion publishes only when its token equals `T`, and its cleanup clears `T` only under that same condition.
+Each normalized path with active reads has a generation record. A read receives the next sequence number when it starts. Unlink removes the current generation and the icon. A completion can publish only if its generation is still current and its number exceeds the last published number. A failed read cannot publish.
 
-Initially `T = none`. For any read with token `r`, a later start sets `T` to a token distinct from `r`, and unlink clears `T`. Thereafter, completion either preserves `T` or clears it. A later start creates a fresh token, so no transition can restore `r`. Thus `T ≠ r` stays true and the earlier read cannot publish or clear a newer token. The comparison and publish run synchronously in the same JavaScript turn. The proof covers a single normalized path with any number of overlapping reads.
+Within a generation, the published number starts at zero. A successful completion either raises it to the read's number or leaves it unchanged. By induction, after each completion it is the maximum sequence number among successful reads in that generation. An older success can publish while newer reads are pending, and a later failure cannot remove its bytes. Unlink makes all reads in the old generation ineligible to publish. Cleanup only removes the same generation after its last read settles. The checks and publication run synchronously in the same JavaScript turn.
 
-The previous implementation shared one token among overlapping reads. Start reading the original icon and pause after collecting its bytes. Edit the icon, invalidate its Vite module, and let a second transform complete. Resume the first transform. The old implementation serves the original bytes. The Vite property test runs this schedule with generated SVG heights, with and without an intervening unlink.
+The Vite tests fetch the client symbol while an overlapping SSR read is pending and again after that read succeeds or fails. Another property finishes the older read last, with and without unlink, and verifies that the newer bytes remain.
 
 ## Hash lookup
 
