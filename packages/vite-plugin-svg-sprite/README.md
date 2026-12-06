@@ -174,6 +174,8 @@ You can also add a reference to a declaration file included in your app's TypeSc
 
 The plugin requires Node.js 22.12.0 or newer and supports Vite 7 and 8, including prereleases of those majors. The Vite peer range is `^7.0.0-0 || ^8.0.0-0`.
 
+The plugin ships as an ES module. Load it with `import` in your Vite config. If your project uses CommonJS, name the config `vite.config.mts`.
+
 ## Server rendering
 
 React Router and Remix build the client before the server. The client build writes `<cacheDir>/@mcansh/vite-plugin-svg-sprite/client-build.json`. The default `cacheDir` is `node_modules/.vite`.

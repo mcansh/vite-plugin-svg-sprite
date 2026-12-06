@@ -10,7 +10,7 @@ With Node.js 22.12.0 or newer and Vite 7 or 8, install the plugin as a developme
 npm install -D @mcansh/vite-plugin-svg-sprite
 ```
 
-Add `svgSprite()` to the existing `plugins` array in `vite.config.ts`. Keep your framework plugin in the array.
+Import the ES module in `vite.config.ts` and add `svgSprite()` to the existing `plugins` array. Keep your framework plugin in the array.
 
 ```ts
 import { svgSprite } from "@mcansh/vite-plugin-svg-sprite"

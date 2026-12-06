@@ -7,7 +7,7 @@ export default defineConfig({
     "./src/sprite-options.ts",
     "./src/sprite-style-fallback.ts",
   ],
-  format: ["cjs", "esm"],
+  format: "esm",
   fixedExtension: false,
   clean: true,
   dts: { tsconfig: "./tsconfig.json" },
@@ -15,13 +15,4 @@ export default defineConfig({
   tsconfig: "tsconfig.json",
   attw: true,
   publint: true,
-  exports: {
-    enabled: true,
-    customExports(exports) {
-      return {
-        ...exports,
-        ".": { "sprite-source": "./src/index.ts", ...exports["."] },
-      }
-    },
-  },
 })

@@ -6,7 +6,7 @@ compat_dir="$PWD/tests/compat"
 node_version="${1:?Expected a Node version}"
 target="${2:?Expected a Vite major or assembler}"
 package="vite-plugin-svg-sprite"
-smoke_test="smoke.cjs"
+smoke_test="smoke.mjs"
 vite_dir=""
 
 case "$target" in
@@ -34,6 +34,11 @@ package_dir="$fixture/node_modules/@mcansh/$package"
 mkdir -p "$package_dir"
 pnpm --dir "$workspace_dir" pack --out "$fixture/package.tgz"
 tar -xzf "$fixture/package.tgz" --strip-components 1 -C "$package_dir"
+commonjs_files="$(find "$package_dir/dist" \( -name '*.cjs' -o -name '*.cts' \) -print)"
+if [[ -n "$commonjs_files" ]]; then
+  echo "Packed $package contains CommonJS files" >&2
+  exit 1
+fi
 
 dependencies="$(node -p 'Object.keys(require(process.argv[1]).dependencies).join("\n")' "$package_dir/package.json")"
 while IFS= read -r dependency; do

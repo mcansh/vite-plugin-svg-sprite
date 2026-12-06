@@ -22,26 +22,20 @@
   ],
   "type": "module",
   "sideEffects": false,
-  "main": "./dist/index.cjs",
-  "module": "./dist/index.js",
-  "types": "./dist/index.d.cts",
+  "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "sprite-source": "./src/index.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.cjs"
+      "import": "./dist/index.js"
     },
     "./sprite-animation": {
-      "import": "./dist/sprite-animation.js",
-      "require": "./dist/sprite-animation.cjs"
+      "import": "./dist/sprite-animation.js"
     },
     "./sprite-options": {
-      "import": "./dist/sprite-options.js",
-      "require": "./dist/sprite-options.cjs"
+      "import": "./dist/sprite-options.js"
     },
     "./sprite-style-fallback": {
-      "import": "./dist/sprite-style-fallback.js",
-      "require": "./dist/sprite-style-fallback.cjs"
+      "import": "./dist/sprite-style-fallback.js"
     },
     "./package.json": "./package.json"
   },

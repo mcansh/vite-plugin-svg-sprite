@@ -2,7 +2,7 @@ import { defineConfig } from "tsdown"
 
 export default defineConfig({
   entry: ["src/index.ts"],
-  format: ["cjs", "esm"],
+  format: "esm",
   fixedExtension: false,
   clean: true,
   dts: { tsconfig: "./tsconfig.build.json" },
@@ -12,15 +12,4 @@ export default defineConfig({
   tsconfig: "tsconfig.json",
   attw: true,
   publint: true,
-  exports: {
-    enabled: true,
-    customExports(exports) {
-      return {
-        ...exports,
-        "./client": {
-          types: "./client.d.ts",
-        },
-      }
-    },
-  },
 })
