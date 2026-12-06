@@ -3,15 +3,22 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 compat_dir="$PWD/tests/compat"
-plugin_dir="$PWD/packages/vite-plugin-svg-sprite"
 node_version="${1:?Expected a Node version}"
-vite_major="${2:?Expected a Vite major}"
+target="${2:?Expected a Vite major or assembler}"
+package="vite-plugin-svg-sprite"
+smoke_test="smoke.cjs"
+vite_dir=""
 
-case "$vite_major" in
+case "$target" in
   7) vite_dir="$compat_dir/node_modules/vite7" ;;
-  8) vite_dir="$plugin_dir/node_modules/vite" ;;
-  *) echo "Unsupported Vite major: $vite_major" >&2; exit 1 ;;
+  8) vite_dir="$PWD/packages/vite-plugin-svg-sprite/node_modules/vite" ;;
+  assembler)
+    package="svg-sprite-assembler"
+    smoke_test="assembler-smoke.mjs"
+    ;;
+  *) echo "Unsupported compatibility target: $target" >&2; exit 1 ;;
 esac
+workspace_dir="$PWD/packages/$package"
 
 fixture="$(mktemp -d "${TMPDIR:-/tmp}/svg-sprite-compat.XXXXXX")"
 trap 'rm -rf "$fixture"' EXIT
@@ -23,16 +30,18 @@ case "$("$node_binary" --version)" in
   *) echo "Expected Node $node_version" >&2; exit 1 ;;
 esac
 
-package_dir="$fixture/node_modules/@mcansh/vite-plugin-svg-sprite"
+package_dir="$fixture/node_modules/@mcansh/$package"
 mkdir -p "$package_dir"
-pnpm --dir "$plugin_dir" pack --out "$fixture/plugin.tgz"
-tar -xzf "$fixture/plugin.tgz" --strip-components 1 -C "$package_dir"
+pnpm --dir "$workspace_dir" pack --out "$fixture/package.tgz"
+tar -xzf "$fixture/package.tgz" --strip-components 1 -C "$package_dir"
 
 dependencies="$(node -p 'Object.keys(require(process.argv[1]).dependencies).join("\n")' "$package_dir/package.json")"
 while IFS= read -r dependency; do
   mkdir -p "$(dirname "$fixture/node_modules/$dependency")"
-  ln -s "$plugin_dir/node_modules/$dependency" "$fixture/node_modules/$dependency"
+  ln -s "$workspace_dir/node_modules/$dependency" "$fixture/node_modules/$dependency"
 done <<< "$dependencies"
-ln -s "$vite_dir" "$fixture/node_modules/vite"
-cp "$compat_dir/smoke.cjs" "$fixture/smoke.cjs"
-"$node_binary" "$fixture/smoke.cjs" "$vite_major"
+if [[ -n "$vite_dir" ]]; then
+  ln -s "$vite_dir" "$fixture/node_modules/vite"
+fi
+cp "$compat_dir/$smoke_test" "$fixture/$smoke_test"
+"$node_binary" "$fixture/$smoke_test" "$target"
