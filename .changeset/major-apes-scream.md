@@ -2,4 +2,4 @@
 "@mcansh/svg-sprite-assembler": patch
 ---
 
-Resolve assembler source files automatically in the workspace and keep the published JavaScript exports import-only.
+Resolve assembler source files automatically in the workspace. Published exports point to compiled JavaScript.

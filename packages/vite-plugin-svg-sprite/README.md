@@ -174,7 +174,7 @@ You can also add a reference to a declaration file included in your app's TypeSc
 
 The plugin requires Node.js 22.12.0 or newer and supports Vite 7 and 8, including prereleases of those majors. The Vite peer range is `^7.0.0-0 || ^8.0.0-0`.
 
-The plugin ships as an ES module. Load it with `import` in your Vite config. If your project uses CommonJS, name the config `vite.config.mts`.
+The plugin ships as an ES module. Node.js can load the same build with `import` or `require()`.
 
 ## Server rendering
 

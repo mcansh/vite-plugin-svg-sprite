@@ -3,4 +3,4 @@
 "@mcansh/svg-sprite-assembler": minor
 ---
 
-Publish both packages as ES modules. Use ES module imports or dynamic import() to load them.
+Publish both packages as ES modules. Node.js can load the same build with `import` or `require()`.

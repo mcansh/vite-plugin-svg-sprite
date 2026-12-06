@@ -47,9 +47,7 @@ assert.ok(
 
 const require = createRequire(import.meta.url)
 
-assert.throws(() => require("@mcansh/vite-plugin-svg-sprite"), {
-  code: "ERR_PACKAGE_PATH_NOT_EXPORTED",
-})
+assert.equal(require("@mcansh/vite-plugin-svg-sprite").svgSprite, svgSprite)
 
 assert.equal(vitePackage.version.split(".")[0], process.argv[2])
 

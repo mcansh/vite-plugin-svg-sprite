@@ -9,8 +9,6 @@ const sprite = renderSprite(icons)
 
 assert.match(sprite, /<symbol[^>]*\bid="square"/)
 
-assert.throws(() => require("@mcansh/svg-sprite-assembler"), {
-  code: "ERR_PACKAGE_PATH_NOT_EXPORTED",
-})
+assert.equal(require("@mcansh/svg-sprite-assembler").renderSprite, renderSprite)
 
 process.stdout.write(`Packed assembler rendered a symbol with ESM on ${process.version}.\n`)

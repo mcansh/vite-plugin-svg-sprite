@@ -30,18 +30,10 @@
   },
   "publishConfig": {
     "exports": {
-      ".": {
-        "import": "./dist/index.js"
-      },
-      "./sprite-animation": {
-        "import": "./dist/sprite-animation.js"
-      },
-      "./sprite-options": {
-        "import": "./dist/sprite-options.js"
-      },
-      "./sprite-style-fallback": {
-        "import": "./dist/sprite-style-fallback.js"
-      },
+      ".": "./dist/index.js",
+      "./sprite-animation": "./dist/sprite-animation.js",
+      "./sprite-options": "./dist/sprite-options.js",
+      "./sprite-style-fallback": "./dist/sprite-style-fallback.js",
       "./package.json": "./package.json"
     },
     "access": "public",
