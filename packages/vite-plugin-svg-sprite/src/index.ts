@@ -4,11 +4,13 @@ import path from "node:path"
 
 import type { SpriteOptions } from "@mcansh/svg-sprite-assembler"
 import { renderSprite, SpriteRenderCache, symbolIdsInSprite } from "@mcansh/svg-sprite-assembler"
+import * as v from "valibot"
 import type { Plugin, ResolvedConfig } from "vite"
 import { normalizePath } from "vite"
 
 import { fileOps } from "./file-ops.ts"
 import {
+  MIN_HASH_PREFIX_LENGTH,
   relativePosixPath,
   symbolDigest,
   uniqueHashPrefix,
@@ -55,13 +57,25 @@ export type Config = Partial<{
  * Written by a client build so that server builds of the same project can
  * point at the client sprite and only add the icons it doesn't have.
  */
-type ClientBuildRecord = {
-  root: string
-  outDir: string
-  spriteFileName: string
-  symbolIds: Array<string>
-  symbolIdsByPath?: Record<string, string>
-}
+const StringValue = v.string()
+const ClientBuildRecordSchema = v.object({
+  root: StringValue,
+  outDir: StringValue,
+  spriteFileName: StringValue,
+  symbolIds: v.array(StringValue),
+  symbolIdsByPath: v.optional(
+    v.pipe(
+      v.unknown(),
+      v.check((value) => !Array.isArray(value)),
+      v.record(StringValue, StringValue),
+      v.check((byPath) => {
+        let ids = Object.values(byPath)
+        return new Set(ids).size === ids.length
+      }),
+    ),
+  ),
+})
+type ClientBuildRecord = v.InferOutput<typeof ClientBuildRecordSchema>
 
 type SpriteIcon = {
   relativePath: string
@@ -126,28 +140,6 @@ export const DEFAULT_COPY_ATTRS = [
   "stroke-dashoffset",
 ]
 
-/* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-runtime-typeof -- Validate the JSON cache record before using it. */
-function isClientBuildRecord(value: unknown): value is ClientBuildRecord {
-  if (typeof value !== "object" || value === null) return false
-  return (
-    "root" in value &&
-    typeof value.root === "string" &&
-    "outDir" in value &&
-    typeof value.outDir === "string" &&
-    "spriteFileName" in value &&
-    typeof value.spriteFileName === "string" &&
-    "symbolIds" in value &&
-    Array.isArray(value.symbolIds) &&
-    value.symbolIds.every((symbolId) => typeof symbolId === "string") &&
-    (!("symbolIdsByPath" in value) ||
-      (typeof value.symbolIdsByPath === "object" &&
-        value.symbolIdsByPath !== null &&
-        !Array.isArray(value.symbolIdsByPath) &&
-        Object.values(value.symbolIdsByPath).every((symbolId) => typeof symbolId === "string")))
-  )
-}
-/* oxlint-enable anti-slop/no-unknown-parameters, anti-slop/no-runtime-typeof */
-
 // what an id that isn't known can contain. A known id only matches where an unknown one would
 // end, so it can't claim the start of a longer id that is completed at runtime.
 const unknownIdCharacter = /[^"'`\s\\)]/
@@ -182,6 +174,14 @@ function duplicateSymbolWarning(symbolId: string, id: string, owner: string) {
   return `[${PLUGIN_NAME}] duplicate symbol id "${symbolId}" for ${id} and ${owner}`
 }
 
+function sameSources(left: Map<string, string>, right: Map<string, string>) {
+  if (left.size !== right.size) return false
+  for (let [id, content] of left) {
+    if (right.get(id) !== content) return false
+  }
+  return true
+}
+
 export function svgSprite(configOptions?: Config): Array<Plugin> {
   let config: ResolvedConfig
   let options: Required<Config> = {
@@ -198,11 +198,20 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
 
   // Content is keyed by file so a deleted file can leave the sprite.
   let devSymbolOwners = new Map<string, string>()
-  let devIconsByPath = new Map<string, { digest: string; symbolId: string }>()
+  let devIdsByPath = new Map<string, string>()
+  let devDigestsByPrefix = new Map<string, string[]>()
   let devIcons = new Map<string, { symbolId: string; content: string }>()
-  let pendingDevReads = new Map<string, { count: number }>()
+  let pendingDevReads = new Map<string, { active: number; started: number; published: number }>()
   let devRenderCache = new SpriteRenderCache()
-  let devSprite: { body: string; etag: string } | undefined
+  let devSprite:
+    | {
+        body: string
+        etag: string
+        entries: Map<string, string>
+        optionsKey: string | undefined
+      }
+    | undefined
+  let devSpriteDirty = true
   // The normalized output options are shared by the hooks for a single output.
   let builds = new WeakMap<object, BuildState>()
   let initializingBuilds = new WeakMap<ResolvedConfig["inlineConfig"], BuildSession>()
@@ -238,9 +247,9 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
 
   async function readClientBuildRecord(): Promise<ClientBuildRecord | null> {
     let recordPath = getClientBuildRecordPath()
-    let record: unknown
+    let parsed: unknown
     try {
-      record = JSON.parse(await fs.readFile(recordPath, "utf-8"))
+      parsed = JSON.parse(await fs.readFile(recordPath, "utf-8"))
     } catch (error) {
       if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) {
         config.logger.warn(`[${PLUGIN_NAME}] ignoring unreadable ${recordPath}: ${String(error)}`)
@@ -248,11 +257,13 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
       return null
     }
 
-    if (!isClientBuildRecord(record)) {
+    let result = v.safeParse(ClientBuildRecordSchema, parsed)
+    if (!result.success) {
       config.logger.warn(`[${PLUGIN_NAME}] ignoring invalid ${recordPath}`)
       return null
     }
 
+    let record = result.output
     if (record.root !== config.root) return null
     let clientSprite = path.join(record.outDir, record.spriteFileName)
     let spriteStat = await fs.stat(clientSprite).catch(() => null)
@@ -297,44 +308,63 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
 
   async function readDevIcon(id: string) {
     let file = normalizePath(path.resolve(id))
-    let pending = pendingDevReads.get(file) ?? { count: 0 }
+    let pending = pendingDevReads.get(file) ?? { active: 0, started: 0, published: 0 }
     pendingDevReads.set(file, pending)
-    pending.count++
+    let read = ++pending.started
+    pending.active++
     try {
       let content = await fileOps.readFile(id, "utf-8")
       let relativePath = relativePosixPath(config.root, id)
-      let digest = symbolDigest(relativePath)
-      let known = devIconsByPath.get(relativePath)
-      if (!known) {
-        let others = Array.from(devIconsByPath.values(), (entry) => entry.digest)
-        known = { digest, symbolId: symbolIdFor(id, uniqueHashPrefix(digest, others)) }
-        devIconsByPath.set(relativePath, known)
+      let symbolId = devIdsByPath.get(relativePath)
+      if (symbolId === undefined) {
+        let digest = symbolDigest(relativePath)
+        let prefix = digest.slice(0, MIN_HASH_PREFIX_LENGTH)
+        let others = devDigestsByPrefix.get(prefix) ?? []
+        symbolId = symbolIdFor(id, uniqueHashPrefix(digest, others))
+        others.push(digest)
+        devDigestsByPrefix.set(prefix, others)
+        devIdsByPath.set(relativePath, symbolId)
       }
-      if (pendingDevReads.get(file) === pending) {
+      if (pendingDevReads.get(file) === pending && read > pending.published) {
+        pending.published = read
         // Move this file to the end so the last transform wins when IDs collide.
         devIcons.delete(file)
-        devIcons.set(file, { symbolId: known.symbolId, content })
-        devSprite = undefined
+        devIcons.set(file, { symbolId, content })
+        devSpriteDirty = true
       }
-      return { symbolId: known.symbolId, content }
+      return symbolId
     } finally {
-      pending.count--
-      if (pending.count === 0 && pendingDevReads.get(file) === pending) {
+      pending.active--
+      if (pending.active === 0 && pendingDevReads.get(file) === pending)
         pendingDevReads.delete(file)
-      }
     }
   }
 
   function getDevSprite() {
-    if (!devSprite) {
-      let entries = new Map<string, string>()
-      for (let icon of devIcons.values()) entries.set(icon.symbolId, icon.content)
+    if (devSprite && !devSpriteDirty) return devSprite
+
+    let entries = new Map<string, string>()
+    for (let icon of devIcons.values()) entries.set(icon.symbolId, icon.content)
+    let { svgAttrs, symbolAttrs, cleanDefs, cleanSymbols, copyAttrs, renameDefs } = svgstoreOptions
+    let optionsKey =
+      svgAttrs || symbolAttrs
+        ? undefined
+        : JSON.stringify([cleanDefs, cleanSymbols, copyAttrs, renameDefs])
+    if (
+      !devSprite ||
+      optionsKey === undefined ||
+      devSprite.optionsKey !== optionsKey ||
+      !sameSources(devSprite.entries, entries)
+    ) {
       let body = renderSprite(entries, svgstoreOptions, devRenderCache)
       devSprite = {
         body,
         etag: `"${createHash("sha256").update(body).digest("hex")}"`,
+        entries,
+        optionsKey,
       }
     }
+    devSpriteDirty = false
     return devSprite
   }
 
@@ -465,11 +495,11 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
           return { code, map: { mappings: "" }, meta: { [PLUGIN_NAME]: icon } }
         }
 
-        let icon = await readDevIcon(id)
-        let owner = devSymbolOwners.get(icon.symbolId)
-        if (owner === undefined) devSymbolOwners.set(icon.symbolId, id)
-        else if (owner !== id) this.warn(duplicateSymbolWarning(icon.symbolId, id, owner))
-        let url = `${getSpriteUrlPlaceholder()}#${icon.symbolId}`
+        let symbolId = await readDevIcon(id)
+        let owner = devSymbolOwners.get(symbolId)
+        if (owner === undefined) devSymbolOwners.set(symbolId, id)
+        else if (owner !== id) this.warn(duplicateSymbolWarning(symbolId, id, owner))
+        let url = `${getSpriteUrlPlaceholder()}#${symbolId}`
         return { code: js`export default ${JSON.stringify(url)};`, map: { mappings: "" } }
       },
 
@@ -534,8 +564,7 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
           let explicitFileName: string | undefined
           if (
             serverFirst &&
-            // oxlint-disable-next-line anti-slop/no-runtime-typeof -- Vite accepts a pattern or a callback.
-            (typeof output.assetFileNames !== "string" ||
+            (!v.is(StringValue, output.assetFileNames) ||
               !/\[hash(?::\d+)?\]/.test(output.assetFileNames))
           ) {
             // A fixed asset filename can refer to different sprites in each
@@ -703,7 +732,7 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
           let key = normalizePath(path.resolve(watchCwd, file))
           // Forget pending reads so completions from before unlink cannot publish.
           pendingDevReads.delete(key)
-          if (devIcons.delete(key)) devSprite = undefined
+          if (devIcons.delete(key)) devSpriteDirty = true
         })
 
         server.middlewares.use((req, res, next) => {

@@ -312,6 +312,9 @@ catalogs:
     typescript:
       specifier: ^7.0.2
       version: 7.0.2
+    valibot:
+      specifier: ^1.5.0
+      version: 1.5.0
     vite:
       specifier: ^8.4.1
       version: 8.4.1
@@ -604,6 +607,9 @@ importers:
       svgo:
         specifier: 'catalog:'
         version: 4.1.0
+      valibot:
+        specifier: 'catalog:'
+        version: 1.5.0(typescript@7.0.2)
     devDependencies:
       '@arethetypeswrong/cli':
         specifier: 'catalog:'
@@ -638,6 +644,9 @@ importers:
       svgo:
         specifier: 'catalog:'
         version: 4.1.0
+      valibot:
+        specifier: 'catalog:'
+        version: 1.5.0(typescript@7.0.2)
     devDependencies:
       '@arethetypeswrong/cli':
         specifier: 'catalog:'

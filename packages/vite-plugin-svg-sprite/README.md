@@ -76,7 +76,7 @@ By default, `clientLoader` runs on client navigations. To run it during initial 
 
 `spriteOutputName` is the file name Vite gives the sprite asset. During `vite dev`, the plugin serves the sprite at `/${assetsDir}/${spriteOutputName}`. The default `assetsDir` is `assets`. A production build can add Vite's asset hash to that file name.
 
-`vite dev` keeps that response until an icon is added, edited, or deleted, and sends an `ETag`. A matching `If-None-Match` gets `304`. Deleting an icon removes it from the dev sprite.
+`vite dev` keeps that response until an icon is added, edited, or deleted, and sends an `ETag`. A matching `If-None-Match` gets `304`. Deleting an icon removes it from the dev sprite. When reads for the same icon overlap, a successful read makes the icon available while newer reads are pending. Once a newer read succeeds, an older read cannot replace it. If the icon sources and assembly options are identical after a retransform, Vite dev can reuse the assembled response.
 
 A production build uses Vite's resolved `base`. `base: "/app/"` emits `/app/assets/sprite-[hash].svg`. With `base: "./"` or `base: ""`, client code resolves the sprite URL from the built JavaScript file, so it also works on nested pages. For server-rendered apps deployed under a subpath, use a rooted base such as `/app/` so the server can emit the public sprite URL.
 
@@ -187,7 +187,7 @@ The record stores the project root, the client output directory, the emitted spr
 - If different client and server files produce the same symbol id, the server build warns and puts its icon in the second sprite.
 - The server build does not change client files or the client sprite.
 
-The plugin uses the record only when the JSON has the expected fields, the root matches this project, and the recorded sprite is still a file it can read. A recorded id counts only when a `<symbol>` element has that id (XML escapes decoded). Anything else is ignored, and the plugin logs a warning; the server build emits that icon itself. If the client output already has a file at the emitted sprite's name but the bytes differ, that file is replaced. A new client build deletes the previous record at the start of the build, then writes a new record. The plugin ignores an unreadable or invalid record and logs a warning.
+The plugin uses the record only when the JSON has the expected fields, the root matches this project, and the recorded sprite is still a file it can read. A recorded id counts only when a `<symbol>` element has that id (XML escapes decoded). Anything else is ignored, and the plugin logs a warning; the server build emits that icon itself. If the client output already has a file at the emitted sprite's name but the bytes differ, that file is replaced. A new client build deletes the previous record at the start of the build, then writes a new record. The plugin ignores an unreadable or invalid record and logs a warning. A record that assigns the same symbol id to multiple paths is invalid.
 
 ## Examples
 

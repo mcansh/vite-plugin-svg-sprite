@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto"
 import path from "node:path"
 
+export const MIN_HASH_PREFIX_LENGTH = 8
+
 export function relativePosixPath(root: string, filePath: string) {
   return path.relative(root, filePath).split(path.sep).join("/")
 }
@@ -17,7 +19,7 @@ function sharedPrefixLength(left: string, right: string) {
 }
 
 function prefixFromShared(digest: string, shared: number) {
-  return digest.slice(0, Math.min(digest.length, Math.max(8, shared + 1)))
+  return digest.slice(0, Math.min(digest.length, Math.max(MIN_HASH_PREFIX_LENGTH, shared + 1)))
 }
 
 export function uniqueHashPrefix(digest: string, others: readonly string[]) {
