@@ -831,6 +831,16 @@ test("SSR warns and emits a standalone sprite for invalid client build records",
     ),
     { numRuns: 18, examples: invalidRecords.map((record) => [record]) },
   )
+
+  await t.test("a truncated cache record falls back to a standalone sprite", async () => {
+    await fsp.writeFile(recordPath, '{"symbolIds":')
+    warnings.length = 0
+
+    await build(ssrConfig)
+
+    assert.ok(warnings.some((warning) => warning.includes(`ignoring unreadable ${recordPath}`)))
+    assert.deepEqual(spriteSymbolIds(await readSprite()), new Set(["icon-kept"]))
+  })
 })
 
 test(
@@ -1249,6 +1259,23 @@ test("a shared quoted icon keeps the client sprite when SSR emits a second sprit
   await assertServerIconsAreServed(config.root, "server")
 })
 
+test("a literal SSR sprite URL can reuse a client symbol whose ID contains a space", async (t) => {
+  let { config } = await createFixture(t, {
+    "client.js": 'import shared from "./arrow left.svg"; console.log(shared);',
+    "server.js": `
+      import only from "./only.svg";
+      export let hrefs = ["/assets/sprite.svg#icon-arrow left", only];
+    `,
+    "arrow left.svg": svg,
+    "only.svg": svg,
+  })
+
+  await buildEntry(config.root, "client")
+  await buildEntry(config.root, "server")
+
+  await assertServerIconsAreServed(config.root, "server")
+})
+
 test("SSR warns and serves its own icon when a client icon has the same id", async (t) => {
   let { config } = await createFixture(t, {
     "client.js": `import arrow from "./client/arrow.svg"; import shared from "./shared.svg"; console.log(arrow, shared);`,
@@ -1309,7 +1336,7 @@ test("a server build replaces a hashed client sprite that lost its symbols", asy
   await assertServerIconsAreServed(config.root, "a")
 })
 
-test("a server build ignores a client sprite that disappears while it is read", async (t) => {
+test("a server build falls back when a cached client sprite cannot be read", async (t) => {
   let { config, readSprite } = await createFixture(t, {
     "entry.js": 'import icon from "./kept.svg"; console.log(icon);',
     "kept.svg": svg,
@@ -1328,22 +1355,40 @@ test("a server build ignores a client sprite that disappears while it is read", 
       symbolIds: ["icon-kept"],
     }),
   )
-  let readFile = fileOps.readFile
-  t.mock.method(fileOps, "readFile", async (...args: Parameters<typeof fileOps.readFile>) => {
-    if (String(args[0]) === spritePath) {
-      throw Object.assign(new Error("ENOENT: no such file or directory"), { code: "ENOENT" })
-    }
 
-    return readFile(...args)
-  })
+  for (let [scenario, code] of [
+    ["the file disappears", "ENOENT"],
+    ["the file is inaccessible", "EACCES"],
+  ]) {
+    await t.test(scenario, async (t) => {
+      let readFile = fileOps.readFile
 
-  await build({
-    ...config,
-    cacheDir,
-    build: { ...config.build, ssr: true, ssrEmitAssets: true },
-  })
+      t.mock.method(fileOps, "readFile", async (...args: Parameters<typeof fileOps.readFile>) => {
+        if (String(args[0]) === spritePath) {
+          throw Object.assign(new Error(code), { code })
+        }
 
-  assert.match(await readSprite(), /<symbol[^>]*\sid="icon-kept"/)
+        return readFile(...args)
+      })
+
+      let warnings: string[] = []
+      let customLogger = createLogger("silent")
+      customLogger.warn = (message) => warnings.push(message)
+
+      await build({
+        ...config,
+        cacheDir,
+        customLogger,
+        build: { ...config.build, ssr: true, ssrEmitAssets: true },
+      })
+
+      assert.deepEqual(spriteSymbolIds(await readSprite()), new Set(["icon-kept"]))
+      assert.equal(
+        warnings.some((warning) => warning.includes(`ignoring unreadable ${spritePath}`)),
+        code === "EACCES",
+      )
+    })
+  }
 })
 
 async function findTempFiles(root: string) {

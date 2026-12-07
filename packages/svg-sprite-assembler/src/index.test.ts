@@ -229,6 +229,34 @@ test("animation names in local variables and fallbacks resolve to the icon's key
   assert.ok(sprite.includes(`animation-name:var(--other,${keyframes})`))
 })
 
+test("quoted animation names still refer to their rewritten keyframes", () => {
+  let icon = spriteIcon(`<style>
+    @keyframes "pulse red" { from,to { fill:red } }
+    rect { animation-name:"pulse red" }
+  </style><rect width="20" height="20"/>`)
+
+  let sprite = renderSprite([["icon", icon]])
+  let name = sprite.match(/@keyframes &quot;([\w-]+)&quot;/)?.[1]
+
+  assert.ok(name)
+  assert.notEqual(name, "pulse red")
+  assert.ok(sprite.includes(`animation-name:&quot;${name}&quot;`))
+})
+
+test("encoded fragment links resolve and malformed escapes stay literal", () => {
+  let icon = spriteIcon(`
+    <defs><path id="café" d="M1 0h3v3z"/></defs>
+    <use href="#caf%C3%A9"/><use href="#bad%zz"/>`)
+
+  let sprite = renderSprite([["icon", icon]])
+  let id = sprite.match(/<path id="([^"]+)"/)?.[1]
+
+  assert.ok(id)
+  assert.notEqual(id, "café")
+  assert.ok(sprite.includes(`<use href="#${id}"/>`))
+  assert.ok(sprite.includes('<use href="#bad%zz"/>'))
+})
+
 test("SMIL animation values keep local SVG fragment targets", () => {
   let icon = spriteIcon(`<linearGradient id="paint"><stop stop-color="red"/></linearGradient>
     <rect width="20" height="20"><animate attributeName="fill" values="url(#paint);red;url(#paint)" dur="1s"/></rect>`)
@@ -237,6 +265,23 @@ test("SMIL animation values keep local SVG fragment targets", () => {
   let id = sprite.match(/<linearGradient id="([^"]+)"/)?.[1]
   assert.ok(id)
   assert.ok(sprite.includes(`values="url(#${id});red;url(#${id})"`))
+})
+
+test("SMIL href animation and timing follow rewritten local IDs", () => {
+  let icon = spriteIcon(`
+    <defs><path id="first" d="M1 0h3v3z"/><path id="second" d="M2 0h3v3z"/></defs>
+    <use href="#first"><animate attributeName="href" values="#first; #second"
+      begin="first.click;2s;missing.end" end="first.end" dur="1s"/></use>`)
+
+  let sprite = renderSprite([["icon", icon]])
+  let [first, second] = Array.from(sprite.matchAll(/<path id="([^"]+)"/g), ([, id]) => id)
+
+  assert.ok(first && second)
+  assert.notEqual(first, second)
+  assert.ok(sprite.includes(`<use href="#${first}">`))
+  assert.ok(sprite.includes(`values="#${first}; #${second}"`))
+  assert.ok(sprite.includes(`begin="${first}.click;2s;missing.end"`))
+  assert.ok(sprite.includes(`end="${first}.end"`))
 })
 
 test("named CSS layers keep each icon's own cascade order", () => {
