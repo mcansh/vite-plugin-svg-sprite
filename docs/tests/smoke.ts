@@ -10,7 +10,7 @@ test("the built Worker serves the site and its agent documentation", async (t) =
   let origin = server.resolvedUrls?.local[0]
   assert.ok(origin)
 
-  async function fetchText(path, contentType) {
+  async function fetchText(path: string, contentType: RegExp) {
     let response = await fetch(new URL(path, origin))
     assert.equal(response.status, 200, path)
     assert.match(response.headers.get("Content-Type") ?? "", contentType, path)
@@ -38,12 +38,12 @@ test("the built Worker serves the site and its agent documentation", async (t) =
       "@mcansh/svg-sprite-assembler",
     ],
   ]) {
-    let response = await fetch(new URL(`${page}?utm_source=test`, origin))
+    let response: Response = await fetch(new URL(`${page}?utm_source=test`, origin))
     assert.equal(response.status, 200, page)
     assert.match(response.headers.get("Content-Type") ?? "", /^text\/html\b/)
     assert.ok(response.headers.get("Link")?.includes(`<${markdown}>; rel="alternate"`))
     let html = await response.text()
-    let canonical = new URL(page, process.env.VITE_DOCS_ORIGIN || origin).href
+    let canonical: string = new URL(page, process.env.VITE_DOCS_ORIGIN || origin).href
     assert.ok(html.includes(`<link rel="canonical" href="${canonical}"`), page)
     assert.ok(html.includes(`<meta property="og:url" content="${canonical}"`), page)
     let jsonLd = html.match(/<script type="application\/ld\+json">(.+?)<\/script>/)?.[1]

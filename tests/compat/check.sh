@@ -6,15 +6,15 @@ compat_dir="$PWD/tests/compat"
 node_version="${1:?Expected a Node version}"
 target="${2:?Expected a Vite major or assembler}"
 package="vite-plugin-svg-sprite"
-smoke_test="smoke.mjs"
+smoke_test="smoke.ts"
 vite_dir=""
 
 case "$target" in
   7) vite_dir="$compat_dir/node_modules/vite7" ;;
-  8) vite_dir="$PWD/packages/vite-plugin-svg-sprite/node_modules/vite" ;;
+  8) vite_dir="$compat_dir/node_modules/vite" ;;
   assembler)
     package="svg-sprite-assembler"
-    smoke_test="assembler-smoke.mjs"
+    smoke_test="assembler-smoke.ts"
     ;;
   *) echo "Unsupported compatibility target: $target" >&2; exit 1 ;;
 esac
@@ -49,4 +49,5 @@ if [[ -n "$vite_dir" ]]; then
   ln -s "$vite_dir" "$fixture/node_modules/vite"
 fi
 cp "$compat_dir/$smoke_test" "$fixture/$smoke_test"
-"$node_binary" "$fixture/$smoke_test" "$target"
+printf '%s\n' '{"type":"module"}' > "$fixture/package.json"
+"$node_binary" --experimental-strip-types "$fixture/$smoke_test" "$target"

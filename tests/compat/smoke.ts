@@ -5,8 +5,7 @@ import { createRequire } from "node:module"
 import path from "node:path"
 
 import { svgSprite } from "@mcansh/vite-plugin-svg-sprite"
-import { build } from "vite"
-import vitePackage from "vite/package.json" with { type: "json" }
+import { build, version } from "vite"
 
 const root = import.meta.dirname
 const icon = path.join(root, "icon.svg")
@@ -27,9 +26,11 @@ const result = await build({
   build: { write: false, rollupOptions: { input: entry } },
 })
 
+assert.ok("output" in result)
+
 const sprite = result.output.find((file) => file.type === "asset" && file.fileName.endsWith(".svg"))
 
-assert.ok(sprite, "Vite emitted an SVG sprite")
+assert.ok(sprite?.type === "asset", "Vite emitted an SVG sprite")
 
 const symbolId = `icon-icon-${createHash("sha512").update("icon.svg").digest("hex").slice(0, 8)}`
 
@@ -41,7 +42,7 @@ assert.ok(
 const chunk = result.output.find((file) => file.type === "chunk" && file.isEntry)
 
 assert.ok(
-  chunk?.code.includes(`/${sprite.fileName}#${symbolId}`),
+  chunk?.type === "chunk" && chunk.code.includes(`/${sprite.fileName}#${symbolId}`),
   "the import points to the sprite",
 )
 
@@ -49,8 +50,8 @@ const require = createRequire(import.meta.url)
 
 assert.equal(require("@mcansh/vite-plugin-svg-sprite").svgSprite, svgSprite)
 
-assert.equal(vitePackage.version.split(".")[0], process.argv[2])
+assert.equal(version.split(".")[0], process.argv[2])
 
 process.stdout.write(
-  `Packed plugin passed the ESM smoke test on ${process.version} with Vite ${vitePackage.version}.\n`,
+  `Packed plugin passed the ESM smoke test on ${process.version} with Vite ${version}.\n`,
 )

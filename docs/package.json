@@ -7,7 +7,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "deploy": "cf deploy",
-    "test:worker": "node --test tests/smoke.mjs",
+    "test:worker": "node --test tests/smoke.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -19,6 +19,7 @@
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "catalog:",
+    "@types/node": "catalog:",
     "cf": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:"

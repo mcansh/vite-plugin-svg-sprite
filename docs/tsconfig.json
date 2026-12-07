@@ -9,7 +9,7 @@
     "noEmit": true,
     "strict": true,
     "skipLibCheck": true,
-    "types": ["vite/client"]
+    "types": ["node", "vite/client"]
   },
-  "include": ["app", "cloudflare.config.ts", "vite.config.ts"]
+  "include": ["app", "tests", "cloudflare.config.ts", "vite.config.ts"]
 }

@@ -4,6 +4,7 @@
     "composite": false,
     "declarationMap": false,
     "noEmit": true,
+    "rootDir": "../..",
     "typeRoots": ["./node_modules/@types"],
     "types": ["node"],
     "paths": {
@@ -11,5 +12,5 @@
     }
   },
   "files": ["../../packages/vite-plugin-svg-sprite/src/index.ts"],
-  "include": []
+  "include": ["*.ts"]
 }
