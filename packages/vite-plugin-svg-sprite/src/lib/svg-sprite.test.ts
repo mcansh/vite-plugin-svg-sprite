@@ -2533,3 +2533,102 @@ test("AGENTS.md files only reference existing repo paths and live plugin APIs", 
 
   assert.deepEqual(issues, [])
 })
+
+test("publishable packages declare sideEffects: false and emit no top-level side effects", async (t) => {
+  let repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..")
+
+  let packages = [
+    {
+      name: "@mcansh/vite-plugin-svg-sprite",
+      dir: path.join(repoRoot, "packages/vite-plugin-svg-sprite"),
+      pureExport: "DEFAULT_COPY_ATTRS",
+      external: ["@mcansh/svg-sprite-assembler", "css-tree", "svgo", "valibot", "vite", /^node:/],
+    },
+    {
+      name: "@mcansh/svg-sprite-assembler",
+      dir: path.join(repoRoot, "packages/svg-sprite-assembler"),
+      pureExport: "SpriteRenderCache",
+      external: ["css-tree", "svgo", /^node:/],
+    },
+  ]
+
+  type ExportValue = string | { [condition: string]: ExportValue }
+
+  for (let pkg of packages) {
+    let manifest: {
+      sideEffects?: boolean | string[]
+      exports?: ExportValue
+      publishConfig?: { exports?: ExportValue }
+    } = JSON.parse(await fsp.readFile(path.join(pkg.dir, "package.json"), "utf8"))
+
+    assert.equal(manifest.sideEffects, false, `${pkg.name} must declare sideEffects: false`)
+
+    let targets: Array<{ label: string; exports: ExportValue | undefined }> = [
+      { label: "source", exports: manifest.exports },
+    ]
+
+    let builtEntry = path.join(pkg.dir, "dist/index.js")
+
+    if (
+      await fsp
+        .access(builtEntry)
+        .then(() => true)
+        .catch(() => false)
+    ) {
+      targets.push({ label: "dist", exports: manifest.publishConfig?.exports })
+    }
+
+    for (let target of targets) {
+      let { config } = await createFixture(t, {
+        "unused.js": `import ${JSON.stringify(pkg.name)};\nexport let ok = 1;\n`,
+        "partial.js": `import { ${pkg.pureExport} } from ${JSON.stringify(pkg.name)};\nconsole.log(${pkg.pureExport});\n`,
+      })
+
+      let consumerPkgDir = path.join(config.root, "node_modules", pkg.name)
+      await fsp.mkdir(consumerPkgDir, { recursive: true })
+      await fsp.writeFile(
+        path.join(consumerPkgDir, "package.json"),
+        JSON.stringify({ ...manifest, exports: target.exports }),
+      )
+
+      for (let folder of ["src", "dist"]) {
+        let sourceDir = path.join(pkg.dir, folder)
+
+        if (
+          await fsp
+            .access(sourceDir)
+            .then(() => true)
+            .catch(() => false)
+        ) {
+          await fsp.symlink(sourceDir, path.join(consumerPkgDir, folder))
+        }
+      }
+
+      for (let entry of ["unused.js", "partial.js"]) {
+        let result = await build({
+          root: config.root,
+          configFile: false,
+          logLevel: "silent",
+          build: {
+            write: false,
+            minify: false,
+            lib: { entry: path.join(config.root, entry), formats: ["es"] },
+            rollupOptions: {
+              external: pkg.external,
+              treeshake: entry === "partial.js" ? { moduleSideEffects: "no-external" } : undefined,
+            },
+          },
+        })
+
+        assert.ok(Array.isArray(result))
+        let chunk = result[0]?.output.find((item) => item.type === "chunk")
+        assert.ok(chunk?.type === "chunk")
+        assert.doesNotMatch(
+          chunk.code,
+          /^\s*import\b/m,
+          `${pkg.name} (${target.label}) ${entry} retained imports after tree-shaking:\n${chunk.code}`,
+        )
+      }
+    }
+  }
+})

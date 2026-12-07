@@ -7,7 +7,11 @@ export function styleText(node: svgo.XastElement) {
     .join("")
 }
 
-const inlineStyles = svgo.builtinPlugins.find((plugin) => plugin.name === "inlineStyles")
+function findInlineStyles() {
+  return svgo.builtinPlugins.find((plugin) => plugin.name === "inlineStyles")
+}
+
+let inlineStyles: ReturnType<typeof findInlineStyles>
 
 export function applyStyleFallback(root: svgo.XastRoot, info: svgo.PluginInfo) {
   let restore = new Map<svgo.XastElement, svgo.XastChild[]>()
@@ -64,6 +68,8 @@ export function applyStyleFallback(root: svgo.XastRoot, info: svgo.PluginInfo) {
       if (node.type === "element") originalAttrs.set(node, { ...node.attributes })
     }
   }
+
+  inlineStyles ??= findInlineStyles()
 
   let visitor = inlineStyles?.fn(
     root,

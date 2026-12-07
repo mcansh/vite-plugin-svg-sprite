@@ -11,4 +11,6 @@ assert.match(sprite, /<symbol[^>]*\bid="square"/)
 
 assert.equal(require("@mcansh/svg-sprite-assembler").renderSprite, renderSprite)
 
+assert.equal(require("@mcansh/svg-sprite-assembler/package.json").sideEffects, false)
+
 process.stdout.write(`Packed assembler rendered a symbol with ESM on ${process.version}.\n`)

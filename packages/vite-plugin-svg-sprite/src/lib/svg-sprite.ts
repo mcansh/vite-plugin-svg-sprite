@@ -24,8 +24,6 @@ const virtualModuleId = `virtual:${PLUGIN_NAME}`
 const resolvedVirtualModuleId = "\0" + virtualModuleId
 const iconUrlPlaceholder = /__VITE_SVG_SPRITE_([a-f0-9]{128})__/g
 
-const js = String.raw
-
 // The bundler may place a URL placeholder inside any JavaScript string delimiter.
 function escapeStringContent(value: string) {
   return JSON.stringify(value)
@@ -58,28 +56,30 @@ export type Config = Partial<{
  * Written by a client build so that server builds of the same project can
  * point at the client sprite and only add the icons it doesn't have.
  */
-const StringValue = v.string()
+function createClientBuildRecordSchema() {
+  let stringValue = v.string()
 
-const ClientBuildRecordSchema = v.object({
-  root: StringValue,
-  outDir: StringValue,
-  spriteFileName: StringValue,
-  symbolIds: v.array(StringValue),
-  symbolIdsByPath: v.optional(
-    v.pipe(
-      v.unknown(),
-      v.check((value) => !Array.isArray(value)),
-      v.record(StringValue, StringValue),
-      v.check((byPath) => {
-        let ids = Object.values(byPath)
+  return v.object({
+    root: stringValue,
+    outDir: stringValue,
+    spriteFileName: stringValue,
+    symbolIds: v.array(stringValue),
+    symbolIdsByPath: v.optional(
+      v.pipe(
+        v.unknown(),
+        v.check((value) => !Array.isArray(value)),
+        v.record(stringValue, stringValue),
+        v.check((byPath) => {
+          let ids = Object.values(byPath)
 
-        return new Set(ids).size === ids.length
-      }),
+          return new Set(ids).size === ids.length
+        }),
+      ),
     ),
-  ),
-})
+  })
+}
 
-type ClientBuildRecord = v.InferOutput<typeof ClientBuildRecordSchema>
+type ClientBuildRecord = v.InferOutput<ReturnType<typeof createClientBuildRecordSchema>>
 
 type SpriteIcon = {
   relativePath: string
@@ -194,6 +194,8 @@ function sameSources(left: Map<string, string>, right: Map<string, string>) {
 
 export function svgSprite(configOptions?: Config): Array<Plugin> {
   let config: ResolvedConfig
+  let js = String.raw
+  let clientBuildRecordSchema = createClientBuildRecordSchema()
 
   let options: Required<Config> = {
     spriteOutputName: "sprite.svg",
@@ -274,7 +276,7 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
       return null
     }
 
-    let result = v.safeParse(ClientBuildRecordSchema, parsed)
+    let result = v.safeParse(clientBuildRecordSchema, parsed)
 
     if (!result.success) {
       config.logger.warn(`[${PLUGIN_NAME}] ignoring invalid ${recordPath}`)
@@ -640,7 +642,7 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
 
           if (
             serverFirst &&
-            (!v.is(StringValue, output.assetFileNames) ||
+            (typeof output.assetFileNames !== "string" ||
               !/\[hash(?::\d+)?\]/.test(output.assetFileNames))
           ) {
             // A fixed asset filename can refer to different sprites in each

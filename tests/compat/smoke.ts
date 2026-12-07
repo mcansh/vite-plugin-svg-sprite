@@ -50,6 +50,42 @@ const require = createRequire(import.meta.url)
 
 assert.equal(require("@mcansh/vite-plugin-svg-sprite").svgSprite, svgSprite)
 
+assert.equal(require("@mcansh/vite-plugin-svg-sprite/package.json").sideEffects, false)
+
+const treeshakeEntry = path.join(root, "treeshake.js")
+
+await fsp.writeFile(
+  treeshakeEntry,
+  'import { DEFAULT_COPY_ATTRS } from "@mcansh/vite-plugin-svg-sprite"; console.log(DEFAULT_COPY_ATTRS);',
+)
+
+const treeshaken = await build({
+  root,
+  configFile: false,
+  logLevel: "silent",
+  build: {
+    write: false,
+    minify: false,
+    lib: { entry: treeshakeEntry, formats: ["es"] },
+    rollupOptions: {
+      external: ["css-tree", "svgo", "valibot", "vite", /^node:/],
+      treeshake: { moduleSideEffects: "no-external" },
+    },
+  },
+})
+
+assert.ok(Array.isArray(treeshaken))
+
+const treeshakenChunk = treeshaken[0]?.output.find((file) => file.type === "chunk")
+
+assert.ok(treeshakenChunk?.type === "chunk")
+
+assert.doesNotMatch(
+  treeshakenChunk.code,
+  /^\s*import\b/m,
+  "packed plugin must not retain top-level side effects when tree-shaken",
+)
+
 assert.equal(version.split(".")[0], process.argv[2])
 
 process.stdout.write(

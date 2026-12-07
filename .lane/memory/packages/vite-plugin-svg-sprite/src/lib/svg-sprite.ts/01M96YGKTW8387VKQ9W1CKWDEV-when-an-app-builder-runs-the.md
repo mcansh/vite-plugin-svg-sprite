@@ -4,8 +4,9 @@ anchor: method renderStart
 created: 2026-12-07T00:30:00Z
 norm: '1'
 sig: ad8ef4bdac5ba61c
-body_hash: e428093dff7dac78
-raw_hash: 7986f1948e4ab354
+body_hash: ddff4f1283607a59
+raw_hash: f06a5fee74d71b2c
+vouched: 2026-12-07T14:47:13Z
 lines: 571-722
 supersedes: 01M96EXSFDTAKHWNS9BN55P275
 ---
