@@ -53,7 +53,7 @@
   "scripts": {
     "build": "tsdown",
     "dev": "tsc --watch",
-    "test": "node --experimental-strip-types --test src/lib/svg-sprite.test.ts",
+    "test": "node --experimental-strip-types --test **/*.test.ts",
     "typecheck": "tsc --noEmit",
     "prepublishOnly": "npm run build"
   },
