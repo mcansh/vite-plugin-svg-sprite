@@ -1,11 +1,13 @@
 {
   "name": "svg-sprite-compat-check",
   "private": true,
+  "type": "module",
   "devDependencies": {
-    "@types/node": "catalog:node18",
+    "@mcansh/svg-sprite-assembler": "workspace:*",
+    "@mcansh/vite-plugin-svg-sprite": "workspace:*",
+    "@types/node": "catalog:node22",
     "typescript": "catalog:",
-    "vite": "catalog:vite6",
-    "vite5": "catalog:vite5",
+    "vite": "catalog:",
     "vite7": "catalog:vite7"
   }
 }

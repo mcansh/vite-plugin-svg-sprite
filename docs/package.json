@@ -7,18 +7,19 @@
     "build": "vite build",
     "preview": "vite preview",
     "deploy": "cf deploy",
-    "test:worker": "node --test tests/smoke.mjs",
+    "test:worker": "node --test tests/smoke.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@sdxc/markdown": "catalog:",
     "@sdxc/result": "catalog:",
     "@sdxc/seo": "catalog:",
-    "pitlane": "catalog:",
-    "remix": "catalog:"
+    "pitlane": "catalog:docs",
+    "remix": "catalog:docs"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "catalog:",
+    "@types/node": "catalog:",
     "cf": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:"

@@ -16,43 +16,27 @@
     }
   ],
   "files": [
-    "dist",
-    "src/*.ts",
-    "!src/*.test.ts"
+    "dist"
   ],
   "type": "module",
   "sideEffects": false,
-  "main": "./dist/index.cjs",
-  "module": "./dist/index.js",
-  "types": "./dist/index.d.cts",
+  "types": "./dist/index.d.ts",
   "exports": {
-    ".": {
-      "sprite-source": "./src/index.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.cjs"
-    },
-    "./sprite-animation": {
-      "import": "./dist/sprite-animation.js",
-      "require": "./dist/sprite-animation.cjs"
-    },
-    "./sprite-options": {
-      "import": "./dist/sprite-options.js",
-      "require": "./dist/sprite-options.cjs"
-    },
-    "./sprite-style-fallback": {
-      "import": "./dist/sprite-style-fallback.js",
-      "require": "./dist/sprite-style-fallback.cjs"
-    },
+    ".": "./src/index.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
+    "exports": {
+      ".": "./dist/index.js",
+      "./package.json": "./package.json"
+    },
     "access": "public",
     "provenance": true
   },
   "scripts": {
     "build": "tsdown",
     "dev": "tsc --watch",
-    "test": "node --test src/index.test.ts",
+    "test": "node --test src/lib/svg-sprite-assembler.test.ts",
     "typecheck": "tsc --noEmit",
     "prepublishOnly": "npm run build"
   },
@@ -72,6 +56,6 @@
     "typescript": "catalog:"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=22.12.0"
   }
 }

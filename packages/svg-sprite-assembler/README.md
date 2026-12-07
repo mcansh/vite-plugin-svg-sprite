@@ -4,6 +4,8 @@ Build an SVG sprite from SVG strings. Each input becomes a symbol with the ID yo
 
 ## Install
 
+The assembler requires Node.js 22.12.0 or newer and ships as an ES module. Node.js can load the same build with `import` or `require()`.
+
 ```sh
 npm install @mcansh/svg-sprite-assembler
 ```

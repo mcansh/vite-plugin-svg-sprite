@@ -12,7 +12,7 @@
     "preview": "vite preview",
     "start": "node .output/server/index.mjs",
     "test": "node --import remix/node-tsx --test",
-    "test:vercel": "node --test tests/vercel.mjs",
+    "test:vercel": "node --test tests/vercel.ts",
     "typecheck": "tsc"
   },
   "dependencies": {

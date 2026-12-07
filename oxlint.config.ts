@@ -82,7 +82,6 @@ export default defineConfig({
         "examples/remix-v2/app/entry.server.tsx",
         "scripts/remove-prerelease-changelogs.js",
         "tests/bench-sprite.mjs",
-        "tests/compat/smoke.cjs",
       ],
       rules: { "no-console": "off" },
     },
@@ -104,10 +103,10 @@ export default defineConfig({
     {
       files: [
         "**/*.test.ts",
-        "docs/tests/smoke.mjs",
+        "docs/tests/smoke.ts",
         "examples/remix-v3-pitlane/app/actions/public/lazy-star.tsx",
         "examples/remix-v3-pitlane/app/actions/public/plus-button.tsx",
-        "examples/remix-v3-pitlane/tests/vercel.mjs",
+        "examples/remix-v3-pitlane/tests/vercel.ts",
         "scripts/remove-prerelease-changelogs.js",
       ],
       rules: { "typescript/no-floating-promises": "off" },
@@ -121,20 +120,13 @@ export default defineConfig({
       rules: { "typescript/await-thenable": "off" },
     },
     {
-      files: ["packages/vite-plugin-svg-sprite/src/index.test.ts"],
+      files: ["packages/vite-plugin-svg-sprite/src/lib/svg-sprite.test.ts"],
       rules: {
         "no-promise-executor-return": "off",
         "promise/no-return-in-finally": "off",
         "typescript/no-misused-spread": "off",
         "typescript/no-unsafe-type-assertion": "off",
         "unicorn/prefer-import-meta-properties": "off",
-      },
-    },
-    {
-      files: ["tests/compat/smoke.cjs"],
-      rules: {
-        "typescript/no-require-imports": "off",
-        "typescript/use-unknown-in-catch-callback-variable": "off",
       },
     },
     {

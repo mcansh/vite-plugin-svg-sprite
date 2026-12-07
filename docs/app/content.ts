@@ -56,7 +56,7 @@ ${pages.map((doc) => `- [${doc.title}](${doc.markdownPath.slice(1)}): ${doc.summ
 ## Optional
 
 - [Full documentation](llms-full.txt): All three documents in one file.
-- [Runnable examples](${repository}/tree/dev/examples): Vite, React Router, Remix 2, and Remix 3 with Pitlane.
+- [Runnable examples](${repository}/tree/dev/examples): Vite, React Router, and Remix 3 with Pitlane.
 `
 
 export const fullDocs = pages.map((doc) => doc.source.trimEnd()).join("\n\n---\n\n") + "\n"
