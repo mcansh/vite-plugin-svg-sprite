@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { createHash } from "node:crypto"
-import { writeFile } from "node:fs/promises"
+import * as fsp from "node:fs/promises"
 import { createRequire } from "node:module"
 import path from "node:path"
 
@@ -12,12 +12,12 @@ const root = import.meta.dirname
 const icon = path.join(root, "icon.svg")
 const entry = path.join(root, "entry.js")
 
-await writeFile(
+await fsp.writeFile(
   icon,
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><path d="M0 0h1v1z"/></svg>',
 )
 
-await writeFile(entry, 'import icon from "./icon.svg"; console.log(icon);')
+await fsp.writeFile(entry, 'import icon from "./icon.svg"; console.log(icon);')
 
 const result = await build({
   root,

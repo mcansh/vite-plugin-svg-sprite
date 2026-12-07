@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto"
-import * as fs from "node:fs/promises"
+import * as fsp from "node:fs/promises"
 import path from "node:path"
 
 import type { SpriteOptions } from "@mcansh/svg-sprite-assembler"
@@ -37,14 +37,14 @@ function escapeStringContent(value: string) {
 }
 
 async function outputFile(file: string, content: string) {
-  await fs.mkdir(path.dirname(file), { recursive: true })
-  await fs.writeFile(file, content)
+  await fsp.mkdir(path.dirname(file), { recursive: true })
+  await fsp.writeFile(file, content)
 }
 
 async function publishServerSprite(outDir: string, fileName: string, source: string) {
   let target = path.join(outDir, fileName)
 
-  if ((await fs.readFile(target, "utf8").catch(() => null)) === source) return
+  if ((await fsp.readFile(target, "utf8").catch(() => null)) === source) return
   await outputFile(target, source)
 }
 
@@ -265,7 +265,7 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
     let parsed: unknown
 
     try {
-      parsed = JSON.parse(await fs.readFile(recordPath, "utf-8"))
+      parsed = JSON.parse(await fsp.readFile(recordPath, "utf-8"))
     } catch (error) {
       if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) {
         config.logger.warn(`[${PLUGIN_NAME}] ignoring unreadable ${recordPath}: ${String(error)}`)
@@ -286,7 +286,7 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
 
     if (record.root !== config.root) return null
     let clientSprite = path.join(record.outDir, record.spriteFileName)
-    let spriteStat = await fs.stat(clientSprite).catch(() => null)
+    let spriteStat = await fsp.stat(clientSprite).catch(() => null)
 
     if (!spriteStat) return null
 
@@ -534,7 +534,7 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
         if (session && this.environment.name === "client") session.clientOutDir = undefined
 
         if (!isServer && write) {
-          await fs.rm(getClientBuildRecordPath(), { force: true })
+          await fsp.rm(getClientBuildRecordPath(), { force: true })
         }
 
         if (session && isServer) session.serverSprites.delete(this.environment.name)
@@ -794,26 +794,26 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
         if (build.kind === "server-extends-client") {
           let source = path.join(outDir, build.sprite.fileName)
           let target = path.join(build.client.outDir, build.sprite.fileName)
-          let buffer = await fs.readFile(source)
+          let buffer = await fsp.readFile(source)
           let sourceBytes = new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength)
-          let existing = await fs.readFile(target).catch(() => null)
+          let existing = await fsp.readFile(target).catch(() => null)
 
           if (!existing?.equals(sourceBytes)) {
             let temp = `${target}.${randomUUID()}.tmp`
 
             try {
-              await fs.mkdir(path.dirname(temp), { recursive: true })
+              await fsp.mkdir(path.dirname(temp), { recursive: true })
               await fileOps.copyFile(source, temp)
               await fileOps.rename(temp, target)
               this.debug(`copied ${build.sprite.fileName} to the client build`)
             } catch (error) {
               // Windows can refuse to replace a file another build just put
               // there. Keep it when it is the sprite we emitted.
-              let published = await fs.readFile(target).catch(() => null)
+              let published = await fsp.readFile(target).catch(() => null)
 
               if (!published?.equals(sourceBytes)) throw error
             } finally {
-              await fs.rm(temp, { force: true })
+              await fsp.rm(temp, { force: true })
             }
           }
         }

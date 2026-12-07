@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { readFile } from "node:fs/promises"
+import * as fsp from "node:fs/promises"
 import { test } from "node:test"
 
 import { preview } from "vite"
@@ -56,7 +56,7 @@ test("the built Worker serves the site and its agent documentation", async (t) =
     assert.ok(html.includes(`href="${markdown}"`), page)
     assert.ok(index.includes(`(${markdown.slice(1)})`), markdown)
 
-    let source = await readFile(new URL(file, import.meta.url), "utf8")
+    let source = await fsp.readFile(new URL(file, import.meta.url), "utf8")
     assert.equal(await fetchText(markdown, /^text\/markdown\b/), source)
     assert.ok(full.includes(source.trimEnd()), markdown)
   }

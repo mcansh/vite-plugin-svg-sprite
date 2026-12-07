@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
-import { readdir, readFile } from "node:fs/promises"
+import * as fsp from "node:fs/promises"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
 
@@ -13,7 +13,7 @@ test("the Vercel build serves SSR and packages the assets it references", async 
   })
 
   const output = new URL(".vercel/output/", app)
-  const config = JSON.parse(await readFile(new URL("config.json", output), "utf8"))
+  const config = JSON.parse(await fsp.readFile(new URL("config.json", output), "utf8"))
   assert.equal(config.version, 3)
   const filesystem = config.routes.findIndex((route) => route.handle === "filesystem")
   const fallback = config.routes.findIndex((route) => route.dest === "/__server")
@@ -35,7 +35,7 @@ test("the Vercel build serves SSR and packages the assets it references", async 
   assert.ok(clock)
   const linkedSprite = html.match(/<a href="\/([^"]+\.svg)" class="sprite-link"/)?.[1]
   assert.ok(linkedSprite)
-  const gallerySprite = await readFile(new URL(linkedSprite, staticDir), "utf8")
+  const gallerySprite = await fsp.readFile(new URL(linkedSprite, staticDir), "utf8")
 
   for (const icon of ["sprite-sunrise", "sprite-twilight", "beaker", "eye", "alarm-clock"]) {
     assert.ok(gallerySprite.includes(`id="icon-${icon}-`), `gallery sprite is missing ${icon}`)
@@ -44,10 +44,10 @@ test("the Vercel build serves SSR and packages the assets it references", async 
   assert.equal(icons.filter(([, , symbol]) => symbol.startsWith("icon-wrench-")).length, 2)
 
   const assetsDir = new URL("assets/", staticDir)
-  const sprites = (await readdir(assetsDir)).filter((file) => /^sprite-[^.]+\.svg$/.test(file))
+  const sprites = (await fsp.readdir(assetsDir)).filter((file) => /^sprite-[^.]+\.svg$/.test(file))
 
   const contents = await Promise.all(
-    sprites.map((file) => readFile(new URL(file, assetsDir), "utf8")),
+    sprites.map((file) => fsp.readFile(new URL(file, assetsDir), "utf8")),
   )
 
   const clientSprite = contents.find(
@@ -57,14 +57,14 @@ test("the Vercel build serves SSR and packages the assets it references", async 
   assert.ok(clientSprite, "client sprite must contain the plus without the server-only clock")
 
   for (const [, path, symbol] of icons) {
-    const sprite = await readFile(new URL(path, staticDir), "utf8")
+    const sprite = await fsp.readFile(new URL(path, staticDir), "utf8")
     assert.ok(sprite.includes(`<symbol id="${symbol}"`), `${path} is missing ${symbol}`)
   }
 
   const entry = html.match(/<script type="module" src="\/([^"]+)"/)?.[1]
   assert.ok(entry)
-  await readFile(new URL(entry, staticDir))
-  await readFile(new URL("favicon.ico", staticDir))
+  await fsp.readFile(new URL(entry, staticDir))
+  await fsp.readFile(new URL("favicon.ico", staticDir))
 
   const missing = await handler.fetch(new Request("https://example.test/missing"), {})
   assert.equal(missing.status, 404)

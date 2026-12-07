@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { createHash } from "node:crypto"
-import { mkdtemp, rm, writeFile } from "node:fs/promises"
+import * as fsp from "node:fs/promises"
 import { createRequire } from "node:module"
 import { tmpdir } from "node:os"
 import path from "node:path"
@@ -33,7 +33,7 @@ let fixtures = Array.from({ length: count }, (_, index) => {
 
 assert.equal(new Set(fixtures.map(({ digest }) => digest)).size, count)
 
-let root = await mkdtemp(path.join(tmpdir(), "svg-sprite-bench-"))
+let root = await fsp.mkdtemp(path.join(tmpdir(), "svg-sprite-bench-"))
 
 async function measure(plugin) {
   let server = await createServer({
@@ -90,7 +90,7 @@ async function measure(plugin) {
 
 try {
   for (let { file } of fixtures) {
-    await writeFile(path.join(root, file), '<svg viewBox="0 0 1 1"><path d="M0 0h1v1z"/></svg>')
+    await fsp.writeFile(path.join(root, file), '<svg viewBox="0 0 1 1"><path d="M0 0h1v1z"/></svg>')
   }
 
   for (let index = 0; index < 5; index++) {
@@ -101,5 +101,5 @@ try {
     console.log(JSON.stringify({ icons: count, revalidate, beforeMs: before, afterMs: after }))
   }
 } finally {
-  await rm(root, { recursive: true, force: true })
+  await fsp.rm(root, { recursive: true, force: true })
 }
