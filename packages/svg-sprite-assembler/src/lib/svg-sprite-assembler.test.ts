@@ -5,7 +5,7 @@ import * as css from "css-tree"
 import fc from "fast-check"
 import { optimize, querySelectorAll } from "svgo"
 
-import { renderSprite, SpriteRenderCache, symbolIdsInSprite } from "./index.ts"
+import { renderSprite, SpriteRenderCache, symbolIdsInSprite } from "../index.ts"
 
 function spriteIcon(content: string) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">${content}</svg>`

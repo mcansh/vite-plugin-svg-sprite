@@ -16,9 +16,9 @@ import { optimize, querySelectorAll } from "svgo"
 import type { InlineConfig, Manifest } from "vite"
 import { build, createBuilder, createLogger, createServer } from "vite"
 
+import * as pluginExports from "../index.ts"
+import { svgSprite } from "../index.ts"
 import { fileOps } from "./file-ops.ts"
-import * as pluginExports from "./index.ts"
-import { svgSprite } from "./index.ts"
 import { symbolDigest, uniqueHashPrefix, uniqueHashPrefixes } from "./symbol-id.ts"
 
 type BuildWatcher = Extract<Awaited<ReturnType<typeof build>>, { on: unknown }>
@@ -2084,7 +2084,7 @@ test("en_US and sv_SE builds produce the same sprite", async (t) => {
   t.after(() => fsp.rm(root, { recursive: true, force: true }))
   await writeProject(root)
   let script = path.join(root, "run-build.mjs")
-  let plugin = fileURLToPath(new URL("./index.ts", import.meta.url))
+  let plugin = fileURLToPath(new URL("../index.ts", import.meta.url))
   await fsp.writeFile(
     script,
     `
@@ -2564,7 +2564,7 @@ async function findAgentDocs(dir: string): Promise<string[]> {
 test("AGENTS.md files only reference existing repo paths and live plugin APIs", async () => {
   assert.equal("createSvgSpritePlugin" in pluginExports, false)
 
-  let repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..")
+  let repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..")
   let docs = await findAgentDocs(repoRoot)
   assert.ok(docs.length > 0)
 

@@ -36,7 +36,7 @@
   "scripts": {
     "build": "tsdown",
     "dev": "tsc --watch",
-    "test": "node --test src/index.test.ts",
+    "test": "node --test src/lib/svg-sprite-assembler.test.ts",
     "typecheck": "tsc --noEmit",
     "prepublishOnly": "npm run build"
   },

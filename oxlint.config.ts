@@ -121,7 +121,7 @@ export default defineConfig({
       rules: { "typescript/await-thenable": "off" },
     },
     {
-      files: ["packages/vite-plugin-svg-sprite/src/index.test.ts"],
+      files: ["packages/vite-plugin-svg-sprite/src/lib/svg-sprite.test.ts"],
       rules: {
         "no-promise-executor-return": "off",
         "promise/no-return-in-finally": "off",
