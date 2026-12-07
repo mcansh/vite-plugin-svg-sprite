@@ -1,12 +1,7 @@
 import { defineConfig } from "tsdown"
 
 export default defineConfig({
-  entry: [
-    "./src/index.ts",
-    "./src/sprite-animation.ts",
-    "./src/sprite-options.ts",
-    "./src/sprite-style-fallback.ts",
-  ],
+  entry: ["./src/index.ts"],
   format: "esm",
   fixedExtension: false,
   clean: true,

@@ -23,17 +23,11 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./sprite-animation": "./src/sprite-animation.ts",
-    "./sprite-options": "./src/sprite-options.ts",
-    "./sprite-style-fallback": "./src/sprite-style-fallback.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
     "exports": {
       ".": "./dist/index.js",
-      "./sprite-animation": "./dist/sprite-animation.js",
-      "./sprite-options": "./dist/sprite-options.js",
-      "./sprite-style-fallback": "./dist/sprite-style-fallback.js",
       "./package.json": "./package.json"
     },
     "access": "public",
