@@ -78,11 +78,7 @@ export default defineConfig({
   },
   overrides: [
     {
-      files: [
-        "examples/remix-v2/app/entry.server.tsx",
-        "scripts/remove-prerelease-changelogs.js",
-        "tests/bench-sprite.mjs",
-      ],
+      files: ["scripts/remove-prerelease-changelogs.js", "tests/bench-sprite.mjs"],
       rules: { "no-console": "off" },
     },
     {
@@ -114,10 +110,6 @@ export default defineConfig({
     {
       files: ["examples/react-router/app/routes/home.tsx", "**/*.test.ts"],
       rules: { "typescript/no-misused-promises": "off" },
-    },
-    {
-      files: ["packages/vite-plugin-svg-sprite/register-node-tsx.js"],
-      rules: { "typescript/await-thenable": "off" },
     },
     {
       files: ["packages/vite-plugin-svg-sprite/src/lib/svg-sprite.test.ts"],
