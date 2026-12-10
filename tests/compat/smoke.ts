@@ -4,7 +4,7 @@ import * as fsp from "node:fs/promises"
 import { createRequire } from "node:module"
 import path from "node:path"
 
-import { svgSprite } from "@mcansh/vite-plugin-svg-sprite"
+import { DEFAULT_COPY_ATTRS, svgSprite } from "@mcansh/vite-plugin-svg-sprite"
 import { build, version } from "vite"
 
 const root = import.meta.dirname
@@ -52,41 +52,52 @@ assert.equal(require("@mcansh/vite-plugin-svg-sprite").svgSprite, svgSprite)
 
 assert.equal(require("@mcansh/vite-plugin-svg-sprite/package.json").sideEffects, false)
 
-const treeshakeEntry = path.join(root, "treeshake.js")
+const viteMajor = version.split(".")[0]
 
-await fsp.writeFile(
-  treeshakeEntry,
-  'import { DEFAULT_COPY_ATTRS } from "@mcansh/vite-plugin-svg-sprite"; console.log(DEFAULT_COPY_ATTRS);',
-)
+assert.equal(viteMajor, process.argv[2])
 
-const treeshaken = await build({
-  root,
-  configFile: false,
-  logLevel: "silent",
-  build: {
-    write: false,
-    minify: false,
-    lib: { entry: treeshakeEntry, formats: ["es"] },
-    rollupOptions: {
-      external: ["css-tree", "svgo", "valibot", "vite", /^node:/],
-      treeshake: { moduleSideEffects: "no-external" },
-    },
-  },
-})
+// Vite 7's Rollup resolves the Node-only re-export graph before tree-shaking it.
+if (viteMajor === "8") {
+  let treeshakeEntry = path.join(root, "treeshake.js")
 
-assert.ok(Array.isArray(treeshaken))
+  await fsp.writeFile(
+    path.join(root, "index.html"),
+    '<!doctype html><script type="module" src="/treeshake.js"></script>',
+  )
 
-const treeshakenChunk = treeshaken[0]?.output.find((file) => file.type === "chunk")
+  async function buildClientCode(source: string) {
+    await fsp.writeFile(treeshakeEntry, source)
 
-assert.ok(treeshakenChunk?.type === "chunk")
+    let result = await build({
+      root,
+      configFile: false,
+      logLevel: "silent",
+      build: { write: false },
+    })
 
-assert.doesNotMatch(
-  treeshakenChunk.code,
-  /^\s*import\b/m,
-  "packed plugin must not retain top-level side effects when tree-shaken",
-)
+    assert.ok("output" in result)
+    let chunks = result.output.filter((file) => file.type === "chunk")
+    assert.equal(chunks.length, 1, "the client build emits a single JavaScript chunk")
+    let [chunk] = chunks
+    assert.ok(chunk)
 
-assert.equal(version.split(".")[0], process.argv[2])
+    return chunk.code
+  }
+
+  let control = await buildClientCode(
+    `const DEFAULT_COPY_ATTRS = ${JSON.stringify(DEFAULT_COPY_ATTRS)}; console.log(DEFAULT_COPY_ATTRS);`,
+  )
+
+  let partial = await buildClientCode(
+    'import { DEFAULT_COPY_ATTRS } from "@mcansh/vite-plugin-svg-sprite"; console.log(DEFAULT_COPY_ATTRS);',
+  )
+
+  assert.equal(
+    partial,
+    control,
+    "importing only DEFAULT_COPY_ATTRS adds no JavaScript to the client",
+  )
+}
 
 process.stdout.write(
   `Packed plugin passed the ESM smoke test on ${process.version} with Vite ${version}.\n`,

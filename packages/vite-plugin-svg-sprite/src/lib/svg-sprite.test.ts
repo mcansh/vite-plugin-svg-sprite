@@ -2541,14 +2541,10 @@ test("publishable packages declare sideEffects: false and emit no top-level side
     {
       name: "@mcansh/vite-plugin-svg-sprite",
       dir: path.join(repoRoot, "packages/vite-plugin-svg-sprite"),
-      pureExport: "DEFAULT_COPY_ATTRS",
-      external: ["@mcansh/svg-sprite-assembler", "css-tree", "svgo", "valibot", "vite", /^node:/],
     },
     {
       name: "@mcansh/svg-sprite-assembler",
       dir: path.join(repoRoot, "packages/svg-sprite-assembler"),
-      pureExport: "SpriteRenderCache",
-      external: ["css-tree", "svgo", /^node:/],
     },
   ]
 
@@ -2579,10 +2575,7 @@ test("publishable packages declare sideEffects: false and emit no top-level side
     }
 
     for (let target of targets) {
-      let { config } = await createFixture(t, {
-        "unused.js": `import ${JSON.stringify(pkg.name)};\nexport let ok = 1;\n`,
-        "partial.js": `import { ${pkg.pureExport} } from ${JSON.stringify(pkg.name)};\nconsole.log(${pkg.pureExport});\n`,
-      })
+      let { config } = await createFixture(t, {})
 
       let consumerPkgDir = path.join(config.root, "node_modules", pkg.name)
       await fsp.mkdir(consumerPkgDir, { recursive: true })
@@ -2604,7 +2597,60 @@ test("publishable packages declare sideEffects: false and emit no top-level side
         }
       }
 
-      for (let entry of ["unused.js", "partial.js"]) {
+      if (pkg.name === "@mcansh/vite-plugin-svg-sprite") {
+        await fsp.writeFile(
+          path.join(config.root, "index.html"),
+          '<!doctype html><script type="module" src="/entry.js"></script>',
+        )
+
+        async function buildClientCode(source: string) {
+          await fsp.writeFile(path.join(config.root, "entry.js"), source)
+
+          let result = await build({
+            root: config.root,
+            configFile: false,
+            logLevel: "silent",
+            build: { write: false },
+          })
+
+          assert.ok("output" in result)
+          let chunks = result.output.filter((file) => file.type === "chunk")
+          assert.equal(chunks.length, 1, `${pkg.name} (${target.label}) emits one client chunk`)
+          let [chunk] = chunks
+          assert.ok(chunk)
+
+          return chunk.code
+        }
+
+        let inline = `const DEFAULT_COPY_ATTRS = ${JSON.stringify(pluginExports.DEFAULT_COPY_ATTRS)};\nconsole.log(DEFAULT_COPY_ATTRS);`
+        let control = await buildClientCode(inline)
+        let unused = await buildClientCode(`import ${JSON.stringify(pkg.name)};\n${inline}`)
+
+        let partial = await buildClientCode(
+          `import { DEFAULT_COPY_ATTRS } from ${JSON.stringify(pkg.name)};\nconsole.log(DEFAULT_COPY_ATTRS);`,
+        )
+
+        assert.equal(
+          unused,
+          control,
+          `${pkg.name} (${target.label}) side-effect import adds no JavaScript`,
+        )
+        assert.equal(
+          partial,
+          control,
+          `${pkg.name} (${target.label}) constant import adds no JavaScript`,
+        )
+        continue
+      }
+
+      let entries = {
+        "unused.js": `import ${JSON.stringify(pkg.name)};\nexport let ok = 1;\n`,
+        "partial.js": `import { SpriteRenderCache } from ${JSON.stringify(pkg.name)};\nconsole.log(SpriteRenderCache);\n`,
+      }
+
+      for (let [entry, source] of Object.entries(entries)) {
+        await fsp.writeFile(path.join(config.root, entry), source)
+
         let result = await build({
           root: config.root,
           configFile: false,
@@ -2614,7 +2660,7 @@ test("publishable packages declare sideEffects: false and emit no top-level side
             minify: false,
             lib: { entry: path.join(config.root, entry), formats: ["es"] },
             rollupOptions: {
-              external: pkg.external,
+              external: ["css-tree", "svgo", /^node:/],
               treeshake: entry === "partial.js" ? { moduleSideEffects: "no-external" } : undefined,
             },
           },

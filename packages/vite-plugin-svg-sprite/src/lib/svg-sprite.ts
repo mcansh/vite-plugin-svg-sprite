@@ -8,6 +8,7 @@ import * as v from "valibot"
 import type { Plugin, ResolvedConfig } from "vite"
 import { normalizePath } from "vite"
 
+import { DEFAULT_COPY_ATTRS } from "./default-copy-attrs.ts"
 import { fileOps } from "./file-ops.ts"
 import {
   MIN_HASH_PREFIX_LENGTH,
@@ -134,16 +135,6 @@ type BuildSession = {
   clientOutDir?: string
   serverSprites: Map<string, Map<string, string>>
 }
-
-export const DEFAULT_COPY_ATTRS = [
-  "fill",
-  "stroke",
-  "stroke-width",
-  "stroke-linecap",
-  "stroke-linejoin",
-  "stroke-dasharray",
-  "stroke-dashoffset",
-]
 
 // what an id that isn't known can contain. A known id only matches where an unknown one would
 // end, so it can't claim the start of a longer id that is completed at runtime.
