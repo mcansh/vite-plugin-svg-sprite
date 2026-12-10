@@ -2661,3 +2661,148 @@ test("AGENTS.md files only reference existing repo paths and live plugin APIs", 
 
   assert.deepEqual(issues, [])
 })
+
+test("publishable packages declare sideEffects: false and emit no top-level side effects", async (t) => {
+  let repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..")
+
+  let packages = [
+    {
+      name: "@mcansh/vite-plugin-svg-sprite",
+      dir: path.join(repoRoot, "packages/vite-plugin-svg-sprite"),
+    },
+    {
+      name: "@mcansh/svg-sprite-assembler",
+      dir: path.join(repoRoot, "packages/svg-sprite-assembler"),
+    },
+  ]
+
+  type ExportValue = string | { [condition: string]: ExportValue }
+
+  for (let pkg of packages) {
+    let manifest: {
+      sideEffects?: boolean | string[]
+      exports?: ExportValue
+      publishConfig?: { exports?: ExportValue }
+    } = JSON.parse(await fsp.readFile(path.join(pkg.dir, "package.json"), "utf8"))
+
+    assert.equal(manifest.sideEffects, false, `${pkg.name} must declare sideEffects: false`)
+
+    let targets: Array<{ label: string; exports: ExportValue | undefined }> = [
+      { label: "source", exports: manifest.exports },
+    ]
+
+    let builtEntry = path.join(pkg.dir, "dist/index.js")
+
+    if (
+      await fsp
+        .access(builtEntry)
+        .then(() => true)
+        .catch(() => false)
+    ) {
+      targets.push({ label: "dist", exports: manifest.publishConfig?.exports })
+    }
+
+    for (let target of targets) {
+      let { config } = await createFixture(t, {})
+
+      let consumerPkgDir = path.join(config.root, "node_modules", pkg.name)
+      await fsp.mkdir(consumerPkgDir, { recursive: true })
+      await fsp.writeFile(
+        path.join(consumerPkgDir, "package.json"),
+        JSON.stringify({ ...manifest, exports: target.exports }),
+      )
+
+      for (let folder of ["src", "dist"]) {
+        let sourceDir = path.join(pkg.dir, folder)
+
+        if (
+          await fsp
+            .access(sourceDir)
+            .then(() => true)
+            .catch(() => false)
+        ) {
+          await fsp.symlink(sourceDir, path.join(consumerPkgDir, folder))
+        }
+      }
+
+      if (pkg.name === "@mcansh/vite-plugin-svg-sprite") {
+        await fsp.writeFile(
+          path.join(config.root, "index.html"),
+          '<!doctype html><script type="module" src="/entry.js"></script>',
+        )
+
+        async function buildClientCode(source: string) {
+          await fsp.writeFile(path.join(config.root, "entry.js"), source)
+
+          let result = await build({
+            root: config.root,
+            configFile: false,
+            logLevel: "silent",
+            build: { write: false },
+          })
+
+          assert.ok("output" in result)
+          let chunks = result.output.filter((file) => file.type === "chunk")
+          assert.equal(chunks.length, 1, `${pkg.name} (${target.label}) emits one client chunk`)
+          let [chunk] = chunks
+          assert.ok(chunk)
+
+          return chunk.code
+        }
+
+        let inline = `const DEFAULT_COPY_ATTRS = ${JSON.stringify(pluginExports.DEFAULT_COPY_ATTRS)};\nconsole.log(DEFAULT_COPY_ATTRS);`
+        let control = await buildClientCode(inline)
+        let unused = await buildClientCode(`import ${JSON.stringify(pkg.name)};\n${inline}`)
+
+        let partial = await buildClientCode(
+          `import { DEFAULT_COPY_ATTRS } from ${JSON.stringify(pkg.name)};\nconsole.log(DEFAULT_COPY_ATTRS);`,
+        )
+
+        assert.equal(
+          unused,
+          control,
+          `${pkg.name} (${target.label}) side-effect import adds no JavaScript`,
+        )
+        assert.equal(
+          partial,
+          control,
+          `${pkg.name} (${target.label}) constant import adds no JavaScript`,
+        )
+        continue
+      }
+
+      let entries = {
+        "unused.js": `import ${JSON.stringify(pkg.name)};\nexport let ok = 1;\n`,
+        "partial.js": `import { SpriteRenderCache } from ${JSON.stringify(pkg.name)};\nconsole.log(SpriteRenderCache);\n`,
+      }
+
+      for (let [entry, source] of Object.entries(entries)) {
+        await fsp.writeFile(path.join(config.root, entry), source)
+
+        let result = await build({
+          root: config.root,
+          configFile: false,
+          logLevel: "silent",
+          build: {
+            write: false,
+            minify: false,
+            lib: { entry: path.join(config.root, entry), formats: ["es"] },
+            rollupOptions: {
+              external: ["css-tree", "svgo", /^node:/],
+              treeshake: entry === "partial.js" ? { moduleSideEffects: "no-external" } : undefined,
+            },
+          },
+        })
+
+        assert.ok(Array.isArray(result))
+        let chunk = result[0]?.output.find((item) => item.type === "chunk")
+        assert.ok(chunk?.type === "chunk")
+        assert.doesNotMatch(
+          chunk.code,
+          /^\s*import\b/m,
+          `${pkg.name} (${target.label}) ${entry} retained imports after tree-shaking:\n${chunk.code}`,
+        )
+      }
+    }
+  }
+})
