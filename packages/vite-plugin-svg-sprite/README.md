@@ -14,7 +14,7 @@ The browser downloads one sprite file and can cache it. Each icon in the page is
 npm i -D @mcansh/vite-plugin-svg-sprite
 ```
 
-The plugin reads and writes files with Node's `node:fs/promises`. Its runtime dependencies are `svgo` and `css-tree`.
+The plugin reads and writes files with Node's `node:fs/promises`. Its runtime dependencies are `svgo`, `css-tree`, and `valibot`.
 
 ## Set up Vite
 
