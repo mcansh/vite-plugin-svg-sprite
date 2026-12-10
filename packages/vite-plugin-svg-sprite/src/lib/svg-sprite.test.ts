@@ -2249,6 +2249,16 @@ test("dev revalidates unchanged sources against current sprite options", async (
   )
 })
 
+function pauseNextRead() {
+  let paused = (_resume: () => void) => {}
+
+  let started = new Promise<() => void>((resolve) => {
+    paused = resolve
+  })
+
+  return { started, wait: () => new Promise<void>((resolve) => paused(resolve)) }
+}
+
 test(
   "dev serves the newest icon when overlapping reads finish out of order",
   { timeout: 10_000 },
@@ -2266,17 +2276,7 @@ test(
         await server.listen()
 
         let iconPath = path.join(config.root, "icon.svg")
-        let startRead = () => {}
-        let finishRead = () => {}
-
-        let readStarted = new Promise<void>((resolve) => {
-          startRead = resolve
-        })
-
-        let readFinished = new Promise<void>((resolve) => {
-          finishRead = resolve
-        })
-
+        let firstRead = pauseNextRead()
         let paused = false
 
         let read = t.mock.method(
@@ -2287,8 +2287,7 @@ test(
 
             if (file === iconPath && !paused) {
               paused = true
-              startRead()
-              await readFinished
+              await firstRead.wait()
             }
 
             return content
@@ -2297,9 +2296,13 @@ test(
 
         let oldTransform = server.transformRequest("/icon.svg")
         let viewBox = `0 0 1 ${height}`
+        let resumeFirst = () => {}
 
         try {
-          await Promise.race([readStarted, oldTransform])
+          resumeFirst = await Promise.race([
+            firstRead.started,
+            oldTransform.then(() => assert.fail("expected a pending SVG read")),
+          ])
           let iconModule = await server.moduleGraph.getModuleByUrl("/icon.svg")
           assert.ok(iconModule)
 
@@ -2312,7 +2315,7 @@ test(
           server.moduleGraph.invalidateModule(iconModule)
           await server.transformRequest("/icon.svg")
         } finally {
-          finishRead()
+          resumeFirst()
           read.mock.restore()
           await oldTransform
         }
@@ -2335,15 +2338,140 @@ test(
   },
 )
 
-function pauseNextRead() {
-  let paused = (_resume: () => void) => {}
+test(
+  "dev omits an unlinked icon when its in-flight read resolves later",
+  { timeout: 10_000 },
+  async (t) => {
+    let { config, cleanup } = await createFixture(t, { "icon.svg": svg })
 
-  let started = new Promise<() => void>((resolve) => {
-    paused = resolve
+    let server = await createServer({
+      ...config,
+      server: { host: "127.0.0.1", port: 0, hmr: false, watch: null },
+    })
+
+    cleanup(() => server.close())
+    await server.listen()
+
+    let origin = server.resolvedUrls?.local[0]
+    assert.ok(origin)
+    let iconPath = path.join(config.root, "icon.svg")
+    let inFlight = pauseNextRead()
+
+    t.mock.method(fileOps, "readFile", async (file: string, encoding: BufferEncoding) => {
+      let content = await fsp.readFile(file, encoding)
+
+      if (file === iconPath) await inFlight.wait()
+
+      return content
+    })
+
+    let transform = server.transformRequest("/icon.svg")
+
+    let resume = await Promise.race([
+      inFlight.started,
+      transform.then(() => assert.fail("expected a pending SVG read")),
+    ])
+
+    try {
+      await fsp.rm(iconPath)
+      server.watcher.emit("unlink", iconPath)
+    } finally {
+      resume()
+      await transform
+    }
+
+    let response = await fetch(new URL("/assets/sprite.svg", origin))
+    assert.equal(response.status, 200)
+    assert.doesNotMatch(await response.text(), /<symbol\b/)
+  },
+)
+
+for (let optionName of ["svgAttrs", "symbolAttrs"] as const) {
+  test(`dev skips response reuse when ${optionName} callbacks change on unchanged retransform`, async (t) => {
+    let { config, cleanup } = await createFixture(t, { "icon.svg": svg })
+    let version = "1"
+
+    let server = await createServer({
+      ...config,
+      plugins: svgSprite({
+        svgstoreOptions: {
+          [optionName]: { "data-rev": () => version },
+        },
+      }),
+      server: { host: "127.0.0.1", port: 0, hmr: false, watch: null },
+    })
+
+    cleanup(() => server.close())
+    await server.listen()
+
+    let origin = server.resolvedUrls?.local[0]
+    assert.ok(origin)
+    let url = new URL("/assets/sprite.svg", origin)
+
+    await server.transformRequest("/icon.svg")
+    let icon = await server.moduleGraph.getModuleByUrl("/icon.svg")
+    assert.ok(icon)
+
+    let first = await fetch(url)
+    let firstEtag = first.headers.get("ETag")
+    assert.ok(firstEtag)
+    assert.match(await first.text(), /data-rev="1"/)
+
+    version = "2"
+    server.moduleGraph.invalidateModule(icon)
+    await server.transformRequest("/icon.svg")
+
+    let second = await fetch(url, { headers: { "If-None-Match": firstEtag } })
+    assert.equal(second.status, 200)
+    assert.notEqual(second.headers.get("ETag"), firstEtag)
+    assert.match(await second.text(), /data-rev="2"/)
+  })
+}
+
+test("dev sprite updates winning content when colliding symbols retransform or unlink", async (t) => {
+  let { config, cleanup } = await createFixture(t, {
+    "a/icon.svg": svg.replace("0 0 1 1", "0 0 1 11"),
+    "b/icon.svg": svg.replace("0 0 1 1", "0 0 1 22"),
   })
 
-  return { started, wait: () => new Promise<void>((resolve) => paused(resolve)) }
-}
+  let server = await createServer({
+    ...config,
+    plugins: svgSprite({ symbolId: "[name]" }),
+    server: { host: "127.0.0.1", port: 0, hmr: false, watch: null },
+  })
+
+  cleanup(() => server.close())
+  await server.listen()
+
+  let origin = server.resolvedUrls?.local[0]
+  assert.ok(origin)
+  let url = new URL("/assets/sprite.svg", origin)
+
+  await server.transformRequest("/a/icon.svg")
+  await server.transformRequest("/b/icon.svg")
+
+  let first = await fetch(url)
+  let firstEtag = first.headers.get("ETag")
+  assert.ok(firstEtag)
+  assert.match(await first.text(), /viewBox="0 0 1 22"/)
+
+  let aModule = await server.moduleGraph.getModuleByUrl("/a/icon.svg")
+  assert.ok(aModule)
+  server.moduleGraph.invalidateModule(aModule)
+  await server.transformRequest("/a/icon.svg")
+
+  let afterRetransform = await fetch(url, { headers: { "If-None-Match": firstEtag } })
+  assert.equal(afterRetransform.status, 200)
+  assert.match(await afterRetransform.text(), /viewBox="0 0 1 11"/)
+
+  let aPath = path.join(config.root, "a/icon.svg")
+  await fsp.rm(aPath)
+  server.watcher.emit("unlink", aPath)
+
+  let afterUnlink = await fetch(url)
+  assert.equal(afterUnlink.status, 200)
+  assert.match(await afterUnlink.text(), /viewBox="0 0 1 22"/)
+})
 
 for (let failSsr of [false, true]) {
   test(
