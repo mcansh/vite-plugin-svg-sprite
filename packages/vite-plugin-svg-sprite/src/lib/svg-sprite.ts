@@ -631,9 +631,11 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
           let source = renderSprite(plan.icons, svgstoreOptions)
           let explicitFileName: string | undefined
 
+          let assetFileName = v.string()
+
           if (
             serverFirst &&
-            (typeof output.assetFileNames !== "string" ||
+            (!v.is(assetFileName, output.assetFileNames) ||
               !/\[hash(?::\d+)?\]/.test(output.assetFileNames))
           ) {
             // A fixed asset filename can refer to different sprites in each
