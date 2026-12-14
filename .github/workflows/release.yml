@@ -68,7 +68,7 @@ jobs:
           create-github-releases: false
 
       - name: Create GitHub releases
-        if: steps.changesets.outputs.published == 'true'
+        if: ${{ !cancelled() && steps.changesets.outputs.published == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
           PUBLISHED_PACKAGES: ${{ steps.changesets.outputs.published-packages }}
