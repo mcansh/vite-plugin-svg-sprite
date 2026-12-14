@@ -156,23 +156,47 @@ def release_exists(tag):
     return viewed.returncode == 0
 
 
-def existing_release_tags():
-    listed = run(["gh", "release", "list", "--limit", "200", "--json", "tagName"])
-    payload = json.loads(listed.stdout or "[]")
-    return [item["tagName"] for item in payload]
+def existing_releases():
+    listed = run(
+        ["gh", "release", "list", "--limit", "200", "--json", "tagName,isPrerelease"]
+    )
+    return json.loads(listed.stdout or "[]")
+
+
+def choose_latest(missing, existing_times):
+    """Pick the stable missing tag that should become Latest.
+
+    `missing` is `(tag, time, stable)` in input order. A prerelease is never
+    chosen. An existing prerelease is omitted from `existing_times`.
+    """
+
+    stable = [(tag, time) for tag, time, stable in missing if stable]
+    if not stable:
+        return None
+    ceiling = max(existing_times, default=None)
+    newest = max(time for _tag, time in stable)
+    if ceiling is not None and newest <= ceiling:
+        return None
+    chosen = None
+    for tag, time in stable:
+        if time == newest:
+            chosen = tag
+    return chosen
 
 
 def latest_tag(missing, existing):
-    """The missing tag that should become Latest, or None when a backfill must not replace it."""
-
     if not missing:
         return None
-    times = {tag: tag_time(tag) for tag in missing}
+    ranked = []
+    for tag in missing:
+        match = TAG.fullmatch(tag)
+        stable = match is not None and "-" not in match.group(2)
+        ranked.append((tag, tag_time(tag), stable))
     existing_times = []
-    for tag in existing:
-        if tag in times:
-            existing_times.append(times[tag])
+    for release in existing:
+        if release.get("isPrerelease"):
             continue
+        tag = release["tagName"]
         verified = run(
             ["git", "rev-parse", "--verify", "--quiet", f"refs/tags/{tag}"],
             check=False,
@@ -180,15 +204,7 @@ def latest_tag(missing, existing):
         if verified.returncode != 0:
             fail(f"release tag is not in this checkout: {tag}")
         existing_times.append(tag_time(tag))
-    ceiling = max(existing_times, default=None)
-    newest = max(times.values())
-    if ceiling is not None and newest <= ceiling:
-        return None
-    chosen = None
-    for tag in missing:
-        if times[tag] == newest:
-            chosen = tag
-    return chosen
+    return choose_latest(ranked, existing_times)
 
 
 def comment_targets(tags):
@@ -223,7 +239,7 @@ def create_releases(tags, dry_run):
             continue
         notes[tag] = package_changelog(tag, package, version)
         missing.append((tag, version))
-    chosen = latest_tag([tag for tag, _version in missing], existing_release_tags())
+    chosen = latest_tag([tag for tag, _version in missing], existing_releases())
     for tag, version in missing:
         mark_latest = tag == chosen
         prerelease = "-" in version

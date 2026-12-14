@@ -119,11 +119,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mapfile -t packages < <(python3 .github/release-recovery.py comment-targets)
+          targets=$(python3 .github/release-recovery.py comment-targets)
+          mapfile -t packages <<< "$targets"
           for pkg in "${packages[@]}"; do
             INPUT_PACKAGE_NAME="$pkg" \
               INPUT_DIRECTORY_TO_CHECK="./packages" \
-              INPUT_INCLUDE_NIGHTLY="true" \
+              INPUT_INCLUDE_NIGHTLY="false" \
               INPUT_DRY_RUN="false" \
               INPUT_GH_TOKEN="$GH_TOKEN" \
               INPUT_GITHUB_REPOSITORY="$GITHUB_REPOSITORY" \
