@@ -85,8 +85,8 @@ overrides:
   "@mcansh/vite-plugin-svg-sprite": "workspace:"
   # svgo 4.1.0 is the latest release and still depends on css-what ^7.
   # pnpm parses one parent per selector, so the nested edge is named on css-select.
-  "svgo>css-what": ">=8.1.0"
-  "css-select>css-what": ">=8.1.0"
+  "svgo>css-what": "^8.1.0"
+  "css-select>css-what": "^8.1.0"
 
 update:
   changeset: true
