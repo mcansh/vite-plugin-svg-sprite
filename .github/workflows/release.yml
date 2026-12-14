@@ -8,6 +8,19 @@ on:
       - "!release-experimental-*"
       - "!release-manual"
       - "!release-manual-*"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Comment on the newest tag for a package that already has an older stable tag, or create GitHub releases that are missing
+        type: choice
+        required: true
+        options:
+          - comment
+          - create-releases
+      tags:
+        description: "Space-separated package tags, such as @mcansh/vite-plugin-svg-sprite@0.9.1 @mcansh/svg-sprite-assembler@0.1.1"
+        type: string
+        required: true
 
 permissions: {}
 
@@ -18,7 +31,7 @@ concurrency:
 jobs:
   release:
     name: 🦋 Changesets Release
-    if: github.repository == 'mcansh/vite-plugin-svg-sprite'
+    if: github.event_name == 'push' && github.repository == 'mcansh/vite-plugin-svg-sprite'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -54,7 +67,7 @@ jobs:
 
   comment:
     name: 📝 Comment on issues and pull requests
-    if: github.repository == 'mcansh/vite-plugin-svg-sprite' && needs.release.outputs.published == 'true'
+    if: github.event_name == 'push' && github.repository == 'mcansh/vite-plugin-svg-sprite' && needs.release.outputs.published == 'true'
     needs: [release]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -74,3 +87,66 @@ jobs:
         with:
           DIRECTORY_TO_CHECK: "./packages"
           PACKAGE_NAME: "@mcansh/vite-plugin-svg-sprite"
+
+  comment-dispatch:
+    name: 📝 Comment on a published release
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'comment' && github.repository == 'mcansh/vite-plugin-svg-sprite'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Check out release history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Check out the comment action
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: remix-run/release-comment-action
+          ref: a30a8b833fbed247f079f065c093f48b47f16c03 # v0.5.1
+          path: .release-comment-action
+          persist-credentials: false
+
+      - name: Comment on the requested tags
+        env:
+          TAGS: ${{ inputs.tags }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mapfile -t packages < <(python3 .github/release-recovery.py comment-targets)
+          for pkg in "${packages[@]}"; do
+            INPUT_PACKAGE_NAME="$pkg" \
+              INPUT_DIRECTORY_TO_CHECK="./packages" \
+              INPUT_INCLUDE_NIGHTLY="true" \
+              INPUT_DRY_RUN="false" \
+              INPUT_GH_TOKEN="$GH_TOKEN" \
+              INPUT_GITHUB_REPOSITORY="$GITHUB_REPOSITORY" \
+              node .release-comment-action/dist/index.js
+          done
+
+  create-releases:
+    name: 📦 Create missing GitHub releases
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'create-releases' && github.repository == 'mcansh/vite-plugin-svg-sprite'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Check out release history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Create missing GitHub releases
+        env:
+          TAGS: ${{ inputs.tags }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/release-recovery.py create-releases
