@@ -44,6 +44,8 @@ jobs:
       - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
+          fetch-tags: true
           persist-credentials: false
 
       - name: Set up Node.js and pnpm
@@ -63,7 +65,14 @@ jobs:
           commit-message: "chore: Update version for release"
           pr-title: "chore: Update version for release"
           publish-script: pnpm run changeset:release
-          create-github-releases: true
+          create-github-releases: false
+
+      - name: Create GitHub releases
+        if: steps.changesets.outputs.published == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISHED_PACKAGES: ${{ steps.changesets.outputs.published-packages }}
+        run: python3 .github/release-recovery.py create-releases
 
   comment:
     name: 📝 Comment on issues and pull requests

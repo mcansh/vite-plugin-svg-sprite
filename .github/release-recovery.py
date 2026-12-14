@@ -6,7 +6,9 @@ comments the newest tag for a package, so an older tag is an error.
 
 `create-releases` creates a GitHub release for each tag that does not have
 one. The body is the changelog entry at that tag. An existing release is
-left unchanged.
+left unchanged. Only a stable @mcansh/vite-plugin-svg-sprite release can be
+Latest. Pass PUBLISHED_PACKAGES, the changesets action's published-packages
+JSON, instead of TAGS when the push job just published.
 """
 
 import json
@@ -15,6 +17,7 @@ import re
 import subprocess
 import sys
 
+PLUGIN = "@mcansh/vite-plugin-svg-sprite"
 TAG = re.compile(
     r"^(@mcansh/[a-z0-9]+(?:-[a-z0-9]+)*)@(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)$"
 )
@@ -34,6 +37,39 @@ def run(args, check=True, input=None):
         text=True,
         capture_output=True,
     )
+
+
+def can_be_latest(package, version):
+    return package == PLUGIN and "-" not in version
+
+
+def published_package_tags(raw):
+    try:
+        packages = json.loads(raw)
+    except json.JSONDecodeError:
+        fail("published-packages is not JSON")
+    if not isinstance(packages, list) or not packages:
+        fail("published-packages is empty")
+    tags = []
+    for item in packages:
+        if not isinstance(item, dict):
+            fail("published-packages entry is not an object")
+        name = item.get("name")
+        version = item.get("version")
+        if not isinstance(name, str) or not isinstance(version, str):
+            fail("published-packages entry is missing name or version")
+        tags.append(f"{name}@{version}")
+    return " ".join(tags)
+
+
+def tag_input():
+    published = os.environ.get("PUBLISHED_PACKAGES", "")
+    tags = os.environ.get("TAGS", "")
+    if published and tags:
+        fail("set TAGS or PUBLISHED_PACKAGES, not both")
+    if published:
+        return published_package_tags(published)
+    return tags
 
 
 def parse_tags(raw):
@@ -164,21 +200,22 @@ def existing_releases():
 
 
 def choose_latest(missing, existing_times):
-    """Pick the stable missing tag that should become Latest.
+    """Return the missing tag that should become Latest, or None.
 
-    `missing` is `(tag, time, stable)` in input order. A prerelease is never
-    chosen. An existing prerelease is omitted from `existing_times`.
+    `missing` is `(tag, time, eligible)` in input order. Only a stable
+    @mcansh/vite-plugin-svg-sprite tag is eligible. `existing_times` holds the
+    creatordates of existing stable releases of that package.
     """
 
-    stable = [(tag, time) for tag, time, stable in missing if stable]
-    if not stable:
+    eligible = [(tag, time) for tag, time, ok in missing if ok]
+    if not eligible:
         return None
     ceiling = max(existing_times, default=None)
-    newest = max(time for _tag, time in stable)
+    newest = max(time for _tag, time in eligible)
     if ceiling is not None and newest <= ceiling:
         return None
     chosen = None
-    for tag, time in stable:
+    for tag, time in eligible:
         if time == newest:
             chosen = tag
     return chosen
@@ -190,13 +227,16 @@ def latest_tag(missing, existing):
     ranked = []
     for tag in missing:
         match = TAG.fullmatch(tag)
-        stable = match is not None and "-" not in match.group(2)
-        ranked.append((tag, tag_time(tag), stable))
+        eligible = match is not None and can_be_latest(match.group(1), match.group(2))
+        ranked.append((tag, tag_time(tag), eligible))
     existing_times = []
     for release in existing:
         if release.get("isPrerelease"):
             continue
         tag = release["tagName"]
+        match = TAG.fullmatch(tag)
+        if match is None or not can_be_latest(match.group(1), match.group(2)):
+            continue
         verified = run(
             ["git", "rev-parse", "--verify", "--quiet", f"refs/tags/{tag}"],
             check=False,
@@ -276,7 +316,7 @@ def create_releases(tags, dry_run):
 def main():
     if len(sys.argv) < 2 or sys.argv[1] not in {"comment-targets", "create-releases"}:
         fail("usage: release-recovery.py comment-targets|create-releases [--dry-run]")
-    tags = parse_tags(os.environ.get("TAGS", ""))
+    tags = parse_tags(tag_input())
     if sys.argv[1] == "comment-targets":
         for package in comment_targets(tags):
             print(package)
