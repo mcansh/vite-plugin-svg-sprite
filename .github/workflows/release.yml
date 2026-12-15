@@ -4,10 +4,6 @@ on:
     branches:
       - release
       - "release-*"
-      - "!release-experimental"
-      - "!release-experimental-*"
-      - "!release-manual"
-      - "!release-manual-*"
 
 permissions: {}
 
