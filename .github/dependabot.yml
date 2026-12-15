@@ -1,0 +1,13 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/setup-toolchain
+    schedule:
+      interval: weekly
+      timezone: America/Detroit
+    groups:
+      github-actions:
+        patterns:
+          - "*"
