@@ -23,6 +23,10 @@ updates:
     assignees:
       - mcansh
     groups:
+      remix:
+        patterns:
+          - "@remix-run/*"
+          - remix
       react-router:
         patterns:
           - "@react-router/*"
