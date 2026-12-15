@@ -25,7 +25,6 @@ catalog:
   "@cloudflare/oxlint-config": "^0.2.0"
   "@cloudflare/vite-plugin": "2.0.0-rc.9"
   "@manypkg/get-packages": "^3.1.0"
-  "@npmcli/package-json": "^8.0.1"
   "@oxlint/plugins": "^1.96.0"
   "@react-router/dev": "^8.5.3"
   "@react-router/node": "^8.5.3"
@@ -38,7 +37,6 @@ catalog:
   "@types/css-tree": "^3.2.0"
   # Match engines.node. Node 26 types describe APIs this toolchain does not run.
   "@types/node": "^24.19.4"
-  "@types/npmcli__package-json": "^4.0.4"
   "@types/react": "^19.3.3"
   "@types/react-dom": "^19.3.0"
   "@vitejs/plugin-react-swc": "^4.3.3"
