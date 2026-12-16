@@ -50,7 +50,7 @@
     "@total-typescript/tsconfig": "catalog:",
     "@types/css-tree": "catalog:",
     "@types/node": "catalog:",
-    "fast-check": "^4.11.0",
+    "fast-check": "catalog:",
     "publint": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:"
