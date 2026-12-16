@@ -9,7 +9,7 @@
     "format": "oxfmt",
     "lint": "oxlint --fix",
     "test": "pnpm --recursive --parallel run test",
-    "typecheck": "pnpm --recursive --parallel run typecheck"
+    "typecheck": "pnpm --recursive --parallel run typecheck && tsc -p scripts/tsconfig.json"
   },
   "dependencies": {
     "@changesets/cli": "catalog:",
