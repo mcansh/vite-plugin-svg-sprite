@@ -1,6 +1,6 @@
 {
   "extends": "./tsconfig.json",
-  "include": ["src/index.ts", "../svg-sprite-assembler/src"],
+  "include": ["src/index.ts", "src/inline.ts", "../svg-sprite-assembler/src"],
   "compilerOptions": {
     "composite": false,
     "rootDir": ".."

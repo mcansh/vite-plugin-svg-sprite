@@ -4,9 +4,9 @@ anchor: method transform
 created: 2026-12-07T00:29:59Z
 norm: '1'
 sig: 09026361697ac8d2
-body_hash: 8d83ccd06b43a6a1
-raw_hash: 4e3b96699bb0f492
-vouched: 2026-12-17T14:02:12Z
+body_hash: c1dda97e1604c300
+raw_hash: 10c5359c4cd50741
+vouched: 2026-12-17T15:30:51Z
 lines: 543-568
 supersedes: 01M96EXSBP9VN799HCD92K7ANE
 ---

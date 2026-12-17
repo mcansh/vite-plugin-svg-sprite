@@ -21,6 +21,10 @@ export default defineConfig({
 })
 ```
 
+## Choose a sprite
+
+`inlineSvgSprite()` puts each route's symbols in the document. `svgSprite()` writes one external `sprite.svg` and points every icon at that file. Both come from `@mcansh/vite-plugin-inline-svg-sprite` and share the assembler. Use the inline plugin for the steps below. The [plugin reference](https://github.com/mcansh/vite-plugin-inline-svg-sprite/blob/main/packages/vite-plugin-svg-sprite/README.md#external-sprite-sheet) covers the external sheet.
+
 ## Render an icon
 
 Save an SVG as `check.svg` next to a component and import its `href`.
@@ -51,5 +55,5 @@ If the icon is blank, confirm the symbol id in `<use>` matches a `<symbol>` insi
 
 - [Vite](https://github.com/mcansh/vite-plugin-inline-svg-sprite/tree/main/examples/vite) shows a client-rendered app.
 - [React Router](https://github.com/mcansh/vite-plugin-inline-svg-sprite/tree/main/examples/react-router) shows server rendering and a lazy import.
-- [Remix 3 with Pitlane](https://github.com/mcansh/vite-plugin-inline-svg-sprite/tree/main/examples/remix-v3-pitlane) shows server rendering.
+- [Remix 3 with Pitlane](https://github.com/mcansh/vite-plugin-inline-svg-sprite/tree/main/examples/remix-v3-pitlane) shows server rendering on `/` and `/marks`, with navigation and a live list of symbol ids.
 - [Plugin reference](https://github.com/mcansh/vite-plugin-inline-svg-sprite/blob/main/packages/vite-plugin-svg-sprite/README.md) covers options, glob imports, and the SSR helper. Add `@mcansh/vite-plugin-inline-svg-sprite/client` to your TypeScript types when you import an SVG or the virtual module.

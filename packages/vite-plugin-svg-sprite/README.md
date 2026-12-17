@@ -1,6 +1,10 @@
 # @mcansh/vite-plugin-inline-svg-sprite
 
-Vite plugin that injects the SVG symbols each route imports into one hidden inline sprite. Each SVG import exports `href` as `#<symbol-id>`, so `<use>` needs no extra request.
+Vite plugin with two sprite modes that share icon imports and symbol assembly.
+
+`inlineSvgSprite` injects the SVG symbols each route imports into one hidden inline sprite. Each SVG import exports `href` as `#<symbol-id>`, so `<use>` needs no extra request.
+
+`svgSprite` writes one external sprite sheet and imports each SVG as that file's URL plus a `#<symbol-id>` fragment.
 
 Follow the [integration guide](https://github.com/mcansh/vite-plugin-inline-svg-sprite/blob/main/docs/content/integration.md) for setup and build checks. See the [documentation site source](https://github.com/mcansh/vite-plugin-inline-svg-sprite/tree/main/docs) for the Markdown and agent endpoints.
 
@@ -20,9 +24,17 @@ npm i -D @mcansh/vite-plugin-inline-svg-sprite
 
 The plugin reads SVG files with Node's `node:fs/promises`. Its runtime dependencies include `svgo` and `css-tree`.
 
+## Choose a mode
+
+Use `inlineSvgSprite` when each document should contain only the symbols its route imported. The server renders that subset, and the browser inserts symbols that a later navigation or lazy import is missing.
+
+Use `svgSprite` when every page should reference one cacheable sprite file. The sheet contains every statically imported icon, including symbols that share filters across icons.
+
+Both plugins read the same SVG files, use `@mcansh/svg-sprite-assembler`, and ignore `?raw` and `?url` so those stay Vite asset imports. Import `inlineSvgSprite` from `@mcansh/vite-plugin-inline-svg-sprite` or from `@mcansh/vite-plugin-inline-svg-sprite/inline`.
+
 ## Set up Vite
 
-Add `inlineSvgSprite` to the Vite `plugins` array.
+Add one plugin to the Vite `plugins` array.
 
 ```ts
 import { inlineSvgSprite } from "@mcansh/vite-plugin-inline-svg-sprite"
@@ -167,9 +179,36 @@ During development, editing an SVG keeps its symbol id and replaces the markup i
 
 A client navigation or lazy chunk evaluates its SVG modules. `ensureSymbols` inserts ids that are missing and leaves ids that are already present. The same id is never inserted twice.
 
+## External sprite sheet
+
+`svgSprite` is the file-backed mode. It emits `sprite.svg` by default (`spriteOutputName`), gives every symbol a hash long enough to stay unique, and reuses that sheet from the client build when the server build runs. Import the sheet URL from `virtual:@mcansh/vite-plugin-svg-sprite`. An SVG's default export is the sprite URL plus its fragment. Add `@mcansh/vite-plugin-inline-svg-sprite/sheet/client` to TypeScript `types` for that virtual module and the default SVG export. `@mcansh/vite-plugin-inline-svg-sprite/client` types the inline `href` and `symbolId` exports and the SSR helper.
+
+```ts
+import { svgSprite } from "@mcansh/vite-plugin-inline-svg-sprite"
+import { defineConfig } from "vite"
+
+export default defineConfig({
+  plugins: [svgSprite()],
+})
+```
+
+```tsx
+import iconHref from "./icon.svg"
+
+export function Icon() {
+  return (
+    <svg>
+      <use href={iconHref} />
+    </svg>
+  )
+}
+```
+
+The default export is the sprite URL plus `#<symbol-id>`. Import `virtual:@mcansh/vite-plugin-svg-sprite` when you need the sheet URL on its own.
+
 ## Examples
 
-`examples/remix-v3-pitlane` is a Node app on Remix 3.4.0, Vite 8, and Pitlane `1.0.0-alpha.4`. Nitro runs the Remix fetch handler and packages it for Vercel. The initial HTML includes the symbols imported by the home page. A lazy star is added when that module loads. See `examples/remix-v3-pitlane/README.md`.
+`examples/remix-v3-pitlane` is a Node app on Remix 3.4.0, Vite 8, and Pitlane `1.0.0-alpha.4`. Nitro runs the Remix fetch handler and packages it for Vercel. `/` renders the gallery symbols. `/marks` renders a different set. Each page links to the other and lists the `<symbol>` ids currently inside `#inline-svg-sprite`. A lazy star is added on the gallery when that module loads. See `examples/remix-v3-pitlane/README.md`.
 
 The other apps under `examples/` are a Vite app and a React Router app.
 

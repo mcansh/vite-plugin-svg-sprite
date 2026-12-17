@@ -32,3 +32,5 @@ hash of the symbol id, so they stay unique across those renders. The default is 
 Create a cache with `new SpriteRenderCache()` and pass it as the third argument to reuse prepared symbols across calls. Each icon's preparation uses its source and the current `cleanDefs`, `cleanSymbols`, and `copyAttrs` options. If a callback changes those options, the change applies to the remaining icons in the render. Each render applies the current `svgAttrs` and `symbolAttrs`, including callbacks, and optimizes the sprite with those resolved attributes. The result matches a call without the cache.
 
 Use `symbolIdsInSprite(svg)` to read an existing sprite. It returns a `Set<string>` of non-empty `<symbol>` IDs with XML escapes decoded. Malformed SVG returns an empty set.
+
+`renderSymbolMarkup(id, source, options)` returns one `<symbol>` string. The inline plugin uses it so each icon can be optimized and inserted on its own. A shared sprite file still uses `renderSprite` so filters defined in one symbol stay visible to the others.

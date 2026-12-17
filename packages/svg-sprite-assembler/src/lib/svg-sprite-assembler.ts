@@ -614,6 +614,25 @@ function assembleSprite(attributes: Record<string, string>, symbols: svgo.XastEl
   }
 }
 
+export function renderSymbolMarkup(id: string, source: string, options?: SpriteOptions) {
+  let sprite = renderSprite([[id, source]], options)
+
+  return svgo.optimize(sprite, {
+    plugins: [
+      {
+        name: "extractTopLevelSymbol",
+        fn(root: svgo.XastRoot) {
+          let svg = root.children.find((node) => node.type === "element" && node.name === "svg")
+          root.children =
+            svg?.type === "element"
+              ? svg.children.filter((node) => node.type === "element" && node.name === "symbol")
+              : []
+        },
+      },
+    ],
+  }).data
+}
+
 export function symbolIdsInSprite(sprite: string) {
   let ids = new Set<string>()
 

@@ -36,6 +36,8 @@ test("the Vercel build serves the route sprite in the initial HTML", async () =>
   let html = await response.text()
   assert.match(html, /<h1>SVG Sprite Gallery<\/h1>/)
   assert.match(html, /Load star icon/)
+  assert.match(html, /href="\/marks"/)
+  assert.match(html, /id="sprite-readout"/)
   assert.match(html, /id="inline-svg-sprite"/)
   assert.doesNotMatch(html, /display:\s*none/)
 
@@ -72,6 +74,22 @@ test("the Vercel build serves the route sprite in the initial HTML", async () =>
   assert.ok(entry)
   await fsp.readFile(new URL(entry, staticDir))
   await fsp.readFile(new URL("favicon.ico", staticDir))
+
+  let marksResponse = await handler.fetch(new Request("https://example.test/marks"), {})
+  assert.equal(marksResponse.status, 200)
+  let marksHtml = await marksResponse.text()
+  assert.match(marksHtml, /<h1>Field marks<\/h1>/)
+  assert.match(marksHtml, /id="sprite-symbol-ids"/)
+  assert.match(marksHtml, /href="\/"/)
+  let marksSprite = marksHtml.match(/<svg id="inline-svg-sprite"[\s\S]*?<\/svg>/)?.[0]
+  assert.ok(marksSprite)
+  assert.match(marksSprite, /id="icon-compass-/)
+  assert.match(marksSprite, /id="icon-bookmark-/)
+  assert.match(marksSprite, /id="icon-camera-/)
+  assert.match(marksSprite, /id="icon-flag-/)
+  assert.doesNotMatch(marksSprite, /id="icon-beaker-/)
+  assert.doesNotMatch(sprite, /id="icon-compass-/)
+  assert.doesNotMatch(sprite, /id="icon-flag-/)
 
   let missing = await handler.fetch(new Request("https://example.test/missing"), {})
   assert.equal(missing.status, 404)

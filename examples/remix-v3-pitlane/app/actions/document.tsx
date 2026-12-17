@@ -5,10 +5,14 @@ import { renderInlineSprite } from "virtual:@mcansh/vite-plugin-inline-svg-sprit
 
 import { scriptEntry, stylesheetHref } from "#app/assets.ts"
 
-export function Document(handle: Handle<{ children?: RemixNode }>) {
+import { SpriteReadout } from "./public/sprite-readout.tsx"
+
+export function Document(
+  handle: Handle<{ children?: RemixNode; routeModule: string; current: "home" | "marks" }>,
+) {
   return () => {
-    let { children } = handle.props
-    let sprite = renderInlineSprite(["app/actions/home-page.tsx"])
+    let { children, routeModule, current } = handle.props
+    let sprite = renderInlineSprite([routeModule])
 
     return (
       <html lang="en">
@@ -29,7 +33,16 @@ export function Document(handle: Handle<{ children?: RemixNode }>) {
         </head>
         <body>
           <div innerHTML={unsafeHTML(sprite)} />
+          <nav class="route-nav" aria-label="Pages">
+            <a href="/" aria-current={current === "home" ? "page" : undefined}>
+              Gallery
+            </a>
+            <a href="/marks" aria-current={current === "marks" ? "page" : undefined}>
+              Field marks
+            </a>
+          </nav>
           {children}
+          <SpriteReadout />
           <script type="module" src={scriptEntry.href} />
         </body>
       </html>

@@ -25,6 +25,7 @@
   ],
   "files": [
     "client.d.ts",
+    "sheet-client.d.ts",
     "dist",
     "package.json",
     "README.md"
@@ -34,17 +35,25 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./inline": "./src/inline.ts",
     "./package.json": "./package.json",
     "./client": {
       "types": "./client.d.ts"
+    },
+    "./sheet/client": {
+      "types": "./sheet-client.d.ts"
     }
   },
   "publishConfig": {
     "exports": {
       ".": "./dist/index.js",
+      "./inline": "./dist/inline.js",
       "./package.json": "./package.json",
       "./client": {
         "types": "./client.d.ts"
+      },
+      "./sheet/client": {
+        "types": "./sheet-client.d.ts"
       }
     },
     "access": "public",

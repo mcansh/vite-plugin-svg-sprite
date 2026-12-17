@@ -407,7 +407,7 @@ test("copyAttrs puts fill on the symbol", async (t) => {
 })
 
 test("AGENTS.md files only reference existing repo paths and live plugin APIs", async () => {
-  assert.equal("svgSprite" in pluginExports, false)
+  assert.equal("svgSprite" in pluginExports, true)
   assert.equal("inlineSvgSprite" in pluginExports, true)
   assert.equal("createSvgSpritePlugin" in pluginExports, false)
 

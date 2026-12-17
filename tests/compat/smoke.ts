@@ -5,7 +5,11 @@ import { createRequire } from "node:module"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 
-import { DEFAULT_COPY_ATTRS, inlineSvgSprite } from "@mcansh/vite-plugin-inline-svg-sprite"
+import {
+  DEFAULT_COPY_ATTRS,
+  inlineSvgSprite,
+  svgSprite,
+} from "@mcansh/vite-plugin-inline-svg-sprite"
 import { build, createServer, version } from "vite"
 
 const root = import.meta.dirname
@@ -105,9 +109,53 @@ try {
   await server.close()
 }
 
+const sheetEntry = path.join(root, "sheet.js")
+
+await fsp.writeFile(
+  sheetEntry,
+  `
+    import icon from "./icon.svg";
+    import spriteUrl from "virtual:@mcansh/vite-plugin-svg-sprite";
+    console.log(icon, spriteUrl);
+  `,
+)
+
+const sheetResult = await build({
+  root,
+  configFile: false,
+  logLevel: "silent",
+  plugins: [svgSprite({ symbolId: "icon-[name]" })],
+  build: { write: false, rollupOptions: { input: sheetEntry } },
+})
+
+assert.ok("output" in sheetResult)
+
+const sheetAsset = sheetResult.output.find(
+  (file) => file.type === "asset" && file.fileName.endsWith(".svg"),
+)
+
+const sheetChunk = sheetResult.output.find((file) => file.type === "chunk" && file.isEntry)
+
+assert.ok(sheetAsset?.type === "asset")
+
+assert.match(String(sheetAsset.source), /<symbol id="icon-icon"/)
+
+assert.ok(sheetChunk?.type === "chunk")
+
+assert.match(sheetChunk.code, /#icon-icon/)
+
+assert.doesNotMatch(sheetChunk.code, /inline-svg-sprite/)
+
 const require = createRequire(import.meta.url)
 
 assert.equal(require("@mcansh/vite-plugin-inline-svg-sprite").inlineSvgSprite, inlineSvgSprite)
+
+assert.equal(require("@mcansh/vite-plugin-inline-svg-sprite").svgSprite, svgSprite)
+
+assert.equal(
+  require("@mcansh/vite-plugin-inline-svg-sprite/inline").inlineSvgSprite,
+  inlineSvgSprite,
+)
 
 assert.equal(require("@mcansh/vite-plugin-inline-svg-sprite/package.json").sideEffects, false)
 

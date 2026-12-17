@@ -1,7 +1,11 @@
 import { defineConfig } from "tsdown"
 
 export default defineConfig({
-  entry: { index: "./src/index.ts", "lib/sprite-html": "./src/lib/sprite-html.ts" },
+  entry: {
+    index: "./src/index.ts",
+    inline: "./src/inline.ts",
+    "lib/sprite-html": "./src/lib/sprite-html.ts",
+  },
   format: "esm",
   unbundle: true,
   fixedExtension: false,
@@ -24,6 +28,9 @@ export default defineConfig({
         ...exports,
         "./client": {
           types: "./client.d.ts",
+        },
+        "./sheet/client": {
+          types: "./sheet-client.d.ts",
         },
       }
     },

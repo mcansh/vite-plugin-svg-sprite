@@ -5,7 +5,7 @@ import * as css from "css-tree"
 import fc from "fast-check"
 import { optimize, querySelectorAll } from "svgo"
 
-import { renderSprite, SpriteRenderCache, symbolIdsInSprite } from "../index.ts"
+import { renderSprite, renderSymbolMarkup, SpriteRenderCache, symbolIdsInSprite } from "../index.ts"
 
 function spriteIcon(content: string) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">${content}</svg>`
@@ -17,6 +17,21 @@ test("symbol inspection returns decoded IDs from symbol elements", () => {
   )
 
   assert.deepEqual(symbolIdsInSprite(sprite), new Set(["a&b"]))
+})
+
+test("one symbol keeps its id when it is prepared on its own", () => {
+  let markup = renderSymbolMarkup(
+    "flag",
+    spriteIcon(
+      '<defs><symbol id="inner"><path d="M0 0h2v2z"/></symbol></defs><use href="#inner"/>',
+    ),
+    { isolateLocalIds: true },
+  )
+
+  assert.match(markup, /^<symbol\b/)
+  assert.match(markup, /id="flag"/)
+  assert.doesNotMatch(markup, /^<svg\b/)
+  assert.match(markup, /<use href="#[^"]+"/)
 })
 
 test("symbol inspection returns an empty set for malformed SVG", () => {
