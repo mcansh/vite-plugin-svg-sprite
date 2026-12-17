@@ -30,7 +30,7 @@ const marks = [
 
 export function MarksPage() {
   return () => (
-    <Document routeModule="app/actions/marks-page.tsx" current="marks">
+    <Document current="marks">
       <main class="gallery">
         <header class="gallery-header">
           <div class="gallery-intro">

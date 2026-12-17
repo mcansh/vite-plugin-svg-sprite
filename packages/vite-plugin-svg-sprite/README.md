@@ -1,10 +1,10 @@
 # @mcansh/vite-plugin-inline-svg-sprite
 
-Vite plugin with two sprite modes that share icon imports and symbol assembly.
+Vite plugin with two sprite modes on one export, `svgSprite(options)`.
 
-`inlineSvgSprite` injects the SVG symbols each route imports into one hidden inline sprite. Each SVG import exports `href` as `#<symbol-id>`, so `<use>` needs no extra request.
+`svgSprite()` writes one external sprite sheet. Each SVG import is that file's URL plus a `#<symbol-id>` fragment. This is the default, so existing `svgSprite()` setups keep the shared sheet.
 
-`svgSprite` writes one external sprite sheet and imports each SVG as that file's URL plus a `#<symbol-id>` fragment.
+`svgSprite({ mode: "inline" })` injects the SVG symbols each page uses into one hidden inline sprite. Each SVG import exports `href` as `#<symbol-id>`, so `<use>` needs no extra request.
 
 Follow the [integration guide](https://github.com/mcansh/vite-plugin-inline-svg-sprite/blob/main/docs/content/integration.md) for setup and build checks. See the [documentation site source](https://github.com/mcansh/vite-plugin-inline-svg-sprite/tree/main/docs) for the Markdown and agent endpoints.
 
@@ -26,22 +26,24 @@ The plugin reads SVG files with Node's `node:fs/promises`. Its runtime dependenc
 
 ## Choose a mode
 
-Use `inlineSvgSprite` when each document should contain only the symbols its route imported. The server renders that subset, and the browser inserts symbols that a later navigation or lazy import is missing.
+`mode` is `"sheet"` when omitted.
 
-Use `svgSprite` when every page should reference one cacheable sprite file. The sheet contains every statically imported icon, including symbols that share filters across icons.
+Use `mode: "inline"` when each document should contain only the symbols it renders. A Vite SPA gets `<svg id="inline-svg-sprite">` in `index.html` from `transformIndexHtml`, in dev and in the build, with no app code. A dynamic import still calls `ensureSymbols` and skips ids that are already in the sprite. An SSR app can wrap the HTML `Response` with `injectInlineSprite` or, in Remix 3, `inlineSvgSpriteMiddleware()`.
 
-Both plugins read the same SVG files, use `@mcansh/svg-sprite-assembler`, and ignore `?raw` and `?url` so those stay Vite asset imports. Import `inlineSvgSprite` from `@mcansh/vite-plugin-inline-svg-sprite` or from `@mcansh/vite-plugin-inline-svg-sprite/inline`.
+Use the default sheet when every page should reference one cacheable sprite file. The sheet contains every statically imported icon, including symbols that share filters across icons.
+
+Both modes read the same SVG files, use `@mcansh/svg-sprite-assembler`, and ignore `?raw` and `?url` so those stay Vite asset imports.
 
 ## Set up Vite
 
-Add one plugin to the Vite `plugins` array.
+Add `svgSprite` to the Vite `plugins` array.
 
 ```ts
-import { inlineSvgSprite } from "@mcansh/vite-plugin-inline-svg-sprite"
+import { svgSprite } from "@mcansh/vite-plugin-inline-svg-sprite"
 import { defineConfig } from "vite"
 
 export default defineConfig({
-  plugins: [inlineSvgSprite()],
+  plugins: [svgSprite({ mode: "inline" })],
 })
 ```
 
@@ -50,18 +52,20 @@ export default defineConfig({
 Use `reactRouter` from `@react-router/dev/vite`.
 
 ```ts
-import { inlineSvgSprite } from "@mcansh/vite-plugin-inline-svg-sprite"
+import { svgSprite } from "@mcansh/vite-plugin-inline-svg-sprite"
 import { reactRouter } from "@react-router/dev/vite"
 import { defineConfig } from "vite"
 
 export default defineConfig({
-  plugins: [reactRouter(), inlineSvgSprite()],
+  plugins: [reactRouter(), svgSprite({ mode: "inline" })],
 })
 ```
 
+Wrap the document response in `app/entry.server.tsx` with `injectInlineSprite` from `virtual:@mcansh/vite-plugin-inline-svg-sprite/ssr`. The helper reads `<use href>` and `xlink:href` in the HTML and inserts only those symbols.
+
 ## Set the options
 
-`inlineSvgSprite` accepts these options.
+`svgSprite({ mode: "inline" })` accepts these options.
 
 | Option            | Default                | Effect                                                       |
 | ----------------- | ---------------------- | ------------------------------------------------------------ |
@@ -79,9 +83,10 @@ Each symbol keeps its own definitions, styles, and animation names. References t
 Use `symbolAttrs` to set attributes such as `fill` on each symbol, and use `symbolId` to customize its id. The plugin rejects `svgAttrs` overrides because symbols must also work when loaded independently. It rejects `symbolAttrs.id` overrides so the markup always matches its exported fragment.
 
 ```ts
-import { DEFAULT_COPY_ATTRS, inlineSvgSprite } from "@mcansh/vite-plugin-inline-svg-sprite"
+import { DEFAULT_COPY_ATTRS, svgSprite } from "@mcansh/vite-plugin-inline-svg-sprite"
 
-inlineSvgSprite({
+svgSprite({
+  mode: "inline",
   symbolId: "icon-[name]-[hash]",
   svgstoreOptions: {
     copyAttrs: [...DEFAULT_COPY_ATTRS, "class"],
@@ -152,7 +157,21 @@ The plugin ships as an ES module. Node.js can load the same build with `import` 
 
 ## Server rendering
 
-Import `renderInlineSprite` from `virtual:@mcansh/vite-plugin-inline-svg-sprite/ssr`. Pass root-relative POSIX module ids for the route modules that rendered. The returned string is empty when those modules import no symbols. Otherwise it is the hidden sprite for their static import closure.
+Import `injectInlineSprite` from `virtual:@mcansh/vite-plugin-inline-svg-sprite/ssr`. Pass the HTML `Response`. Non-HTML responses, and HTML that already contains `id="inline-svg-sprite"`, are returned unchanged. Otherwise the helper scans `<use href="#id">` and `xlink:href` and inserts one sprite of the matching symbols.
+
+A response with `content-length` is buffered and the sprite is placed immediately after the opening `<body>` tag. A response without `content-length` is a stream: completed chunks flush immediately, an unfinished tag stays with the next chunk, and the sprite is written immediately before `</body>`. `content-length` is removed or replaced when the body changes.
+
+Remix 3 can use the middleware instead of calling the helper in a component:
+
+```ts
+import { inlineSvgSpriteMiddleware } from "virtual:@mcansh/vite-plugin-inline-svg-sprite/ssr"
+
+createRouter({
+  middleware: [inlineSvgSpriteMiddleware()],
+})
+```
+
+`renderInlineSprite(moduleIds)` remains a lower-level escape hatch. Pass root-relative POSIX module ids for the route modules that rendered. The returned string is empty when those modules import no symbols. Otherwise it is the hidden sprite for their static import closure. On the client, that helper returns an empty string.
 
 ```tsx
 import { renderInlineSprite } from "virtual:@mcansh/vite-plugin-inline-svg-sprite/ssr"
@@ -208,7 +227,7 @@ The default export is the sprite URL plus `#<symbol-id>`. Import `virtual:@mcans
 
 ## Examples
 
-`examples/remix-v3-pitlane` is a Node app on Remix 3.4.0, Vite 8, and Pitlane `1.0.0-alpha.4`. Nitro runs the Remix fetch handler and packages it for Vercel. `/` renders the gallery symbols. `/marks` renders a different set. Each page links to the other and lists the `<symbol>` ids currently inside `#inline-svg-sprite`. A lazy star is added on the gallery when that module loads. See `examples/remix-v3-pitlane/README.md`.
+`examples/remix-v3-pitlane` is a Node app on Remix 3.4.0, Vite 8, and Pitlane `1.0.0-alpha.4`. Nitro runs the Remix fetch handler and packages it for Vercel. `inlineSvgSpriteMiddleware()` injects the sprite. `/` renders the gallery symbols. `/marks` renders a different set. `/stream` flushes one icon immediately, then a second icon about a second later, and the sprite before `</body>` contains both. Each page links to the others and lists the `<symbol>` ids currently inside `#inline-svg-sprite`. A lazy star is added on the gallery when that module loads. See `examples/remix-v3-pitlane/README.md`.
 
 The other apps under `examples/` are a Vite app and a React Router app.
 

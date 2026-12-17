@@ -11,7 +11,7 @@ import type { InlineConfig, Logger } from "vite"
 import { build, createLogger, createServer } from "vite"
 
 import * as pluginExports from "../index.ts"
-import { inlineSvgSprite } from "../index.ts"
+import { svgSprite } from "../index.ts"
 
 const svg = (pathData: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><path d="${pathData}"/></svg>`
@@ -63,7 +63,7 @@ async function createFixture(t: TestContext, files: Record<string, string>) {
     root,
     configFile: false,
     logLevel: "silent",
-    plugins: [inlineSvgSprite({ symbolId: "icon-[name]" })],
+    plugins: [svgSprite({ mode: "inline", symbolId: "icon-[name]" })],
   } satisfies InlineConfig
 
   return {
@@ -107,7 +107,7 @@ test("SSR html for a route includes its symbols and omits the other route and la
     root,
     configFile: false,
     logLevel: "error",
-    plugins: [inlineSvgSprite({ symbolId: "icon-[name]" })],
+    plugins: [svgSprite({ mode: "inline", symbolId: "icon-[name]" })],
     build: {
       ssr: true,
       outDir: "dist-ssr",
@@ -182,6 +182,52 @@ test("a client layout calling renderInlineSprite keeps lazy markup out of initia
   assert.ok(lazy)
   assert.match(lazy.code, /#icon-c/)
   assert.match(lazy.code, /M3 0h1v1z/)
+})
+
+test("index.html receives the static symbols and not a lazy import", async (t) => {
+  let { root, config } = await createFixture(t, {
+    ...routeFiles,
+    "index.html": '<!doctype html><body><script type="module" src="/home.js"></script></body>',
+  })
+
+  let result = await build({
+    ...config,
+    build: { write: false, rollupOptions: { input: path.join(root, "index.html") } },
+  })
+
+  assert.ok("output" in result)
+
+  let htmlFile = result.output.find(
+    (file) => file.type === "asset" && file.fileName.endsWith(".html"),
+  )
+
+  assert.ok(htmlFile?.type === "asset")
+  let html = String(htmlFile.source)
+  assert.match(html, /<body><svg id="inline-svg-sprite"/)
+  assert.match(html, /id="icon-a"/)
+  assert.match(html, /id="icon-shared"/)
+  assert.doesNotMatch(html, /id="icon-c"/)
+})
+
+test("the dev server inlines the sprite into index.html", async (t) => {
+  let { config, cleanup } = await createFixture(t, {
+    ...routeFiles,
+    "index.html": '<!doctype html><body><script type="module" src="/home.js"></script></body>',
+  })
+
+  let server = await createServer({
+    ...config,
+    server: { host: "127.0.0.1", port: 0, watch: null },
+  })
+
+  cleanup(() => server.close())
+  await server.listen()
+  let origin = server.resolvedUrls?.local[0]
+  assert.ok(origin)
+  let html = await (await fetch(origin)).text()
+  assert.match(html, /id="inline-svg-sprite"/)
+  assert.match(html, /id="icon-a"/)
+  assert.doesNotMatch(html, /id="icon-c"/)
 })
 
 test("dev sprite updates an edited symbol id in place and drops a deleted file", async (t) => {
@@ -303,11 +349,11 @@ test("SSR keeps empty and nested symbols intact", async (t) => {
 
 test("incompatible root attributes and symbol id overrides fail explicitly", () => {
   assert.throws(
-    () => inlineSvgSprite({ svgstoreOptions: { svgAttrs: { fill: "red" } } }),
+    () => svgSprite({ mode: "inline", svgstoreOptions: { svgAttrs: { fill: "red" } } }),
     /svgAttrs cannot be applied/,
   )
   assert.throws(
-    () => inlineSvgSprite({ svgstoreOptions: { symbolAttrs: { id: () => "custom" } } }),
+    () => svgSprite({ mode: "inline", svgstoreOptions: { symbolAttrs: { id: () => "custom" } } }),
     /set the symbolId option instead of symbolAttrs.id/,
   )
 })
@@ -325,7 +371,7 @@ test("a dollar replacement in a file name stays literal in the symbol id", async
     root,
     configFile: false,
     logLevel: "error",
-    plugins: [inlineSvgSprite()],
+    plugins: [svgSprite({ mode: "inline" })],
     build: {
       ssr: true,
       outDir: "dist-dollar",
@@ -363,7 +409,7 @@ test("duplicate symbol ids warn", async (t) => {
     configFile: false,
     logLevel: "warn",
     customLogger: logger,
-    plugins: [inlineSvgSprite({ symbolId: "icon-[name]" })],
+    plugins: [svgSprite({ mode: "inline", symbolId: "icon-[name]" })],
     build: {
       ssr: true,
       write: false,
@@ -389,7 +435,8 @@ test("copyAttrs puts fill on the symbol", async (t) => {
     configFile: false,
     logLevel: "error",
     plugins: [
-      inlineSvgSprite({
+      svgSprite({
+        mode: "inline",
         symbolId: "icon-[name]",
         svgstoreOptions: { copyAttrs: ["fill"] },
       }),
@@ -408,7 +455,7 @@ test("copyAttrs puts fill on the symbol", async (t) => {
 
 test("AGENTS.md files only reference existing repo paths and live plugin APIs", async () => {
   assert.equal("svgSprite" in pluginExports, true)
-  assert.equal("inlineSvgSprite" in pluginExports, true)
+  assert.equal("inlineSvgSprite" in pluginExports, false)
   assert.equal("createSvgSpritePlugin" in pluginExports, false)
 
   let repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..")

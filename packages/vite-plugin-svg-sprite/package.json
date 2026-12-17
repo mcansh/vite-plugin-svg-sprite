@@ -1,7 +1,7 @@
 {
   "name": "@mcansh/vite-plugin-inline-svg-sprite",
   "version": "0.9.1",
-  "description": "Vite plugin that injects the SVG symbols each route imports into one hidden inline sprite.",
+  "description": "Vite plugin for an external SVG sprite sheet or a route-scoped inline sprite.",
   "keywords": [
     "icons",
     "sprite",
@@ -35,7 +35,6 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./inline": "./src/inline.ts",
     "./package.json": "./package.json",
     "./client": {
       "types": "./client.d.ts"
@@ -47,7 +46,6 @@
   "publishConfig": {
     "exports": {
       ".": "./dist/index.js",
-      "./inline": "./dist/inline.js",
       "./package.json": "./package.json",
       "./client": {
         "types": "./client.d.ts"

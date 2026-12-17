@@ -1,5 +1,4 @@
 import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router"
-import { renderInlineSprite } from "virtual:@mcansh/vite-plugin-inline-svg-sprite/ssr"
 
 import type { Route } from "./+types/root"
 
@@ -19,8 +18,6 @@ export const links: Route.LinksFunction = () => [
 ]
 
 export function Layout({ children }: { children: React.ReactNode }) {
-  let sprite = renderInlineSprite(["app/routes/home.tsx"])
-
   return (
     <html lang="en">
       <head>
@@ -30,7 +27,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Links />
       </head>
       <body>
-        <div dangerouslySetInnerHTML={{ __html: sprite }} suppressHydrationWarning />
         {children}
         <ScrollRestoration />
         <Scripts />

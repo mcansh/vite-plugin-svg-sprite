@@ -1,18 +1,15 @@
 import type { Handle, RemixNode } from "remix/component"
-import { unsafeHTML } from "remix/component"
 import { ImportMap } from "remix/component/server"
-import { renderInlineSprite } from "virtual:@mcansh/vite-plugin-inline-svg-sprite/ssr"
 
 import { scriptEntry, stylesheetHref } from "#app/assets.ts"
 
 import { SpriteReadout } from "./public/sprite-readout.tsx"
 
 export function Document(
-  handle: Handle<{ children?: RemixNode; routeModule: string; current: "home" | "marks" }>,
+  handle: Handle<{ children?: RemixNode; current: "home" | "marks" | "stream" }>,
 ) {
   return () => {
-    let { children, routeModule, current } = handle.props
-    let sprite = renderInlineSprite([routeModule])
+    let { children, current } = handle.props
 
     return (
       <html lang="en">
@@ -32,13 +29,15 @@ export function Document(
           ))}
         </head>
         <body>
-          <div innerHTML={unsafeHTML(sprite)} />
           <nav class="route-nav" aria-label="Pages">
             <a href="/" aria-current={current === "home" ? "page" : undefined}>
               Gallery
             </a>
             <a href="/marks" aria-current={current === "marks" ? "page" : undefined}>
               Field marks
+            </a>
+            <a href="/stream" aria-current={current === "stream" ? "page" : undefined}>
+              Stream
             </a>
           </nav>
           {children}

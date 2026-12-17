@@ -47,7 +47,7 @@ export const pages = [
 
 export const agentIndex = `# @mcansh/vite-plugin-inline-svg-sprite
 
-> A Vite plugin with \`inlineSvgSprite\` for route-scoped symbols and \`svgSprite\` for one external sprite sheet. Inline SVG imports export \`href\` as \`#<symbol-id>\` for \`<use>\`.
+> A Vite plugin. \`svgSprite()\` writes one external sprite sheet. \`svgSprite({ mode: "inline" })\` puts each page's symbols in the document. Inline SVG imports export \`href\` as \`#<symbol-id>\` for \`<use>\`.
 
 ## Docs
 

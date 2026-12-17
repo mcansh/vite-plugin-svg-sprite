@@ -4,6 +4,7 @@ import { routes } from "#app/routes.ts"
 
 import { HomePage } from "./home-page.tsx"
 import { MarksPage } from "./marks-page.tsx"
+import { streamResponse } from "./stream-page.tsx"
 
 export default createController(routes, {
   actions: {
@@ -12,6 +13,9 @@ export default createController(routes, {
     },
     marks(context) {
       return context.render(<MarksPage />)
+    },
+    stream() {
+      return streamResponse()
     },
   },
 })

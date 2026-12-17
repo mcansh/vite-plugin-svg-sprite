@@ -10,7 +10,12 @@ import { pathToFileURL } from "node:url"
 const pluginPath = new URL("../packages/vite-plugin-svg-sprite/src/index.ts", import.meta.url)
 const require = createRequire(pluginPath)
 const { createServer } = await import(pathToFileURL(require.resolve("vite")))
-const { inlineSvgSprite } = await import(pluginPath)
+const { svgSprite } = await import(pluginPath)
+
+function inlinePlugin() {
+  return svgSprite({ mode: "inline" })
+}
+
 const baselinePath = process.argv[3]
 
 const baseline =
@@ -86,11 +91,15 @@ try {
   }
 
   for (let index = 0; index < 5; index++) {
-    let before = baseline && index % 2 === 0 ? await measure(baseline.inlineSvgSprite) : undefined
+    let baselinePlugin = baseline?.svgSprite
+      ? () => baseline.svgSprite({ mode: "inline" })
+      : baseline?.inlineSvgSprite
 
-    let after = await measure(inlineSvgSprite)
+    let before = baselinePlugin && index % 2 === 0 ? await measure(baselinePlugin) : undefined
 
-    if (baseline && index % 2 !== 0) before = await measure(baseline.inlineSvgSprite)
+    let after = await measure(inlinePlugin)
+
+    if (baselinePlugin && index % 2 !== 0) before = await measure(baselinePlugin)
     console.log(JSON.stringify({ icons: count, revalidate, beforeMs: before, afterMs: after }))
   }
 } finally {

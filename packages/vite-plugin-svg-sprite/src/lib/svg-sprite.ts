@@ -6,12 +6,14 @@ import { fileURLToPath } from "node:url"
 import type { SpriteOptions } from "@mcansh/svg-sprite-assembler"
 import { renderSymbolMarkup } from "@mcansh/svg-sprite-assembler"
 import { init, parse } from "es-module-lexer"
-import type { Plugin, ResolvedConfig, ViteDevServer } from "vite"
+import type { IndexHtmlTransformContext, Plugin, ResolvedConfig, ViteDevServer } from "vite"
 import { normalizePath } from "vite"
 
 import { fileOps } from "./file-ops.ts"
+import { injectAfterBody } from "./inject-sprite.ts"
 import { runtimeSource } from "./runtime-source.ts"
 import { assertIndependentSymbolOptions, resolveSpriteOptions } from "./sprite-config.ts"
+import { INLINE_SPRITE_ID, renderInlineSpriteFromManifest } from "./sprite-html.ts"
 import type { InlineSpriteManifest } from "./sprite-html.ts"
 import { isPlainSvgModule } from "./svg-module.ts"
 import { relativePosixPath, symbolDigest } from "./symbol-id.ts"
@@ -74,12 +76,12 @@ function markupToken(digest: string) {
   return `__INLINE_SVG_MARKUP_${digest}__`
 }
 
-function spriteHtmlSpecifier() {
-  let source = fileURLToPath(new URL("./sprite-html.ts", import.meta.url))
+function siblingSpecifier(name: string) {
+  let source = fileURLToPath(new URL(`./${name}.ts`, import.meta.url))
 
   if (existsSync(source)) return source
 
-  return fileURLToPath(new URL("./sprite-html.js", import.meta.url))
+  return fileURLToPath(new URL(`./${name}.js`, import.meta.url))
 }
 
 function iconModule(symbolId: string, href: string, markup: string) {
@@ -97,6 +99,16 @@ function iconModule(symbolId: string, href: string, markup: string) {
   ].join("\n")
 }
 
+function clientSsrModule() {
+  return [
+    'export function renderInlineSprite() { return ""; }',
+    "export function injectInlineSprite(response) { return response; }",
+    "export function inlineSvgSpriteMiddleware() {",
+    "  return (_context, next) => next();",
+    "}",
+  ].join("\n")
+}
+
 function ssrModule(root: string, bakeManifest: boolean) {
   let read = bakeManifest
     ? "  let manifest = baked;"
@@ -107,13 +119,24 @@ function ssrModule(root: string, bakeManifest: boolean) {
       ].join("\n")
 
   return [
-    `import { renderInlineSpriteFromManifest } from ${JSON.stringify(spriteHtmlSpecifier())};`,
+    `import { renderInlineSpriteFromManifest } from ${JSON.stringify(siblingSpecifier("sprite-html"))};`,
+    `import { injectInlineSpriteResponse, inlineSvgSpriteMiddleware as createInlineSvgSpriteMiddleware } from ${JSON.stringify(siblingSpecifier("inject-sprite"))};`,
     bakeManifest ? `const baked = ${MANIFEST_TOKEN};` : "",
     `const spriteRoot = ${JSON.stringify(root)};`,
-    "export function renderInlineSprite(moduleIds) {",
+    "function currentManifest() {",
     read,
+    "  return manifest;",
+    "}",
+    "export function renderInlineSprite(moduleIds) {",
+    "  let manifest = currentManifest();",
     '  if (!manifest) return "";',
     "  return renderInlineSpriteFromManifest(manifest, moduleIds);",
+    "}",
+    "export function injectInlineSprite(response) {",
+    "  return injectInlineSpriteResponse(response, currentManifest());",
+    "}",
+    "export function inlineSvgSpriteMiddleware() {",
+    "  return createInlineSvgSpriteMiddleware(injectInlineSprite);",
     "}",
   ]
     .filter((line) => line.length > 0)
@@ -143,6 +166,7 @@ export function inlineSvgSprite(configOptions?: InlineSvgSpriteOptions): Plugin[
   let pendingDevReads = new Map<string, { active: number; started: number; published: number }>()
   let devServer: ViteDevServer | undefined
   let builds = new WeakMap<object, BuildOutput>()
+  let clientManifest: InlineSpriteManifest | undefined
 
   function symbolIdFor(file: string, hash: string) {
     return fillSymbolId(options.symbolId, file, hash)
@@ -294,15 +318,108 @@ export function inlineSvgSprite(configOptions?: InlineSvgSpriteOptions): Plugin[
     devImports.set(key, resolvedKeys)
   }
 
+  function readDevManifest() {
+    let holder = globalThis as typeof globalThis & {
+      [MANIFEST_KEY]?: Map<string, () => InlineSpriteManifest>
+    }
+
+    let live = holder[MANIFEST_KEY]?.get(config.root)
+
+    return typeof live === "function" ? live() : null
+  }
+
+  function scriptSources(html: string) {
+    let sources: string[] = []
+
+    for (let match of html.matchAll(/<script\b[^>]*\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)')/gi)) {
+      let src = match[1] ?? match[2]
+
+      if (!src || /^(?:[a-z]+:)?\/\//i.test(src)) continue
+      sources.push(src.startsWith("/") ? src : `/${src.replace(/^\.\//, "")}`)
+    }
+
+    return sources
+  }
+
+  async function moduleKeyForUrl(server: ViteDevServer, url: string) {
+    let mod = await server.moduleGraph.getModuleByUrl(url)
+
+    if (!mod?.id) return
+
+    return moduleKey(config.root, mod.id)
+  }
+
+  async function spriteForDevIndex(server: ViteDevServer, html: string) {
+    let pending = scriptSources(html)
+    let seen = new Set<string>()
+
+    while (pending.length > 0) {
+      let url = pending.pop()
+
+      if (!url || seen.has(url)) continue
+      seen.add(url)
+      await server.transformRequest(url)
+      let manifest = readDevManifest()
+      let key = await moduleKeyForUrl(server, url)
+
+      if (!manifest || !key) continue
+
+      for (let child of manifest.staticImports[key] ?? []) {
+        if (child.startsWith("virtual:")) continue
+        pending.push(child.startsWith("/") ? child : `/${child}`)
+      }
+    }
+
+    let manifest = readDevManifest()
+
+    if (!manifest) return ""
+
+    let keys: string[] = []
+
+    for (let url of seen) {
+      let key = await moduleKeyForUrl(server, url)
+
+      if (key) keys.push(key)
+    }
+
+    return renderInlineSpriteFromManifest(manifest, keys)
+  }
+
+  function spriteForBuiltIndex(bundle: IndexHtmlTransformContext["bundle"], html: string) {
+    let manifest = clientManifest
+
+    if (!manifest || !bundle) return ""
+
+    let keys: string[] = []
+
+    for (let src of scriptSources(html)) {
+      let fileName = src.replace(/^\//, "").split(/[?#]/, 1)[0] ?? src
+      let output = bundle[fileName]
+
+      if (!output) {
+        for (let candidate of Object.values(bundle)) {
+          if (candidate.fileName === fileName) output = candidate
+        }
+      }
+
+      if (!output || output.type !== "chunk" || !output.facadeModuleId) continue
+      keys.push(moduleKey(config.root, output.facadeModuleId))
+    }
+
+    return renderInlineSpriteFromManifest(manifest, keys)
+  }
+
   return [
     {
       name: PLUGIN_NAME,
       sharedDuringBuild: true,
 
       resolveId(id) {
-        if (id === RUNTIME_ID) return RESOLVED_RUNTIME
+        let bare = id.split("?", 1)[0]?.replace(/^\//, "")
 
-        if (id === SSR_ID) return RESOLVED_SSR
+        if (bare === RUNTIME_ID) return RESOLVED_RUNTIME
+
+        if (bare === SSR_ID) return RESOLVED_SSR
       },
 
       load(id) {
@@ -310,9 +427,7 @@ export function inlineSvgSprite(configOptions?: InlineSvgSpriteOptions): Plugin[
 
         if (id !== RESOLVED_SSR) return
 
-        if (this.environment.config.consumer !== "server") {
-          return 'export function renderInlineSprite() { return ""; }'
-        }
+        if (this.environment.config.consumer !== "server") return clientSsrModule()
 
         return ssrModule(config.root, config.command === "build")
       },
@@ -428,12 +543,6 @@ export function inlineSvgSprite(configOptions?: InlineSvgSpriteOptions): Plugin[
           replacements.set(markupToken(icon.digest), markupById.get(symbolId) ?? "")
         }
 
-        if (this.environment.config.consumer !== "server") {
-          builds.set(output, { replacements })
-
-          return
-        }
-
         let staticImports = new Map<string, string[]>()
 
         for (let moduleId of this.getModuleIds()) {
@@ -453,14 +562,33 @@ export function inlineSvgSprite(configOptions?: InlineSvgSpriteOptions): Plugin[
           staticImports.set(key, imports)
         }
 
+        let manifest: InlineSpriteManifest = {
+          symbols: Object.fromEntries(markupById),
+          moduleSymbols: Object.fromEntries(moduleSymbols),
+          staticImports: Object.fromEntries(staticImports),
+        }
+
+        if (this.environment.config.consumer !== "server") clientManifest = manifest
+
         builds.set(output, {
           replacements,
-          manifest: {
-            symbols: Object.fromEntries(markupById),
-            moduleSymbols: Object.fromEntries(moduleSymbols),
-            staticImports: Object.fromEntries(staticImports),
-          },
+          manifest: this.environment.config.consumer === "server" ? manifest : undefined,
         })
+      },
+
+      transformIndexHtml: {
+        order: "post",
+        async handler(html, ctx) {
+          if (html.includes(`id="${INLINE_SPRITE_ID}"`)) return
+
+          let sprite = ctx.server
+            ? await spriteForDevIndex(ctx.server, html)
+            : spriteForBuiltIndex(ctx.bundle, html)
+
+          if (!sprite) return
+
+          return injectAfterBody(html, sprite)
+        },
       },
 
       renderChunk(code, _chunk, output) {
@@ -489,7 +617,7 @@ export function inlineSvgSprite(configOptions?: InlineSvgSpriteOptions): Plugin[
       apply: "serve",
       enforce: "post",
       async transform(code, id) {
-        if (this.environment.config.consumer !== "server" || isPlainSvgModule(id)) return
+        if (isPlainSvgModule(id)) return
         await rememberStaticImports(
           (specifier, importer) => this.resolve(specifier, importer),
           code,

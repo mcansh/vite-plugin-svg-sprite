@@ -3,4 +3,4 @@
 "@mcansh/vite-plugin-inline-svg-sprite": minor
 ---
 
-Restore `svgSprite` for an external sprite sheet and export `renderSymbolMarkup` for one symbol. `inlineSvgSprite` and `svgSprite` share symbol ids, SVG filtering, and assembly.
+`svgSprite({ mode })` serves a shared sprite sheet by default and an inline document sprite when `mode` is `"inline"`. Inline mode fills Vite `index.html`, and `injectInlineSprite` or `inlineSvgSpriteMiddleware()` fills HTML responses. `renderSymbolMarkup` prepares one symbol.

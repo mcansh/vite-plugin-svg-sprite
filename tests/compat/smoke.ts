@@ -5,11 +5,7 @@ import { createRequire } from "node:module"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 
-import {
-  DEFAULT_COPY_ATTRS,
-  inlineSvgSprite,
-  svgSprite,
-} from "@mcansh/vite-plugin-inline-svg-sprite"
+import { DEFAULT_COPY_ATTRS, svgSprite } from "@mcansh/vite-plugin-inline-svg-sprite"
 import { build, createServer, version } from "vite"
 
 const root = import.meta.dirname
@@ -30,7 +26,7 @@ const result = await build({
   root,
   configFile: false,
   logLevel: "silent",
-  plugins: inlineSvgSprite(),
+  plugins: svgSprite({ mode: "inline" }),
   build: { write: false, rollupOptions: { input: entry } },
 })
 
@@ -60,7 +56,7 @@ const ssrResult = await build({
   root,
   configFile: false,
   logLevel: "silent",
-  plugins: inlineSvgSprite(),
+  plugins: svgSprite({ mode: "inline" }),
   build: { ssr: ssrEntry, outDir: "dist-ssr" },
 })
 
@@ -94,7 +90,7 @@ const server = await createServer({
   root,
   configFile: false,
   logLevel: "silent",
-  plugins: inlineSvgSprite({ symbolId: "icon-[name]" }),
+  plugins: svgSprite({ mode: "inline", symbolId: "icon-[name]" }),
   server: { middlewareMode: true, ws: false, watch: null },
 })
 
@@ -148,14 +144,9 @@ assert.doesNotMatch(sheetChunk.code, /inline-svg-sprite/)
 
 const require = createRequire(import.meta.url)
 
-assert.equal(require("@mcansh/vite-plugin-inline-svg-sprite").inlineSvgSprite, inlineSvgSprite)
-
 assert.equal(require("@mcansh/vite-plugin-inline-svg-sprite").svgSprite, svgSprite)
 
-assert.equal(
-  require("@mcansh/vite-plugin-inline-svg-sprite/inline").inlineSvgSprite,
-  inlineSvgSprite,
-)
+assert.equal("inlineSvgSprite" in require("@mcansh/vite-plugin-inline-svg-sprite"), false)
 
 assert.equal(require("@mcansh/vite-plugin-inline-svg-sprite/package.json").sideEffects, false)
 

@@ -22,6 +22,7 @@ test("the home page renders server and client sprite icons", async () => {
   assert.match(html, /<use href="#icon-plus"/)
   assert.match(html, /id="inline-svg-sprite"/)
   assert.match(html, /href="\/marks"/)
+  assert.match(html, /href="\/stream"/)
   assert.match(html, /id="sprite-readout"/)
   assert.equal([...html.matchAll(/<strong>Wrench<\/strong>/g)].length, 2)
 })
@@ -40,6 +41,45 @@ test("the marks page renders a different icon set", async () => {
   assert.match(html, /href="\/"/)
   assert.match(html, /aria-current="page"/)
   assert.match(html, /id="sprite-symbol-ids"/)
+})
+
+test("the stream route flushes the first chunk before the second chunk", async () => {
+  let router = await loadRouter()
+  let started = Date.now()
+  let response = await router.fetch(new Request("http://localhost/stream"))
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get("Content-Type")?.includes("text/html"), true)
+  let reader = response.body?.getReader()
+  assert.ok(reader)
+  let decoder = new TextDecoder()
+  let first = await reader.read()
+  let elapsed = Date.now() - started
+  let text = decoder.decode(first.value)
+
+  assert.ok(elapsed < 700, `first chunk waited ${elapsed}ms`)
+  assert.match(text, /<h1>Streamed marks<\/h1>/)
+  assert.match(text, /href="#icon-sun"/)
+  assert.match(text, /id="sprite-readout"/)
+  assert.doesNotMatch(text, /href="#icon-map"/)
+  assert.doesNotMatch(text, /<\/body>/)
+
+  let rest = ""
+
+  while (true) {
+    let chunk = await reader.read()
+
+    if (chunk.done) break
+    rest += decoder.decode(chunk.value)
+  }
+
+  let html = text + rest
+  assert.match(html, /href="#icon-map"/)
+  assert.match(html, /id="stream-second"/)
+  let sprite = html.match(/<svg id="inline-svg-sprite"[\s\S]*?<\/svg>/)?.[0]
+  assert.ok(sprite)
+  assert.match(sprite, /id="icon-sun"/)
+  assert.match(sprite, /id="icon-map"/)
+  assert.match(html, /<svg id="inline-svg-sprite"[\s\S]*?<\/svg>\s*<\/body>/)
 })
 
 test("an unknown path is not found", async () => {

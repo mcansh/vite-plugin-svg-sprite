@@ -5,7 +5,7 @@ import { PlusButton } from "./public/plus-button.tsx"
 
 export function HomePage() {
   return () => (
-    <Document routeModule="app/actions/home-page.tsx" current="home">
+    <Document current="home">
       <main class="gallery">
         <Gallery />
         <LazyStar />

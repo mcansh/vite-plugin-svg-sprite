@@ -6,22 +6,12 @@ import { fileURLToPath } from "node:url"
 registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier === "virtual:@mcansh/vite-plugin-inline-svg-sprite/ssr") {
-      return { url: "test:inline-sprite", shortCircuit: true }
+      return { url: new URL("./inline-sprite-mock.ts", import.meta.url).href, shortCircuit: true }
     }
 
     return nextResolve(specifier, context)
   },
   load(url, context, nextLoad) {
-    if (url === "test:inline-sprite") {
-      return {
-        format: "module",
-        shortCircuit: true,
-        source: `export function renderInlineSprite() {
-          return '<svg id="inline-svg-sprite" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden"></svg>'
-        }`,
-      }
-    }
-
     let path = url.split("?")[0] ?? url
 
     if (!path.startsWith("file:") || !path.endsWith(".svg")) {

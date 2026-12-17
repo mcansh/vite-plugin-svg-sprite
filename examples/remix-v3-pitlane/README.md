@@ -4,7 +4,7 @@ An example of `@mcansh/vite-plugin-inline-svg-sprite` with Remix 3, Vite 8, [Pit
 
 ## What it shows
 
-Pitlane builds the browser and server entries. Nitro runs the Remix fetch handler and serves the built assets locally. `/` renders the gallery. `/marks` renders compass, bookmark, camera, and flag. The nav links move between those routes. A readout lists the `<symbol>` ids inside `#inline-svg-sprite` and updates when that sprite changes. The lazy star import and the color playground run in the browser.
+Pitlane builds the browser and server entries. Nitro runs the Remix fetch handler and serves the built assets locally. `inlineSvgSpriteMiddleware()` inserts the sprite into HTML responses. `/` renders the gallery. `/marks` renders compass, bookmark, camera, and flag. `/stream` flushes a sun icon immediately, then a map icon about a second later. The sprite is injected before `</body>` and contains both. The nav links move between those routes. A readout lists the `<symbol>` ids inside `#inline-svg-sprite` and updates when that sprite changes. The lazy star import and the color playground run in the browser.
 
 ## Deploy to Vercel
 

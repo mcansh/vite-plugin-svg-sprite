@@ -3,8 +3,8 @@ import { defineConfig } from "tsdown"
 export default defineConfig({
   entry: {
     index: "./src/index.ts",
-    inline: "./src/inline.ts",
     "lib/sprite-html": "./src/lib/sprite-html.ts",
+    "lib/inject-sprite": "./src/lib/inject-sprite.ts",
   },
   format: "esm",
   unbundle: true,
@@ -22,7 +22,7 @@ export default defineConfig({
   publint: true,
   exports: {
     devExports: true,
-    exclude: ["lib/sprite-html"],
+    exclude: ["lib/sprite-html", "lib/inject-sprite"],
     customExports(exports) {
       return {
         ...exports,

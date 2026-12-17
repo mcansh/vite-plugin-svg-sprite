@@ -37,6 +37,7 @@ test("the Vercel build serves the route sprite in the initial HTML", async () =>
   assert.match(html, /<h1>SVG Sprite Gallery<\/h1>/)
   assert.match(html, /Load star icon/)
   assert.match(html, /href="\/marks"/)
+  assert.match(html, /href="\/stream"/)
   assert.match(html, /id="sprite-readout"/)
   assert.match(html, /id="inline-svg-sprite"/)
   assert.doesNotMatch(html, /display:\s*none/)
@@ -53,8 +54,13 @@ test("the Vercel build serves the route sprite in the initial HTML", async () =>
     .digest("hex")
     .slice(0, 16)}`
 
+  let staticStar = `icon-star-${createHash("sha512")
+    .update("app/actions/icons/star.svg")
+    .digest("hex")
+    .slice(0, 16)}`
+
   assert.doesNotMatch(sprite, new RegExp(`id="${lazyStar}"`))
-  assert.match(sprite, /id="icon-star-/)
+  assert.doesNotMatch(sprite, new RegExp(`id="${staticStar}"`))
   assert.equal([...html.matchAll(/<use href="#icon-wrench-/g)].length, 2)
   assert.equal([...sprite.matchAll(/id="icon-alarm-clock-/g)].length, 1)
 
@@ -70,6 +76,16 @@ test("the Vercel build serves the route sprite in the initial HTML", async () =>
   }
 
   assert.match(lazySource, new RegExp(lazyStar))
+  let staticSource = ""
+
+  for (let file of assetFiles) {
+    if (!file.endsWith(".js")) continue
+    let source = await fsp.readFile(new URL(`assets/${file}`, staticDir), "utf8")
+
+    if (source.includes(staticStar)) staticSource = source
+  }
+
+  assert.match(staticSource, new RegExp(staticStar))
   let entry = html.match(/<script type="module" src="\/([^"]+)"/)?.[1]
   assert.ok(entry)
   await fsp.readFile(new URL(entry, staticDir))
@@ -90,6 +106,38 @@ test("the Vercel build serves the route sprite in the initial HTML", async () =>
   assert.doesNotMatch(marksSprite, /id="icon-beaker-/)
   assert.doesNotMatch(sprite, /id="icon-compass-/)
   assert.doesNotMatch(sprite, /id="icon-flag-/)
+
+  let streamStarted = Date.now()
+  let streamResponse = await handler.fetch(new Request("https://example.test/stream"), {})
+  assert.equal(streamResponse.status, 200)
+  let streamReader = streamResponse.body?.getReader()
+  assert.ok(streamReader)
+  let streamDecoder = new TextDecoder()
+  let streamFirst = await streamReader.read()
+  let streamElapsed = Date.now() - streamStarted
+  let streamText = streamDecoder.decode(streamFirst.value)
+  assert.ok(streamElapsed < 700, `first stream chunk waited ${streamElapsed}ms`)
+  assert.match(streamText, /href="#icon-sun-/)
+  assert.doesNotMatch(streamText, /href="#icon-map-/)
+  assert.doesNotMatch(streamText, /<\/body>/)
+  let streamRest = ""
+
+  while (true) {
+    let chunk = await streamReader.read()
+
+    if (chunk.done) break
+    streamRest += streamDecoder.decode(chunk.value)
+  }
+
+  let streamHtml = streamText + streamRest
+  assert.match(streamHtml, /href="#icon-map-/)
+  assert.match(streamHtml, /id="sprite-readout"/)
+  let streamSprite = streamHtml.match(/<svg id="inline-svg-sprite"[\s\S]*?<\/svg>/)?.[0]
+  assert.ok(streamSprite)
+  assert.match(streamSprite, /id="icon-sun-/)
+  assert.match(streamSprite, /id="icon-map-/)
+  assert.doesNotMatch(streamSprite, /id="icon-beaker-/)
+  assert.match(streamHtml, /<svg id="inline-svg-sprite"[\s\S]*?<\/svg>\s*<\/body>/)
 
   let missing = await handler.fetch(new Request("https://example.test/missing"), {})
   assert.equal(missing.status, 404)
