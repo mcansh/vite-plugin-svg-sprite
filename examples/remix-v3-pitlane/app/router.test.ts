@@ -10,6 +10,14 @@ async function loadRouter() {
   return router
 }
 
+function sheetUrl(html: string, name: string) {
+  let match = html.match(new RegExp(`href="(/__route_sheet/[a-f0-9]{8}\\.svg)#icon-${name}"`))
+
+  assert.ok(match, name)
+
+  return match[1]
+}
+
 test("the home page renders server and client sprite icons", async () => {
   let router = await loadRouter()
   let response = await router.fetch(new Request("http://localhost/"))
@@ -17,32 +25,50 @@ test("the home page renders server and client sprite icons", async () => {
   assert.equal(response.headers.get("X-Content-Type-Options"), "nosniff")
 
   let html = await response.text()
-  assert.match(html, /<use href="#icon-alarm-clock"/)
-  assert.match(html, /<use href="#icon-beaker"/)
-  assert.match(html, /<use href="#icon-plus"/)
-  assert.match(html, /id="inline-svg-sprite"/)
+  assert.match(html, /<use href="\/__route_sheet\/[a-f0-9]{8}\.svg#icon-alarm-clock"/)
+  assert.match(html, /<use href="\/__route_sheet\/[a-f0-9]{8}\.svg#icon-beaker"/)
+  assert.match(html, /<use href="\/__route_sheet\/[a-f0-9]{8}\.svg#icon-plus"/)
+  assert.doesNotMatch(html, /id="inline-svg-sprite"/)
   assert.match(html, /href="\/marks"/)
+  assert.match(html, /href="\/tools"/)
+  assert.match(html, /href="\/signals"/)
   assert.match(html, /href="\/stream"/)
   assert.match(html, /href="\/weather"/)
   assert.match(html, /href="\/signals"/)
   assert.match(html, /id="sprite-readout"/)
+  assert.match(html, /id="sprite-sheet-urls"/)
   assert.equal([...html.matchAll(/<strong>Wrench<\/strong>/g)].length, 2)
 })
 
-test("the marks page renders a different icon set", async () => {
+test("each route references a different external sheet", async () => {
   let router = await loadRouter()
-  let response = await router.fetch(new Request("http://localhost/marks"))
-  assert.equal(response.status, 200)
-  let html = await response.text()
-  assert.match(html, /<h1>Field marks<\/h1>/)
-  assert.match(html, /<use href="#icon-compass"/)
-  assert.match(html, /<use href="#icon-bookmark"/)
-  assert.match(html, /<use href="#icon-camera"/)
-  assert.match(html, /<use href="#icon-flag"/)
-  assert.doesNotMatch(html, /<use href="#icon-beaker"/)
-  assert.match(html, /href="\/"/)
-  assert.match(html, /aria-current="page"/)
-  assert.match(html, /id="sprite-symbol-ids"/)
+
+  async function html(path: string) {
+    let response = await router.fetch(new Request(`http://localhost${path}`))
+    assert.equal(response.status, 200)
+
+    return response.text()
+  }
+
+  let home = sheetUrl(await html("/"), "beaker")
+  let marks = sheetUrl(await html("/marks"), "compass")
+  let tools = sheetUrl(await html("/tools"), "hammer")
+  let weather = sheetUrl(await html("/weather"), "moon")
+  let signals = sheetUrl(await html("/signals"), "bell")
+
+  assert.equal(new Set([home, marks, tools, weather, signals]).size, 5)
+  let marksHtml = await html("/marks")
+  assert.match(marksHtml, /<h1>Field marks<\/h1>/)
+  assert.doesNotMatch(marksHtml, /#icon-beaker"/)
+  assert.match(marksHtml, /#icon-flag"/)
+  let toolsHtml = await html("/tools")
+  assert.match(toolsHtml, /<h1>Bench tools<\/h1>/)
+  assert.doesNotMatch(toolsHtml, /#icon-beaker"|#icon-compass"|#icon-bell"/)
+  let signalsHtml = await html("/signals")
+  assert.match(signalsHtml, /<h1>Signals<\/h1>/)
+  assert.doesNotMatch(signalsHtml, /#icon-hammer"|#icon-beaker"/)
+  assert.match(signalsHtml, /aria-current="page"/)
+  assert.match(signalsHtml, /id="sprite-symbol-ids"/)
 })
 
 test("the weather page renders moon and cloud", async () => {
@@ -51,15 +77,12 @@ test("the weather page renders moon and cloud", async () => {
   assert.equal(response.status, 200)
   let html = await response.text()
   assert.match(html, /<h1>Weather<\/h1>/)
-  assert.match(html, /<use href="#icon-moon"/)
-  assert.match(html, /<use href="#icon-cloud"/)
-  assert.doesNotMatch(html, /<use href="#icon-beaker"/)
-  assert.doesNotMatch(html, /<use href="#icon-bell"/)
-  let sprite = html.match(/<svg id="inline-svg-sprite"[\s\S]*?<\/svg>/)?.[0]
-  assert.ok(sprite)
-  assert.match(sprite, /id="icon-moon"/)
-  assert.match(sprite, /id="icon-cloud"/)
-  assert.doesNotMatch(sprite, /id="icon-beaker"/)
+  assert.match(html, /<use href="\/__route_sheet\/[a-f0-9]{8}\.svg#icon-moon"/)
+  assert.match(html, /<use href="\/__route_sheet\/[a-f0-9]{8}\.svg#icon-cloud"/)
+  assert.doesNotMatch(html, /#icon-beaker"/)
+  assert.doesNotMatch(html, /#icon-bell"/)
+  assert.doesNotMatch(html, /id="inline-svg-sprite"/)
+  assert.match(html, /id="sprite-sheet-urls"/)
   assert.match(html, /href="\/signals"/)
   assert.match(html, /aria-current="page"/)
 })
@@ -70,14 +93,10 @@ test("the signals page renders bell and zap", async () => {
   assert.equal(response.status, 200)
   let html = await response.text()
   assert.match(html, /<h1>Signals<\/h1>/)
-  assert.match(html, /<use href="#icon-bell"/)
-  assert.match(html, /<use href="#icon-zap"/)
-  assert.doesNotMatch(html, /<use href="#icon-moon"/)
-  let sprite = html.match(/<svg id="inline-svg-sprite"[\s\S]*?<\/svg>/)?.[0]
-  assert.ok(sprite)
-  assert.match(sprite, /id="icon-bell"/)
-  assert.match(sprite, /id="icon-zap"/)
-  assert.doesNotMatch(sprite, /id="icon-compass"/)
+  assert.match(html, /<use href="\/__route_sheet\/[a-f0-9]{8}\.svg#icon-bell"/)
+  assert.match(html, /<use href="\/__route_sheet\/[a-f0-9]{8}\.svg#icon-zap"/)
+  assert.doesNotMatch(html, /#icon-moon"/)
+  assert.doesNotMatch(html, /id="inline-svg-sprite"/)
   assert.match(html, /id="sprite-symbol-ids"/)
 })
 
@@ -87,6 +106,7 @@ test("the stream route flushes the first chunk before the second chunk", async (
   let response = await router.fetch(new Request("http://localhost/stream"))
   assert.equal(response.status, 200)
   assert.equal(response.headers.get("Content-Type")?.includes("text/html"), true)
+  assert.equal(response.headers.get("Content-Length"), null)
   let reader = response.body?.getReader()
   assert.ok(reader)
   let decoder = new TextDecoder()
@@ -96,10 +116,13 @@ test("the stream route flushes the first chunk before the second chunk", async (
 
   assert.ok(elapsed < 700, `first chunk waited ${elapsed}ms`)
   assert.match(text, /<h1>Streamed marks<\/h1>/)
-  assert.match(text, /href="#icon-sun"/)
-  assert.match(text, /id="sprite-readout"/)
-  assert.doesNotMatch(text, /href="#icon-map"/)
+  assert.match(text, /href="\/__route_sheet\/[a-f0-9]{8}\.svg#icon-sun"/)
+  assert.match(text, /id="sprite-sheet-url"/)
+  assert.match(text, /href="\/tools"/)
+  assert.match(text, /href="\/signals"/)
+  assert.doesNotMatch(text, /#icon-map/)
   assert.doesNotMatch(text, /<\/body>/)
+  assert.doesNotMatch(text, /id="inline-svg-sprite"/)
 
   let rest = ""
 
@@ -111,13 +134,9 @@ test("the stream route flushes the first chunk before the second chunk", async (
   }
 
   let html = text + rest
-  assert.match(html, /href="#icon-map"/)
+  assert.equal(sheetUrl(html, "sun"), sheetUrl(html, "map"))
   assert.match(html, /id="stream-second"/)
-  let sprite = html.match(/<svg id="inline-svg-sprite"[\s\S]*?<\/svg>/)?.[0]
-  assert.ok(sprite)
-  assert.match(sprite, /id="icon-sun"/)
-  assert.match(sprite, /id="icon-map"/)
-  assert.match(html, /<svg id="inline-svg-sprite"[\s\S]*?<\/svg>\s*<\/body>/)
+  assert.doesNotMatch(html, /id="inline-svg-sprite"/)
 })
 
 test("the stream readout stops when the symbol ids are unchanged", async () => {
@@ -150,9 +169,14 @@ test("the stream readout stops when the symbol ids are unchanged", async () => {
   }
 
   let document = {
+    querySelectorAll(selector: string) {
+      if (selector !== "use") return []
+
+      return [{ getAttribute: () => "/__route_sheet/sheet.svg#icon-sun" }]
+    },
     getElementById(id: string) {
-      if (id === "inline-svg-sprite") {
-        return { querySelectorAll: () => [{ id: "icon-sun" }] }
+      if (id === "sprite-sheet-url") {
+        return { getAttribute: () => "/__route_sheet/sheet.svg" }
       }
 
       if (id === "sprite-symbol-count") {
@@ -164,7 +188,7 @@ test("the stream readout stops when the symbol ids are unchanged", async () => {
         }
       }
 
-      if (id === "sprite-symbol-ids") {
+      if (id === "sprite-symbol-ids" || id === "sprite-file-symbols") {
         return {
           replaceChildren() {
             writes += 1
@@ -173,6 +197,8 @@ test("the stream readout stops when the symbol ids are unchanged", async () => {
           append() {},
         }
       }
+
+      return null
     },
     createElement() {
       return { textContent: "", append() {} }
@@ -192,7 +218,16 @@ test("the stream readout stops when the symbol ids are unchanged", async () => {
     }
   }
 
-  new Function("document", "MutationObserver", script)(document, MutationObserver)
+  let previousFetch = globalThis.fetch
+
+  globalThis.fetch = async () => new Response(null, { status: 404 })
+
+  try {
+    new Function("document", "MutationObserver", script)(document, MutationObserver)
+  } finally {
+    globalThis.fetch = previousFetch
+  }
+
   assert.equal(writes, 2)
   assert.ok(notifications < 20)
 })

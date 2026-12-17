@@ -1,11 +1,11 @@
 import { Document } from "./document.tsx"
-import { Gallery } from "./gallery.tsx"
+import { galleryHrefs, Gallery } from "./gallery.tsx"
 import { LazyStar } from "./public/lazy-star.tsx"
-import { PlusButton } from "./public/plus-button.tsx"
+import { plusHref, PlusButton, starHref } from "./public/plus-button.tsx"
 
 export function HomePage() {
   return () => (
-    <Document current="home">
+    <Document current="home" hrefs={[...galleryHrefs, plusHref, starHref]}>
       <main class="gallery">
         <Gallery />
         <LazyStar />

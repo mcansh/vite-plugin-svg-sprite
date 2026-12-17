@@ -2,7 +2,6 @@ import { asyncContext } from "remix/middleware/async-context"
 import { render } from "remix/middleware/render"
 import type { MiddlewareContext } from "remix/router"
 import { createRouter } from "remix/router"
-import { inlineSvgSpriteMiddleware } from "virtual:@mcansh/vite-plugin-svg-sprite/ssr"
 
 import controller from "#app/actions/controller.tsx"
 import { assets } from "#app/assets.ts"
@@ -18,7 +17,7 @@ declare module "remix/router" {
 }
 
 export const router = createRouter<AppContext>({
-  middleware: [securityHeaders(), inlineSvgSpriteMiddleware(), asyncContext(), render({ assets })],
+  middleware: [securityHeaders(), asyncContext(), render({ assets })],
   defaultHandler() {
     return new Response("Not Found", {
       status: 404,

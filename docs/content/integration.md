@@ -23,7 +23,7 @@ export default defineConfig({
 
 ## Choose a sprite
 
-`svgSprite()` writes one external `sprite.svg`. `svgSprite({ mode: "inline" })` puts each page's symbols in the document. A Vite SPA receives that sprite in `index.html` automatically. An SSR app passes the HTML response to `injectInlineSprite`, or uses `inlineSvgSpriteMiddleware()` in Remix 3. `renderInlineSprite(moduleIds)` is the escape hatch when you want to place the sprite yourself. Both modes share the assembler. The [plugin reference](https://github.com/mcansh/vite-plugin-svg-sprite/blob/dev/packages/vite-plugin-svg-sprite/README.md#external-sprite-sheet) covers the external sheet.
+`svgSprite()` writes one external `sprite.svg`. `svgSprite({ mode: "inline" })` puts each page's symbols in the document. `svgSprite({ mode: "route-sheet" })` writes a separate cacheable `.svg` for each route, containing only that route's icons. A Vite SPA receives the inline sprite in `index.html` automatically. An SSR app passes the HTML response to `injectInlineSprite`, or uses `inlineSvgSpriteMiddleware()` in Remix 3. `renderInlineSprite(moduleIds)` is the escape hatch when you want to place the inline sprite yourself. All three modes share the assembler. The [plugin reference](https://github.com/mcansh/vite-plugin-svg-sprite/blob/dev/packages/vite-plugin-svg-sprite/README.md#route-sprite-sheets) covers route sheets and the shared external sheet.
 
 ## Render an icon
 
@@ -54,7 +54,6 @@ If the icon is blank, confirm the symbol id in `<use>` matches a `<symbol>` insi
 ## Use framework examples
 
 - [Vite](https://github.com/mcansh/vite-plugin-svg-sprite/tree/dev/examples/vite) shows a client-rendered app.
-- [React Router](https://github.com/mcansh/vite-plugin-svg-sprite/tree/dev/examples/react-router) shows server rendering and a lazy import.
-- [Remix 3 with Pitlane](https://github.com/mcansh/vite-plugin-svg-sprite/tree/dev/examples/remix-v3-pitlane) shows server rendering on `/`, `/marks`, `/weather`, and `/signals`, a streamed `/stream` response, navigation, and a live list of symbol ids.
-- [React Router](https://github.com/mcansh/vite-plugin-svg-sprite/tree/dev/examples/react-router) wraps the document stream with `injectInlineSprite`. `/` is the gallery, `/actions` renders play, pause, and stop, and `/status` renders ready, info, and alert.
+- [React Router](https://github.com/mcansh/vite-plugin-svg-sprite/tree/dev/examples/react-router) shows server rendering and a lazy import. It wraps the document stream with `injectInlineSprite`. `/` is the gallery, `/actions` renders play, pause, and stop, and `/status` renders ready, info, and alert.
+- [Remix 3 with Pitlane](https://github.com/mcansh/vite-plugin-svg-sprite/tree/dev/examples/remix-v3-pitlane) shows `mode: "route-sheet"` on `/`, `/marks`, `/tools`, `/weather`, `/signals`, and a streamed `/stream` response. Each page links to the others and lists that route's external sprite URL and symbols.
 - [Plugin reference](https://github.com/mcansh/vite-plugin-svg-sprite/blob/dev/packages/vite-plugin-svg-sprite/README.md) covers options, glob imports, and the SSR helper. Add `@mcansh/vite-plugin-svg-sprite/client` to your TypeScript types when you import an SVG or the virtual module.

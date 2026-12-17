@@ -70,6 +70,7 @@ button {
 
 .route-nav {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   max-width: 72rem;
   margin: 1rem auto 0;
@@ -135,12 +136,14 @@ button {
   list-style: none;
 }
 
-.sprite-readout li code {
+.sprite-readout li code,
+.sprite-readout a {
   display: inline-block;
   padding: 0.2rem 0.45rem;
   border-radius: 0.375rem;
   background: #f1f5f9;
   font-size: 0.75rem;
+  overflow-wrap: anywhere;
 }
 
 .gallery-header {

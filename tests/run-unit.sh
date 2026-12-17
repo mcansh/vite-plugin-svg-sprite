@@ -25,5 +25,7 @@ exec "$node_binary" --experimental-strip-types --test "$@" \
   packages/vite-plugin-svg-sprite/src/lib/svg-sprite.test.ts \
   packages/vite-plugin-svg-sprite/src/lib/inject-sprite.test.ts \
   packages/vite-plugin-svg-sprite/src/lib/external-sprite.test.ts \
+  packages/vite-plugin-svg-sprite/src/lib/route-sheet-manifest.test.ts \
+  packages/vite-plugin-svg-sprite/src/lib/route-sheet-sprite.test.ts \
   packages/vite-plugin-svg-sprite/src/lib/symbol-id.test.ts \
   packages/svg-sprite-assembler/src/lib/svg-sprite-assembler.test.ts
