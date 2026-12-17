@@ -86,8 +86,7 @@ try {
   }
 
   for (let index = 0; index < 5; index++) {
-    let before =
-      baseline && index % 2 === 0 ? await measure(baseline.inlineSvgSprite) : undefined
+    let before = baseline && index % 2 === 0 ? await measure(baseline.inlineSvgSprite) : undefined
 
     let after = await measure(inlineSvgSprite)
 

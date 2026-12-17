@@ -51,9 +51,9 @@ export default defineConfig({
 
 `inlineSvgSprite` accepts these options.
 
-| Option            | Default                | Effect                                                      |
-| ----------------- | ---------------------- | ----------------------------------------------------------- |
-| `symbolId`        | `"icon-[name]-[hash]"` | Id pattern for each symbol.                                 |
+| Option            | Default                | Effect                                                       |
+| ----------------- | ---------------------- | ------------------------------------------------------------ |
+| `symbolId`        | `"icon-[name]-[hash]"` | Id pattern for each symbol.                                  |
 | `svgstoreOptions` | `{}`                   | Options for assembling symbols. Your keys override defaults. |
 
 `symbolId` accepts `[name]` and `[hash]`. `[name]` is the SVG file name without `.svg`, copied literally, so a `$` in the name stays. `$&` does not expand. `[hash]` is the first 16 characters of the SHA-512 hex digest of the icon path relative to the Vite root, with POSIX separators. The length is fixed so the client build and the server build agree without a shared sprite file. The plugin replaces the first `[name]` and the first `[hash]`. When two files produce the same symbol id, the plugin logs a warning.

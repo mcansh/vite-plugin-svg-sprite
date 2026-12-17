@@ -4,11 +4,11 @@
 
 Security fixes ship for these versions.
 
-| Package                          | Version | Supported          |
-| -------------------------------- | ------- | ------------------ |
+| Package                                 | Version | Supported          |
+| --------------------------------------- | ------- | ------------------ |
 | `@mcansh/vite-plugin-inline-svg-sprite` | 0.9.x   | :white_check_mark: |
 | `@mcansh/vite-plugin-inline-svg-sprite` | < 0.9   | :x:                |
-| `@mcansh/svg-sprite-assembler`   | 0.1.x   | :white_check_mark: |
+| `@mcansh/svg-sprite-assembler`          | 0.1.x   | :white_check_mark: |
 
 ## Reporting a Vulnerability
 
