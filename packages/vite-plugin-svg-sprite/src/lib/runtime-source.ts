@@ -65,15 +65,11 @@ export function ensureSymbols(symbols, doc) {
 
 export function replaceSymbol(id, markup, doc) {
   let current = activeDocument(doc);
-
   if (!current) return;
-
-  let root = spriteRoot(current);
-  let next = parseSymbol(current, markup);
+  let root = current.getElementById(INLINE_SPRITE_ID);
+  if (!root) return;
   let existing = current.getElementById(id);
-
-  if (existing && insideSprite(existing, root)) existing.replaceWith(next);
-  else root.append(next);
+  if (existing && insideSprite(existing, root)) existing.replaceWith(parseSymbol(current, markup));
 }
 
 export function removeSymbol(id, doc) {

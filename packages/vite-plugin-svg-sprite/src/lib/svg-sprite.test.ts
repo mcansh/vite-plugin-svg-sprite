@@ -6,6 +6,7 @@ import type { TestContext } from "node:test"
 import { test } from "node:test"
 import { fileURLToPath, pathToFileURL } from "node:url"
 
+import { parseHTML } from "linkedom"
 import type { InlineConfig, Logger } from "vite"
 import { build, createLogger, createServer } from "vite"
 
@@ -144,44 +145,43 @@ test("SSR html for a route includes its symbols and omits the other route and la
   assert.equal(sharedHome, sharedAbout)
 })
 
-test("a client lazy chunk carries its symbol and the route entry does not", async (t) => {
-  let { root } = await createFixture(t, {
+test("a client layout calling renderInlineSprite keeps lazy markup out of initial chunks", async (t) => {
+  let { root, config } = await createFixture(t, {
     ...routeFiles,
-    "index.html": '<!doctype html><script type="module" src="/home.js"></script>',
+    "index.html": '<!doctype html><script type="module" src="/layout.js"></script>',
+    "layout.js": `
+      import "./home.js";
+      import { renderInlineSprite } from "virtual:@mcansh/vite-plugin-inline-svg-sprite/ssr";
+      globalThis.__renderedSprite = renderInlineSprite(["home.js"]);
+    `,
   })
 
-  await build({
-    root,
-    configFile: false,
-    logLevel: "error",
-    plugins: [inlineSvgSprite({ symbolId: "icon-[name]" })],
-    build: {
-      outDir: "dist-client",
-      minify: false,
-      rollupOptions: {
-        input: path.join(root, "index.html"),
-      },
-    },
+  let result = await build({
+    ...config,
+    build: { write: false, minify: false, rollupOptions: { input: path.join(root, "index.html") } },
   })
 
-  let dist = path.join(root, "dist-client")
-  let files = await fsp.readdir(dist, { recursive: true })
-  let scripts = files.filter((file) => file.endsWith(".js"))
-
-  let sources = await Promise.all(
-    scripts.map(async (file) => fsp.readFile(path.join(dist, file), "utf8")),
-  )
-
-  let lazy = sources.find((source) => source.includes("M3 0h1v1z"))
-  let entry = sources.find((source) => source.includes("M1 0h1v1z"))
-
-  assert.ok(lazy)
+  assert.ok("output" in result)
+  let chunks = result.output.filter((file) => file.type === "chunk")
+  let entry = chunks.find((chunk) => chunk.isEntry)
   assert.ok(entry)
-  assert.notEqual(lazy, entry)
-  assert.match(entry, /#icon-a/)
-  assert.doesNotMatch(entry, /M3 0h1v1z/)
-  assert.match(lazy, /#icon-c/)
-  assert.doesNotMatch(lazy, /M1 0h1v1z/)
+  let initial = new Set([entry])
+
+  for (let chunk of initial) {
+    for (let imported of chunk.imports) {
+      let dependency = chunks.find((candidate) => candidate.fileName === imported)
+
+      if (dependency) initial.add(dependency)
+    }
+  }
+
+  let initialCode = Array.from(initial, (chunk) => chunk.code).join("\n")
+  assert.match(initialCode, /#icon-a/)
+  assert.doesNotMatch(initialCode, /M3 0h1v1z/)
+  let lazy = chunks.find((chunk) => chunk.isDynamicEntry)
+  assert.ok(lazy)
+  assert.match(lazy.code, /#icon-c/)
+  assert.match(lazy.code, /M3 0h1v1z/)
 })
 
 test("dev sprite updates an edited symbol id in place and drops a deleted file", async (t) => {
@@ -227,6 +227,89 @@ test("dev sprite updates an edited symbol id in place and drops a deleted file",
   let afterDelete = ssr.renderInlineSprite(["home.js"]) as string
   assert.doesNotMatch(afterDelete, /id="icon-a"/)
   assert.match(afterDelete, /id="icon-shared"/)
+})
+
+test("explicit SVG asset queries stay distinct in dev and build SSR", async (t) => {
+  let { root, config, cleanup } = await createFixture(t, {
+    ...routeFiles,
+    "assets.js": `
+      export { default as raw } from "./a.svg?raw";
+      export { default as url } from "./a.svg?url";
+      export { renderInlineSprite } from "virtual:@mcansh/vite-plugin-inline-svg-sprite/ssr";
+    `,
+  })
+
+  let server = await createServer({
+    ...config,
+    server: { middlewareMode: true, ws: false, watch: null },
+  })
+
+  cleanup(() => server.close())
+  await server.ssrLoadModule("/home.js")
+  let dev = await server.ssrLoadModule("/assets.js")
+
+  await build({
+    ...config,
+    build: {
+      ssr: true,
+      outDir: "dist-assets",
+      rollupOptions: {
+        input: { home: path.join(root, "home.js"), assets: path.join(root, "assets.js") },
+      },
+    },
+  })
+  let built = await importOutput(root, "dist-assets", "assets")
+
+  for (let entry of [dev, built]) {
+    assert.equal(entry.raw, routeFiles["a.svg"])
+    assert.match(entry.url, /^(?:data:image\/svg\+xml|\/.*\.svg)/)
+    assert.equal(entry.renderInlineSprite(["assets.js"]), "")
+    assert.equal(entry.renderInlineSprite(["a.svg?raw"]), "")
+    assert.match(entry.renderInlineSprite(["home.js"]), /<symbol id="icon-a"/)
+  }
+})
+
+test("SSR keeps empty and nested symbols intact", async (t) => {
+  let { root, config } = await createFixture(t, {
+    "empty.svg": '<svg xmlns="http://www.w3.org/2000/svg"/>',
+    "nested.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2 2">
+      <defs><symbol id="nested"><path d="M0 0h2v2z"/></symbol></defs>
+      <use href="#nested"/>
+    </svg>`,
+    "entry.js": `
+      export { href as empty } from "./empty.svg";
+      export { href as nested } from "./nested.svg";
+      export { renderInlineSprite } from "virtual:@mcansh/vite-plugin-inline-svg-sprite/ssr";
+    `,
+  })
+
+  await build({
+    ...config,
+    build: { ssr: "entry.js", outDir: "dist-structure" },
+  })
+  let entry = await importOutput(root, "dist-structure", "entry")
+  let html = entry.renderInlineSprite(["entry.js"])
+  let { document } = parseHTML(html)
+  let sprite = document.getElementById("inline-svg-sprite")
+  let empty = document.getElementById(entry.empty.slice(1))
+  let nested = document.getElementById(entry.nested.slice(1))
+  assert.ok(sprite && empty && nested)
+  assert.deepEqual(Array.from(sprite.children), [empty, nested])
+  assert.equal(empty.children.length, 0)
+  let inner = nested.querySelector("defs symbol")
+  assert.ok(inner?.querySelector("path"))
+  assert.equal(nested.querySelector("use")?.getAttribute("href"), `#${inner.id}`)
+})
+
+test("incompatible root attributes and symbol id overrides fail explicitly", () => {
+  assert.throws(
+    () => inlineSvgSprite({ svgstoreOptions: { svgAttrs: { fill: "red" } } }),
+    /svgAttrs cannot be applied/,
+  )
+  assert.throws(
+    () => inlineSvgSprite({ svgstoreOptions: { symbolAttrs: { id: () => "custom" } } }),
+    /set the symbolId option instead of symbolAttrs.id/,
+  )
 })
 
 test("a dollar replacement in a file name stays literal in the symbol id", async (t) => {

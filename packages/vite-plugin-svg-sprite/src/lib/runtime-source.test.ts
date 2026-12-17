@@ -1,11 +1,10 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { renderSprite } from "@mcansh/svg-sprite-assembler"
 import { parseHTML } from "linkedom"
 
 import { runtimeSource } from "./runtime-source.ts"
-import { extractSymbols, renderInlineSpriteHtml } from "./sprite-html.ts"
+import { renderInlineSpriteHtml } from "./sprite-html.ts"
 
 type SymbolRecord = { id: string; markup: string }
 
@@ -15,23 +14,15 @@ type Runtime = {
   removeSymbol: (id: string, doc?: unknown) => void
 }
 
-const icon = (pathData: string) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><path d="${pathData}"/></svg>`
-
 async function loadRuntime(): Promise<Runtime> {
   return import("data:text/javascript;charset=utf-8," + encodeURIComponent(runtimeSource))
 }
 
 function symbols() {
-  let rendered = renderSprite(
-    [
-      ["icon-shared", icon("M4 0h1v1z")],
-      ["icon-next", icon("M5 0h1v1z")],
-    ],
-    { isolateLocalIds: true },
-  )
-
-  return extractSymbols(rendered)
+  return new Map([
+    ["icon-shared", '<symbol id="icon-shared"><path d="M4 0h1v1z"/></symbol>'],
+    ["icon-next", '<symbol id="icon-next"><path d="M5 0h1v1z"/></symbol>'],
+  ])
 }
 
 test("SSR markup and a later chunk leave one copy of a shared symbol", async () => {
@@ -91,4 +82,19 @@ test("ensureSymbols does nothing when there is no document", async () => {
   assert.doesNotThrow(() => {
     runtime.ensureSymbols([{ id: "icon-shared", markup: shared }])
   })
+})
+
+test("HMR only replaces symbols already present in the document sprite", async () => {
+  let { document } = parseHTML("<!doctype html><html><body></body></html>")
+  let runtime = await loadRuntime()
+  let shared = '<symbol id="icon-shared"/>'
+  let other = '<symbol id="icon-next"/>'
+
+  runtime.replaceSymbol("icon-next", other, document)
+  assert.equal(document.getElementById("inline-svg-sprite"), null)
+  runtime.ensureSymbols([{ id: "icon-shared", markup: shared }], document)
+  runtime.replaceSymbol("icon-next", other, document)
+  assert.equal(document.getElementById("icon-next"), null)
+  runtime.ensureSymbols([{ id: "icon-next", markup: other }], document)
+  assert.ok(document.getElementById("icon-next"))
 })

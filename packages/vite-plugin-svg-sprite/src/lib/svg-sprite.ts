@@ -4,19 +4,19 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 
 import type { SpriteOptions } from "@mcansh/svg-sprite-assembler"
-import { renderSprite, SpriteRenderCache } from "@mcansh/svg-sprite-assembler"
+import { renderSprite } from "@mcansh/svg-sprite-assembler"
 import { init, parse } from "es-module-lexer"
+import { optimize } from "svgo"
 import type { Plugin, ResolvedConfig, ViteDevServer } from "vite"
 import { normalizePath } from "vite"
 
 import { DEFAULT_COPY_ATTRS } from "./default-copy-attrs.ts"
 import { fileOps } from "./file-ops.ts"
 import { runtimeSource } from "./runtime-source.ts"
-import { extractSymbols } from "./sprite-html.ts"
 import type { InlineSpriteManifest } from "./sprite-html.ts"
 import { relativePosixPath, symbolDigest } from "./symbol-id.ts"
 
-const svgFile = /\.svg(?:$|\?)/
+const svgFile = /\.svg$/
 const PLUGIN_NAME = "@mcansh/vite-plugin-inline-svg-sprite"
 const RUNTIME_ID = "virtual:@mcansh/vite-plugin-inline-svg-sprite/runtime"
 const SSR_ID = "virtual:@mcansh/vite-plugin-inline-svg-sprite/ssr"
@@ -25,8 +25,6 @@ const RESOLVED_SSR = `\0${SSR_ID}`
 const MANIFEST_KEY = "__viteInlineSvgSpriteManifests"
 const MANIFEST_TOKEN = "__INLINE_SVG_MANIFEST__"
 const HASH_LENGTH = 16
-
-type EnvironmentName = "client" | "ssr"
 
 type SpriteIcon = {
   relativePath: string
@@ -38,11 +36,13 @@ type DevIcon = {
   symbolId: string
   content: string
   relativePath: string
+  markup: string
+  optionsKey: string | undefined
 }
 
 type BuildOutput = {
   replacements: Map<string, string>
-  manifest: InlineSpriteManifest
+  manifest?: InlineSpriteManifest
 }
 
 export type InlineSvgSpriteOptions = Partial<{
@@ -59,51 +59,43 @@ function escapeStringContent(value: string) {
     )
 }
 
-function cleanModuleId(id: string) {
-  let value = id.startsWith("\0") ? id.slice(1) : id
-  let end = value.length
-  let query = value.indexOf("?")
-  let hash = value.indexOf("#")
-
-  if (query !== -1) end = Math.min(end, query)
-
-  if (hash !== -1) end = Math.min(end, hash)
-
-  return value.slice(0, end)
-}
-
 function isSvgModule(id: string) {
-  return svgFile.test(cleanModuleId(id))
+  return svgFile.test(id) && !/[?#]/.test(id)
 }
 
 function moduleKey(root: string, id: string) {
-  let clean = cleanModuleId(id)
+  let value = id.startsWith("\0") ? id.slice(1) : id
 
-  if (clean.startsWith("virtual:")) return clean
+  if (value.startsWith("virtual:")) return value
 
-  if (path.isAbsolute(clean)) return relativePosixPath(root, clean)
+  let separator = value.search(/[?#]/)
+  let file = separator === -1 ? value : value.slice(0, separator)
+  let suffix = separator === -1 ? "" : value.slice(separator)
 
-  return clean.replaceAll("\\", "/")
-}
-
-function environmentName(
-  environment: { config?: { consumer?: string } } | undefined,
-): EnvironmentName {
-  return environment?.config?.consumer === "server" ? "ssr" : "client"
+  return (path.isAbsolute(file) ? relativePosixPath(root, file) : normalizePath(file)) + suffix
 }
 
 function duplicateSymbolWarning(symbolId: string, id: string, owner: string) {
   return `[${PLUGIN_NAME}] duplicate symbol id "${symbolId}" for ${id} and ${owner}`
 }
 
-function sameSources(left: Map<string, string>, right: Map<string, string>) {
-  if (left.size !== right.size) return false
+function renderSymbol(id: string, content: string, options: SpriteOptions) {
+  let sprite = renderSprite([[id, content]], options)
 
-  for (let [id, content] of left) {
-    if (right.get(id) !== content) return false
-  }
-
-  return true
+  return optimize(sprite, {
+    plugins: [
+      {
+        name: "extractTopLevelSymbol",
+        fn(root) {
+          let svg = root.children.find((node) => node.type === "element" && node.name === "svg")
+          root.children =
+            svg?.type === "element"
+              ? svg.children.filter((node) => node.type === "element" && node.name === "symbol")
+              : []
+        },
+      },
+    ],
+  }).data
 }
 
 function idToken(digest: string) {
@@ -134,12 +126,10 @@ function iconModule(symbolId: string, href: string, markup: string) {
     `const markup = ${JSON.stringify(markup)};`,
     `if (import.meta.hot) {`,
     `  if (import.meta.hot.data.seen) replaceSymbol(symbolId, markup);`,
-    `  else ensureSymbols([{ id: symbolId, markup }]);`,
     `  import.meta.hot.accept();`,
     `  import.meta.hot.dispose((data) => { data.seen = true });`,
-    `} else {`,
-    `  ensureSymbols([{ id: symbolId, markup }]);`,
     `}`,
+    `ensureSymbols([{ id: symbolId, markup }]);`,
   ].join("\n")
 }
 
@@ -149,7 +139,7 @@ function ssrModule(root: string, bakeManifest: boolean) {
     : [
         `  let registries = globalThis[${JSON.stringify(MANIFEST_KEY)}];`,
         "  let live = registries && registries.get(spriteRoot);",
-        '  let manifest = typeof live === "function" ? live(Boolean(import.meta.env.SSR)) : null;',
+        '  let manifest = typeof live === "function" ? live() : null;',
       ].join("\n")
 
   return [
@@ -180,24 +170,26 @@ export function inlineSvgSprite(configOptions?: InlineSvgSpriteOptions): Plugin[
     isolateLocalIds: true,
   }
 
+  if (
+    typeof svgstoreOptions.svgAttrs === "object" &&
+    Object.keys(svgstoreOptions.svgAttrs).length
+  ) {
+    throw new Error(`[${PLUGIN_NAME}] svgAttrs cannot be applied to independently loaded symbols`)
+  }
+
+  if (
+    typeof svgstoreOptions.symbolAttrs === "object" &&
+    svgstoreOptions.symbolAttrs.id !== undefined
+  ) {
+    throw new Error(`[${PLUGIN_NAME}] set the symbolId option instead of symbolAttrs.id`)
+  }
+
   let devSymbolOwners = new Map<string, string>()
-  let devIdsByPath = new Map<string, string>()
   let devIcons = new Map<string, DevIcon>()
+  let devSymbols = new Map<string, DevIcon>()
   let devModuleSymbols = new Map<string, string>()
-
-  let devImports = new Map<EnvironmentName, Map<string, string[]>>([
-    ["client", new Map()],
-    ["ssr", new Map()],
-  ])
-
+  let devImports = new Map<string, string[]>()
   let pendingDevReads = new Map<string, { active: number; started: number; published: number }>()
-  let devRenderCache = new SpriteRenderCache()
-  let devSymbols: Map<string, string> | undefined
-  let devSymbolEntries = new Map<string, string>()
-  let devOptionsKey: string | undefined
-  let devSpriteDirty = true
-  let devMarkupReady = false
-  let previousMarkup = new Map<string, string>()
   let devServer: ViteDevServer | undefined
   let builds = new WeakMap<object, BuildOutput>()
 
@@ -214,80 +206,35 @@ export function inlineSvgSprite(configOptions?: InlineSvgSpriteOptions): Plugin[
 
   function installManifestReader() {
     let holder = globalThis as typeof globalThis & {
-      [MANIFEST_KEY]?: Map<string, (ssr: boolean) => InlineSpriteManifest>
+      [MANIFEST_KEY]?: Map<string, () => InlineSpriteManifest>
     }
 
     let registries = holder[MANIFEST_KEY] ?? new Map()
     holder[MANIFEST_KEY] = registries
-    registries.set(config.root, (ssr: boolean) => devManifest(ssr))
-  }
-
-  function devManifest(ssr: boolean): InlineSpriteManifest {
-    let symbols = Object.fromEntries(getDevSymbols())
-    let imports = devImports.get(ssr ? "ssr" : "client") ?? new Map<string, string[]>()
-
-    return {
-      symbols,
+    registries.set(config.root, () => ({
+      symbols: Object.fromEntries(Array.from(devSymbols, ([id, icon]) => [id, icon.markup])),
       moduleSymbols: Object.fromEntries(devModuleSymbols),
-      staticImports: Object.fromEntries(imports),
-    }
+      staticImports: Object.fromEntries(devImports),
+    }))
   }
 
-  function publishMarkup(next: Map<string, string>) {
-    if (devMarkupReady && devServer) {
-      for (let [id, markup] of next) {
-        if (previousMarkup.has(id) && previousMarkup.get(id) !== markup) {
-          devServer.ws.send({
-            type: "custom",
-            event: "inline-svg-sprite:replace",
-            data: { id, markup },
-          })
-        }
+  function publishDevSymbol(id: string, icon: DevIcon | undefined) {
+    let previous = devSymbols.get(id)
+
+    if (icon) {
+      devSymbols.set(id, icon)
+
+      if (previous && previous.markup !== icon.markup) {
+        devServer?.ws.send({
+          type: "custom",
+          event: "inline-svg-sprite:replace",
+          data: { id, markup: icon.markup },
+        })
       }
-
-      for (let id of previousMarkup.keys()) {
-        if (!next.has(id)) {
-          devServer.ws.send({ type: "custom", event: "inline-svg-sprite:remove", data: { id } })
-        }
-      }
+    } else {
+      devSymbols.delete(id)
+      devServer?.ws.send({ type: "custom", event: "inline-svg-sprite:remove", data: { id } })
     }
-
-    previousMarkup = new Map(next)
-    devMarkupReady = true
-  }
-
-  function getDevSymbols() {
-    if (devSymbols && !devSpriteDirty) return devSymbols
-
-    let entries = new Map<string, string>()
-
-    for (let icon of devIcons.values()) entries.set(icon.symbolId, icon.content)
-
-    let { svgAttrs, symbolAttrs, cleanDefs, cleanSymbols, copyAttrs, renameDefs, isolateLocalIds } =
-      svgstoreOptions
-
-    let optionsKey =
-      svgAttrs || symbolAttrs
-        ? undefined
-        : JSON.stringify([cleanDefs, cleanSymbols, copyAttrs, renameDefs, isolateLocalIds])
-
-    let unchanged =
-      devSymbols &&
-      optionsKey !== undefined &&
-      devOptionsKey === optionsKey &&
-      sameSources(devSymbolEntries, entries)
-
-    if (!unchanged) {
-      let body = entries.size === 0 ? "" : renderSprite(entries, svgstoreOptions, devRenderCache)
-      devSymbols = extractSymbols(body)
-      devSymbolEntries = entries
-      devOptionsKey = optionsKey
-      publishMarkup(devSymbols)
-    }
-
-    devSpriteDirty = false
-
-    return devSymbols ?? new Map()
   }
 
   function dropDevIcon(file: string) {
@@ -296,18 +243,24 @@ export function inlineSvgSprite(configOptions?: InlineSvgSpriteOptions): Plugin[
     let icon = devIcons.get(key)
 
     if (!icon) return
+
+    let { relativePath, symbolId } = icon
     devIcons.delete(key)
+    devModuleSymbols.delete(relativePath)
 
-    for (let [moduleId, symbolId] of devModuleSymbols) {
-      if (symbolId === icon.symbolId) devModuleSymbols.delete(moduleId)
+    if (devSymbolOwners.get(symbolId) === key) devSymbolOwners.delete(symbolId)
+
+    if (devSymbols.get(symbolId) === icon) {
+      let fallback = Array.from(devIcons.values())
+        .reverse()
+        .find((candidate) => candidate.symbolId === symbolId)
+
+      publishDevSymbol(symbolId, fallback)
     }
-
-    devSpriteDirty = true
-    getDevSymbols()
   }
 
   async function readDevIcon(id: string) {
-    let file = normalizePath(path.resolve(cleanModuleId(id)))
+    let file = normalizePath(path.resolve(id))
     let pending = pendingDevReads.get(file) ?? { active: 0, started: 0, published: 0 }
     pendingDevReads.set(file, pending)
     let read = ++pending.started
@@ -315,22 +268,43 @@ export function inlineSvgSprite(configOptions?: InlineSvgSpriteOptions): Plugin[
 
     try {
       let content = await fileOps.readFile(file, "utf-8")
-      let relativePath = relativePosixPath(config.root, cleanModuleId(id))
-      let symbolId = devIdsByPath.get(relativePath)
+      let relativePath = relativePosixPath(config.root, file)
+      let previous = devIcons.get(file)
 
-      if (symbolId === undefined) {
-        symbolId = symbolIdFor(cleanModuleId(id), symbolDigest(relativePath).slice(0, HASH_LENGTH))
-        devIdsByPath.set(relativePath, symbolId)
-      }
+      let symbolId =
+        previous?.symbolId ?? symbolIdFor(file, symbolDigest(relativePath).slice(0, HASH_LENGTH))
+
+      let { symbolAttrs, cleanDefs, cleanSymbols, copyAttrs, renameDefs, isolateLocalIds } =
+        svgstoreOptions
+
+      let optionsKey =
+        typeof symbolAttrs === "object"
+          ? undefined
+          : JSON.stringify([cleanDefs, cleanSymbols, copyAttrs, renameDefs, isolateLocalIds])
+
+      let icon =
+        previous &&
+        optionsKey !== undefined &&
+        previous.optionsKey === optionsKey &&
+        previous.content === content
+          ? previous
+          : {
+              symbolId,
+              content,
+              relativePath,
+              optionsKey,
+              markup: renderSymbol(symbolId, content, svgstoreOptions),
+            }
 
       if (pendingDevReads.get(file) === pending && read > pending.published) {
         pending.published = read
         devIcons.delete(file)
-        devIcons.set(file, { symbolId, content, relativePath })
-        devSpriteDirty = true
+        devIcons.set(file, icon)
+        devModuleSymbols.set(relativePath, symbolId)
+        publishDevSymbol(symbolId, icon)
       }
 
-      return symbolId
+      return devSymbols.get(symbolId) ?? icon
     } finally {
       pending.active--
 
@@ -344,7 +318,6 @@ export function inlineSvgSprite(configOptions?: InlineSvgSpriteOptions): Plugin[
       specifier: string,
       importer: string,
     ) => Promise<{ id: string; external?: boolean | "absolute" } | null | undefined>,
-    environment: EnvironmentName,
     code: string,
     id: string,
   ) {
@@ -360,7 +333,7 @@ export function inlineSvgSprite(configOptions?: InlineSvgSpriteOptions): Plugin[
         specifiers.push(item.n)
       }
     } catch {
-      devImports.get(environment)?.set(key, [])
+      devImports.set(key, [])
 
       return
     }
@@ -374,7 +347,7 @@ export function inlineSvgSprite(configOptions?: InlineSvgSpriteOptions): Plugin[
       resolvedKeys.push(moduleKey(config.root, resolved.id))
     }
 
-    devImports.get(environment)?.set(key, resolvedKeys)
+    devImports.set(key, resolvedKeys)
   }
 
   return [
@@ -391,7 +364,13 @@ export function inlineSvgSprite(configOptions?: InlineSvgSpriteOptions): Plugin[
       load(id) {
         if (id === RESOLVED_RUNTIME) return runtimeSource
 
-        if (id === RESOLVED_SSR) return ssrModule(config.root, config.command === "build")
+        if (id !== RESOLVED_SSR) return
+
+        if (this.environment.config.consumer !== "server") {
+          return 'export function renderInlineSprite() { return ""; }'
+        }
+
+        return ssrModule(config.root, config.command === "build")
       },
 
       configResolved(resolved) {
@@ -426,27 +405,11 @@ export function inlineSvgSprite(configOptions?: InlineSvgSpriteOptions): Plugin[
       },
 
       async transform(code, id) {
-        if (!isSvgModule(id)) {
-          if (config.command !== "build") {
-            await rememberStaticImports(
-              (specifier, importer) => this.resolve(specifier, importer),
-              environmentName(this.environment),
-              code,
-              id,
-            )
-          }
-
-          return
-        }
-
-        let kind = environmentName(this.environment)
-        devImports
-          .get(kind)
-          ?.set(moduleKey(config.root, id), [moduleKey(config.root, RESOLVED_RUNTIME)])
+        if (!isSvgModule(id)) return
 
         if (config.command === "build") {
-          let content = await fileOps.readFile(cleanModuleId(id), "utf-8")
-          let relativePath = relativePosixPath(config.root, cleanModuleId(id))
+          let content = await fileOps.readFile(id, "utf-8")
+          let relativePath = relativePosixPath(config.root, id)
           let digest = symbolDigest(relativePath)
           let icon: SpriteIcon = { relativePath, digest, content }
 
@@ -457,22 +420,17 @@ export function inlineSvgSprite(configOptions?: InlineSvgSpriteOptions): Plugin[
           }
         }
 
-        let symbolId = await readDevIcon(id)
-        let fileId = cleanModuleId(id)
+        let { symbolId, markup } = await readDevIcon(id)
         let owner = devSymbolOwners.get(symbolId)
 
-        if (owner === undefined) devSymbolOwners.set(symbolId, fileId)
-        else if (owner !== fileId) this.warn(duplicateSymbolWarning(symbolId, fileId, owner))
-
-        devModuleSymbols.set(moduleKey(config.root, id), symbolId)
-        let markup = getDevSymbols().get(symbolId) ?? ""
+        if (owner === undefined) devSymbolOwners.set(symbolId, id)
+        else if (owner !== id) this.warn(duplicateSymbolWarning(symbolId, id, owner))
 
         return {
           code: iconModule(symbolId, `#${symbolId}`, markup),
           map: { mappings: "" },
         }
       },
-
       async renderStart(output) {
         if (config.command !== "build") return
 
@@ -486,7 +444,7 @@ export function inlineSvgSprite(configOptions?: InlineSvgSpriteOptions): Plugin[
         }
 
         let entries = new Map<string, string>()
-        let moduleSymbols: Record<string, string> = {}
+        let moduleSymbols = new Map<string, string>()
         let owners = new Map<string, string>()
 
         for (let icon of collected) {
@@ -505,18 +463,19 @@ export function inlineSvgSprite(configOptions?: InlineSvgSpriteOptions): Plugin[
 
           owners.set(symbolId, icon.relativePath)
           entries.set(symbolId, icon.content)
-          moduleSymbols[icon.relativePath] = symbolId
+          moduleSymbols.set(icon.relativePath, symbolId)
         }
 
-        let rendered = entries.size === 0 ? "" : renderSprite(entries, svgstoreOptions)
-        let markupById = extractSymbols(rendered)
-        let symbols: Record<string, string> = {}
+        let markupById = new Map<string, string>()
+
+        for (let [id, content] of entries) {
+          markupById.set(id, renderSymbol(id, content, svgstoreOptions))
+        }
+
         let replacements = new Map<string, string>()
 
-        for (let [symbolId, markup] of markupById) symbols[symbolId] = markup
-
         for (let icon of collected) {
-          let symbolId = moduleSymbols[icon.relativePath]
+          let symbolId = moduleSymbols.get(icon.relativePath)
 
           if (!symbolId) continue
           replacements.set(idToken(icon.digest), symbolId)
@@ -524,25 +483,38 @@ export function inlineSvgSprite(configOptions?: InlineSvgSpriteOptions): Plugin[
           replacements.set(markupToken(icon.digest), markupById.get(symbolId) ?? "")
         }
 
-        let staticImports: Record<string, string[]> = {}
+        if (this.environment.config.consumer !== "server") {
+          builds.set(output, { replacements })
+
+          return
+        }
+
+        let staticImports = new Map<string, string[]>()
 
         for (let moduleId of this.getModuleIds()) {
           let info = this.getModuleInfo(moduleId)
 
           if (!info || info.code === null) continue
           let key = moduleKey(config.root, moduleId)
-          staticImports[key] = info.importedIds
+
+          let imports = info.importedIds
             .filter((imported) => {
               let importedInfo = this.getModuleInfo(imported)
 
               return importedInfo != null && importedInfo.code !== null
             })
             .map((imported) => moduleKey(config.root, imported))
+
+          staticImports.set(key, imports)
         }
 
         builds.set(output, {
           replacements,
-          manifest: { symbols, moduleSymbols, staticImports },
+          manifest: {
+            symbols: Object.fromEntries(markupById),
+            moduleSymbols: Object.fromEntries(moduleSymbols),
+            staticImports: Object.fromEntries(staticImports),
+          },
         })
       },
 
@@ -559,12 +531,25 @@ export function inlineSvgSprite(configOptions?: InlineSvgSpriteOptions): Plugin[
           next = next.replaceAll(token, () => escaped)
         }
 
-        if (next.includes(MANIFEST_TOKEN)) {
-          let manifest = JSON.stringify(state.manifest)
+        if (state.manifest && next.includes(MANIFEST_TOKEN)) {
+          let manifest = `JSON.parse(${JSON.stringify(JSON.stringify(state.manifest))})`
           next = next.replaceAll(MANIFEST_TOKEN, () => manifest)
         }
 
         if (next !== code) return { code: next, map: null }
+      },
+    },
+    {
+      name: `${PLUGIN_NAME}:dev-imports`,
+      apply: "serve",
+      enforce: "post",
+      async transform(code, id) {
+        if (this.environment.config.consumer !== "server" || isSvgModule(id)) return
+        await rememberStaticImports(
+          (specifier, importer) => this.resolve(specifier, importer),
+          code,
+          id,
+        )
       },
     },
   ]

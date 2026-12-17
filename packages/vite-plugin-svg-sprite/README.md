@@ -64,6 +64,8 @@ Importing only `DEFAULT_COPY_ATTRS` in a Vite 8 client build keeps the plugin im
 
 Each symbol keeps its own definitions, styles, and animation names. References to local ids are rewritten. Set `svgstoreOptions.renameDefs` to `false` only when a route imports every symbol that shares those ids.
 
+Use `symbolAttrs` to set attributes such as `fill` on each symbol, and use `symbolId` to customize its id. The plugin rejects `svgAttrs` overrides because symbols must also work when loaded independently. It rejects `symbolAttrs.id` overrides so the markup always matches its exported fragment.
+
 ```ts
 import { DEFAULT_COPY_ATTRS, inlineSvgSprite } from "@mcansh/vite-plugin-inline-svg-sprite"
 
@@ -94,6 +96,8 @@ export function Icon() {
 ```
 
 The same module exports `symbolId` when you need the id without the `#`.
+
+Use Vite asset queries such as `?raw` or `?url` to import SVG source or a URL.
 
 ### Import icons with a glob
 
@@ -155,11 +159,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 ```
 
-Call `renderInlineSprite` while rendering, after the route module has loaded, so a dev server has already recorded that module's imports. In production the manifest is compiled into the module. Client and server builds each record their own graph. Pass the same module ids on both sides.
+On the server, call `renderInlineSprite` after the route modules have loaded. The static import closure includes eager glob imports in dev and build. Lazy imports start a separate closure. Production server builds include the manifest. In the browser, the helper returns an empty string so hydration can keep the existing sprite.
 
-Place the sprite where your UI framework will not rebuild its children on the next render. A React-owned `<svg>` that resets `innerHTML` would drop symbols a lazy chunk inserted. `suppressHydrationWarning` covers the case where a client module inserts a symbol before hydration compares the node.
+Place the sprite in a container whose children your UI framework leaves in place after hydration. The React example uses `suppressHydrationWarning` because the server supplies the container's initial HTML.
 
-During development the helper reads the live graph for the current environment. Editing an SVG keeps its symbol id and replaces that `<symbol>` in the dev server's markup. Deleting the file removes the symbol. The client runtime listens for those updates and patches `#inline-svg-sprite` in place.
+During development, editing an SVG keeps its symbol id and replaces the markup in documents that already contain that symbol. Deleting the file removes the symbol.
 
 A client navigation or lazy chunk evaluates its SVG modules. `ensureSymbols` inserts ids that are missing and leaves ids that are already present. The same id is never inserted twice.
 

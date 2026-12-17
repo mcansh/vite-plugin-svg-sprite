@@ -17,43 +17,50 @@ export type InlineSpriteManifest = {
   staticImports: Readonly<Record<string, readonly string[]>>
 }
 
-export function normalizeRouteId(id: string) {
-  let value = id.split("?")[0]?.split("#")[0] ?? id
-
+function normalizeRouteId(value: string) {
   if (value.startsWith("file://")) {
-    value = decodeURIComponent(value.slice("file://".length))
+    let url = new URL(value)
+    value =
+      decodeURIComponent(url.pathname).replace(/^\/(?=[A-Za-z]:\/)/, "") + url.search + url.hash
   }
 
-  return value.replaceAll("\\", "/")
+  return value.replaceAll("\\", "/").replace(/^\.\//, "")
 }
 
-export function moduleMatches(key: string, requested: string) {
-  if (key === requested) return true
+function matchRoute(manifest: InlineSpriteManifest, id: string) {
+  let hasModule = (key: string) =>
+    Object.hasOwn(manifest.staticImports, key) || Object.hasOwn(manifest.moduleSymbols, key)
 
-  if (key.endsWith("/" + requested)) return true
+  if (hasModule(id)) return id
 
-  if (requested.endsWith("/" + key)) return true
+  if (!/^(?:[A-Za-z]:)?\//.test(id)) return
 
-  return false
-}
+  let pathname = id.split(/[?#]/, 1)[0] ?? id
+  let match: string | undefined
 
-function manifestKeys(manifest: InlineSpriteManifest) {
-  return new Set([...Object.keys(manifest.staticImports), ...Object.keys(manifest.moduleSymbols)])
+  for (let slash = pathname.indexOf("/"); slash !== -1; slash = pathname.indexOf("/", slash + 1)) {
+    let suffix = id.slice(slash + 1)
+
+    if (!hasModule(suffix)) continue
+
+    if (match !== undefined) return
+    match = suffix
+  }
+
+  return match
 }
 
 export function symbolsForModules(manifest: InlineSpriteManifest, moduleIds: readonly string[]) {
-  let requested = moduleIds.map(normalizeRouteId)
-  let roots: string[] = []
+  let stack: string[] = []
 
-  for (let id of requested) {
-    for (let key of manifestKeys(manifest)) {
-      if (moduleMatches(key, id)) roots.push(key)
-    }
+  for (let requested of moduleIds) {
+    let id = matchRoute(manifest, normalizeRouteId(requested))
+
+    if (id !== undefined) stack.push(id)
   }
 
   let seen = new Set<string>()
   let symbolIds = new Set<string>()
-  let stack = roots
 
   while (stack.length > 0) {
     let current = stack.pop()
@@ -61,13 +68,15 @@ export function symbolsForModules(manifest: InlineSpriteManifest, moduleIds: rea
     if (current === undefined || seen.has(current)) continue
     seen.add(current)
 
-    let symbolId = manifest.moduleSymbols[current]
+    if (Object.hasOwn(manifest.moduleSymbols, current)) {
+      let symbolId = manifest.moduleSymbols[current]
 
-    if (symbolId !== undefined) symbolIds.add(symbolId)
+      if (symbolId !== undefined) symbolIds.add(symbolId)
+    }
 
-    let imports = manifest.staticImports[current] ?? []
-
-    for (let child of imports) stack.push(child)
+    if (Object.hasOwn(manifest.staticImports, current)) {
+      for (let child of manifest.staticImports[current] ?? []) stack.push(child)
+    }
   }
 
   let symbols: SymbolRecord[] = []
@@ -103,62 +112,4 @@ export function renderInlineSpriteFromManifest(
   moduleIds: readonly string[],
 ) {
   return renderInlineSpriteHtml(symbolsForModules(manifest, moduleIds))
-}
-
-function decodeXml(value: string) {
-  return value
-    .replaceAll("&quot;", '"')
-    .replaceAll("&apos;", "'")
-    .replaceAll("&lt;", "<")
-    .replaceAll("&gt;", ">")
-    .replaceAll("&amp;", "&")
-}
-
-function symbolIdFromMarkup(markup: string) {
-  let open = markup.indexOf(">")
-  let head = open === -1 ? markup : markup.slice(0, open)
-  let match = /\sid="([^"]*)"/.exec(head)
-
-  return match?.[1] === undefined ? undefined : decodeXml(match[1])
-}
-
-export function extractSymbols(sprite: string) {
-  let symbols = new Map<string, string>()
-  let cursor = 0
-
-  while (cursor < sprite.length) {
-    let start = sprite.indexOf("<symbol", cursor)
-
-    if (start === -1) break
-
-    let quote: string | undefined
-    let end = sprite.length
-
-    for (let index = start; index < sprite.length; index++) {
-      let char = sprite[index]
-
-      if (quote) {
-        if (char === quote) quote = undefined
-        continue
-      }
-
-      if (char === '"' || char === "'") {
-        quote = char
-        continue
-      }
-
-      if (sprite.startsWith("</symbol>", index)) {
-        end = index + "</symbol>".length
-        break
-      }
-    }
-
-    let markup = sprite.slice(start, end)
-    let id = symbolIdFromMarkup(markup)
-
-    if (id) symbols.set(id, markup)
-    cursor = end
-  }
-
-  return symbols
 }

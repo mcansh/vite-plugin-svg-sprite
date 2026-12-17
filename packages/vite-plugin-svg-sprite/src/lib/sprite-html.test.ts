@@ -1,34 +1,21 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { renderSprite } from "@mcansh/svg-sprite-assembler"
-
+import type { InlineSpriteManifest } from "./sprite-html.ts"
 import {
-  extractSymbols,
   INLINE_SPRITE_STYLE,
   renderInlineSpriteFromManifest,
   symbolsForModules,
 } from "./sprite-html.ts"
-import type { InlineSpriteManifest } from "./sprite-html.ts"
-
-const icon = (pathData: string) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><path d="${pathData}"/></svg>`
 
 function manifest(): InlineSpriteManifest {
-  let rendered = renderSprite(
-    [
-      ["icon-a", icon("M1 0h1v1z")],
-      ["icon-b", icon("M2 0h1v1z")],
-      ["icon-c", icon("M3 0h1v1z")],
-      ["icon-shared", icon("M4 0h1v1z")],
-    ],
-    { isolateLocalIds: true },
-  )
-
-  let extracted = extractSymbols(rendered)
-
   return {
-    symbols: Object.fromEntries(extracted),
+    symbols: {
+      "icon-a": '<symbol id="icon-a"/>',
+      "icon-b": '<symbol id="icon-b"/>',
+      "icon-c": '<symbol id="icon-c"/>',
+      "icon-shared": '<symbol id="icon-shared"/>',
+    },
     moduleSymbols: {
       "a.svg": "icon-a",
       "b.svg": "icon-b",
@@ -90,11 +77,21 @@ test("inline sprite html hides the sprite without display none and dedupes ids",
   assert.equal(renderInlineSpriteFromManifest(sprite, ["missing.js"]), "")
 })
 
-test("extractSymbols keeps each symbol's markup from a rendered sprite", () => {
-  let rendered = renderSprite([["icon-a", icon("M1 0h1v1z")]], { isolateLocalIds: true })
-  let symbols = extractSymbols(rendered)
+test("relative routes match exactly and ambiguous absolute paths select no route", () => {
+  let sprite = manifest()
 
-  assert.equal(symbols.size, 1)
-  assert.match(symbols.get("icon-a") ?? "", /<symbol id="icon-a"/)
-  assert.match(symbols.get("icon-a") ?? "", /M1 0h1v1z/)
+  let nested: InlineSpriteManifest = {
+    ...sprite,
+    staticImports: { ...sprite.staticImports, "admin/home.js": ["b.svg"] },
+  }
+
+  assert.deepEqual(
+    symbolsForModules(nested, ["home.js"]).map((symbol) => symbol.id),
+    ["icon-a", "icon-shared"],
+  )
+  assert.deepEqual(
+    symbolsForModules(nested, ["admin/home.js"]).map((symbol) => symbol.id),
+    ["icon-b"],
+  )
+  assert.deepEqual(symbolsForModules(nested, ["file:///app/admin/home.js"]), [])
 })

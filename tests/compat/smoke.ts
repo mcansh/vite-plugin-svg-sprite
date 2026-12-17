@@ -3,9 +3,10 @@ import { createHash } from "node:crypto"
 import * as fsp from "node:fs/promises"
 import { createRequire } from "node:module"
 import path from "node:path"
+import { pathToFileURL } from "node:url"
 
 import { DEFAULT_COPY_ATTRS, inlineSvgSprite } from "@mcansh/vite-plugin-inline-svg-sprite"
-import { build, version } from "vite"
+import { build, createServer, version } from "vite"
 
 const root = import.meta.dirname
 const icon = path.join(root, "icon.svg")
@@ -39,6 +40,70 @@ assert.ok(chunk?.type === "chunk", "Vite emitted an entry chunk")
 assert.ok(chunk.code.includes(`#${symbolId}`), "the import points at the inline symbol id")
 
 assert.ok(chunk.code.includes(`id=\\"${symbolId}\\"`) || chunk.code.includes(`id="${symbolId}"`))
+
+const ssrEntry = path.join(root, "server.js")
+
+await fsp.writeFile(
+  ssrEntry,
+  `
+    export { href } from "./icon.svg";
+    import { renderInlineSprite } from "virtual:@mcansh/vite-plugin-inline-svg-sprite/ssr";
+    export function render() { return renderInlineSprite(["server.js"]); }
+  `,
+)
+
+const ssrResult = await build({
+  root,
+  configFile: false,
+  logLevel: "silent",
+  plugins: inlineSvgSprite(),
+  build: { ssr: ssrEntry, outDir: "dist-ssr" },
+})
+
+assert.ok("output" in ssrResult)
+
+const ssrChunk = ssrResult.output.find((file) => file.type === "chunk" && file.isEntry)
+
+assert.ok(ssrChunk)
+
+const ssr = await import(pathToFileURL(path.join(root, "dist-ssr", ssrChunk.fileName)).href)
+
+assert.equal(ssr.href, `#${symbolId}`)
+
+assert.ok(ssr.render().includes(`<symbol id="${ssr.href.slice(1)}"`))
+
+const globEntry = path.join(root, "glob.js")
+
+await fsp.writeFile(
+  globEntry,
+  `
+    export const eager = import.meta.glob("./icon.svg", { eager: true, import: "href" });
+    export const lazy = import.meta.glob("./lazy.svg", { import: "href" });
+    import { renderInlineSprite } from "virtual:@mcansh/vite-plugin-inline-svg-sprite/ssr";
+    export function render() { return renderInlineSprite(["glob.js"]); }
+  `,
+)
+
+await fsp.copyFile(icon, path.join(root, "lazy.svg"))
+
+const server = await createServer({
+  root,
+  configFile: false,
+  logLevel: "silent",
+  plugins: inlineSvgSprite({ symbolId: "icon-[name]" }),
+  server: { middlewareMode: true, ws: false, watch: null },
+})
+
+try {
+  let glob = await server.ssrLoadModule("/glob.js")
+  assert.equal(glob.eager["./icon.svg"], "#icon-icon")
+  assert.equal(await glob.lazy["./lazy.svg"](), "#icon-lazy")
+  let html = glob.render()
+  assert.match(html, /<symbol id="icon-icon"/)
+  assert.doesNotMatch(html, /<symbol id="icon-lazy"/)
+} finally {
+  await server.close()
+}
 
 const require = createRequire(import.meta.url)
 
