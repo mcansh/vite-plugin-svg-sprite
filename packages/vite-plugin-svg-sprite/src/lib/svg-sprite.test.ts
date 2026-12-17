@@ -230,6 +230,51 @@ test("the dev server inlines the sprite into index.html", async (t) => {
   assert.doesNotMatch(html, /id="icon-c"/)
 })
 
+test("dev index html follows module urls that are not project-relative files", async (t) => {
+  let outside = path.join(os.tmpdir(), `inline-sprite-refresh-${process.pid}.js`)
+  await fsp.writeFile(outside, "export const refresh = 1\n")
+  t.after(() => fsp.rm(outside, { force: true }))
+
+  let { config, cleanup } = await createFixture(t, {
+    ...routeFiles,
+    "home.js": `
+      import "outside-refresh";
+      import { href as a } from "./a.svg";
+      import { href as shared } from "./shared.svg";
+      export { a, shared };
+      export function loadLazy() { return import("./lazy.js"); }
+      globalThis.__inlineSpriteKeep = { a, shared, loadLazy };
+    `,
+    "index.html": '<!doctype html><body><script type="module" src="/home.js"></script></body>',
+  })
+
+  let server = await createServer({
+    ...config,
+    plugins: [
+      ...(config.plugins ?? []),
+      {
+        name: "outside-refresh",
+        resolveId(id: string) {
+          if (id === "outside-refresh") return outside
+        },
+      },
+    ],
+    server: { host: "127.0.0.1", port: 0, watch: null },
+  })
+
+  cleanup(() => server.close())
+  await server.listen()
+  let origin = server.resolvedUrls?.local[0]
+  assert.ok(origin)
+  let response = await fetch(origin)
+  let html = await response.text()
+  assert.equal(response.status, 200)
+  assert.match(html, /id="inline-svg-sprite"/)
+  assert.match(html, /id="icon-a"/)
+  assert.doesNotMatch(html, /id="icon-c"/)
+  assert.doesNotMatch(html, /Internal Server Error/)
+})
+
 test("dev sprite updates an edited symbol id in place and drops a deleted file", async (t) => {
   let { root, config, cleanup } = await createFixture(t, routeFiles)
 

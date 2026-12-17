@@ -22,8 +22,13 @@ function symbolIds() {
   return ids;
 }
 
+let published = "";
+
 function publish() {
   const ids = symbolIds();
+  const next = ids.join("\\n");
+  if (next === published) return;
+  published = next;
   if (count) count.textContent = String(ids.length);
   if (!list) return;
   list.replaceChildren();

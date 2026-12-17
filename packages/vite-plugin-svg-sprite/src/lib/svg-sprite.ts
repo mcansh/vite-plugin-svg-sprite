@@ -341,17 +341,10 @@ export function inlineSvgSprite(configOptions?: InlineSvgSpriteOptions): Plugin[
     return sources
   }
 
-  async function moduleKeyForUrl(server: ViteDevServer, url: string) {
-    let mod = await server.moduleGraph.getModuleByUrl(url)
-
-    if (!mod?.id) return
-
-    return moduleKey(config.root, mod.id)
-  }
-
   async function spriteForDevIndex(server: ViteDevServer, html: string) {
     let pending = scriptSources(html)
     let seen = new Set<string>()
+    let keys: string[] = []
 
     while (pending.length > 0) {
       let url = pending.pop()
@@ -359,28 +352,25 @@ export function inlineSvgSprite(configOptions?: InlineSvgSpriteOptions): Plugin[
       if (!url || seen.has(url)) continue
       seen.add(url)
       await server.transformRequest(url)
-      let manifest = readDevManifest()
-      let key = await moduleKeyForUrl(server, url)
+      let mod = await server.moduleGraph.getModuleByUrl(url)
 
-      if (!manifest || !key) continue
+      if (!mod?.id) continue
 
-      for (let child of manifest.staticImports[key] ?? []) {
-        if (child.startsWith("virtual:")) continue
-        pending.push(child.startsWith("/") ? child : `/${child}`)
+      let key = moduleKey(config.root, mod.id)
+      keys.push(key)
+      let staticKeys = new Set(readDevManifest()?.staticImports[key] ?? [])
+
+      for (let child of mod.importedModules) {
+        if (!child.url || !child.id) continue
+
+        if (!staticKeys.has(moduleKey(config.root, child.id))) continue
+        pending.push(child.url)
       }
     }
 
     let manifest = readDevManifest()
 
     if (!manifest) return ""
-
-    let keys: string[] = []
-
-    for (let url of seen) {
-      let key = await moduleKeyForUrl(server, url)
-
-      if (key) keys.push(key)
-    }
 
     return renderInlineSpriteFromManifest(manifest, keys)
   }

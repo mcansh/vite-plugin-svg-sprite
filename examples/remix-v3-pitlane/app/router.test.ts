@@ -82,6 +82,83 @@ test("the stream route flushes the first chunk before the second chunk", async (
   assert.match(html, /<svg id="inline-svg-sprite"[\s\S]*?<\/svg>\s*<\/body>/)
 })
 
+test("the stream readout stops when the symbol ids are unchanged", async () => {
+  let router = await loadRouter()
+  let response = await router.fetch(new Request("http://localhost/stream"))
+  let html = ""
+  let reader = response.body?.getReader()
+  assert.ok(reader)
+  let decoder = new TextDecoder()
+
+  while (true) {
+    let chunk = await reader.read()
+
+    if (chunk.done) break
+    html += decoder.decode(chunk.value)
+  }
+
+  let script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1]
+  assert.ok(script)
+  let writes = 0
+  let notifications = 0
+  let observers: Array<() => void> = []
+
+  function notify() {
+    notifications += 1
+
+    if (notifications > 20) throw new Error("the readout observer reentered")
+
+    for (let observer of observers) observer()
+  }
+
+  let document = {
+    getElementById(id: string) {
+      if (id === "inline-svg-sprite") {
+        return { querySelectorAll: () => [{ id: "icon-sun" }] }
+      }
+
+      if (id === "sprite-symbol-count") {
+        return {
+          set textContent(_value: string) {
+            writes += 1
+            notify()
+          },
+        }
+      }
+
+      if (id === "sprite-symbol-ids") {
+        return {
+          replaceChildren() {
+            writes += 1
+            notify()
+          },
+          append() {},
+        }
+      }
+    },
+    createElement() {
+      return { textContent: "", append() {} }
+    },
+    documentElement: {},
+  }
+
+  let MutationObserver = class {
+    #callback: () => void
+
+    constructor(callback: () => void) {
+      this.#callback = callback
+    }
+
+    observe() {
+      observers.push(() => this.#callback())
+    }
+  }
+
+  new Function("document", "MutationObserver", script)(document, MutationObserver)
+  assert.equal(writes, 2)
+  assert.ok(notifications < 20)
+})
+
 test("an unknown path is not found", async () => {
   let router = await loadRouter()
   let response = await router.fetch(new Request("http://localhost/missing"))
