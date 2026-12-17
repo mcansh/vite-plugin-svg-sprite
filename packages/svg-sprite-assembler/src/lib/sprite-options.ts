@@ -14,13 +14,13 @@ export type SpriteOptions = {
    */
   cleanSymbols?: boolean | string[]
   /**
-   * A map of attributes to set on the root <svg> element. If you set an attribute's value to null, you remove that attribute. Values may be functions like jQuery.
+   * A map of attributes to set on the root <svg> element. If you set an attribute's value to null, you remove that attribute.
    *
    * @default false
    */
   svgAttrs?: boolean | Record<string, AttributeValue>
   /**
-   * A map of attributes to set on each <symbol> element. If you set an attribute's value to null, you remove that attribute. Values may be functions like jQuery.
+   * A map of attributes to set on each <symbol> element. If you set an attribute's value to null, you remove that attribute.
    */
   symbolAttrs?: boolean | Record<string, AttributeValue>
   /**
