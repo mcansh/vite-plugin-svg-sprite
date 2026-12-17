@@ -19,7 +19,7 @@ export function meta() {
 
 export default function Actions() {
   return (
-    <main className="min-h-dvh bg-stone-100 text-slate-950 dark:bg-slate-950 dark:text-slate-100">
+    <main>
       <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-8 sm:py-10">
         <header>
           <p className="font-mono text-sm text-sky-700 dark:text-sky-300">

@@ -177,7 +177,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   if ("lucideIcon" in loaderData) lucide.push(loaderData.lucideIcon)
 
   return (
-    <main className="min-h-dvh bg-stone-100 text-slate-950 dark:bg-slate-950 dark:text-slate-100">
+    <main>
       <div className="mx-auto max-w-6xl space-y-8 px-4 py-6 sm:px-8 sm:py-10">
         <header className="grid gap-px overflow-hidden rounded-2xl bg-slate-700 text-white lg:grid-cols-[1.1fr_1fr]">
           <div className="bg-slate-950 p-6 sm:p-9">

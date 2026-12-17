@@ -29,9 +29,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Links />
       </head>
       <body>
-        <RouteNav />
-        {children}
-        <SpriteReadout />
+        <div className="min-h-dvh bg-stone-100 text-slate-950 dark:bg-slate-950 dark:text-slate-100">
+          <RouteNav />
+          {children}
+          <SpriteReadout />
+        </div>
         <ScrollRestoration />
         <Scripts />
       </body>
