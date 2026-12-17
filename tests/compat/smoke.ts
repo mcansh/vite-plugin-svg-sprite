@@ -173,8 +173,12 @@ const routeSheets = routeResult.output.filter(
 
 assert.equal(routeSheets.length, 2)
 
-const homeSheet = routeSheets.find((file) => String(file.source).includes("icon-icon"))
-const aboutSheet = routeSheets.find((file) => String(file.source).includes("icon-route-b"))
+const homeSheet = routeSheets.find(
+  (file) => file.type === "asset" && String(file.source).includes("icon-icon"),
+)
+const aboutSheet = routeSheets.find(
+  (file) => file.type === "asset" && String(file.source).includes("icon-route-b"),
+)
 
 assert.ok(homeSheet?.type === "asset")
 
