@@ -2,6 +2,8 @@
 
 A modern, production-ready template for building full-stack React applications using React Router.
 
+This example uses `svgSprite({ mode: "inline" })`. `app/entry.server.tsx` wraps the HTML stream with `injectInlineSprite`, so each document response carries only the symbols that response rendered. `/` is the gallery, `/actions` renders play, pause, and stop, and `/status` renders ready, info, and alert. The nav is shared, and the readout lists the live `<symbol>` ids inside `#inline-svg-sprite`.
+
 [![Open in StackBlitz](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/github/remix-run/react-router-templates/tree/main/default)
 
 ## Features

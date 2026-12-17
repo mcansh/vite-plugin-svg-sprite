@@ -66,6 +66,8 @@ function firstChunk() {
     <a href="/">Gallery</a>
     <a href="/marks">Field marks</a>
     <a href="/stream" aria-current="page">Stream</a>
+    <a href="/weather">Weather</a>
+    <a href="/signals">Signals</a>
   </nav>
   <main class="gallery">
     <header class="gallery-header">

@@ -55,5 +55,6 @@ If the icon is blank, confirm the symbol id in `<use>` matches a `<symbol>` insi
 
 - [Vite](https://github.com/mcansh/vite-plugin-inline-svg-sprite/tree/main/examples/vite) shows a client-rendered app.
 - [React Router](https://github.com/mcansh/vite-plugin-inline-svg-sprite/tree/main/examples/react-router) shows server rendering and a lazy import.
-- [Remix 3 with Pitlane](https://github.com/mcansh/vite-plugin-inline-svg-sprite/tree/main/examples/remix-v3-pitlane) shows server rendering on `/` and `/marks`, a streamed `/stream` response, navigation, and a live list of symbol ids.
+- [Remix 3 with Pitlane](https://github.com/mcansh/vite-plugin-inline-svg-sprite/tree/main/examples/remix-v3-pitlane) shows server rendering on `/`, `/marks`, `/weather`, and `/signals`, a streamed `/stream` response, navigation, and a live list of symbol ids.
+- [React Router](https://github.com/mcansh/vite-plugin-inline-svg-sprite/tree/main/examples/react-router) wraps the document stream with `injectInlineSprite`. `/` is the gallery, `/actions` renders play, pause, and stop, and `/status` renders ready, info, and alert.
 - [Plugin reference](https://github.com/mcansh/vite-plugin-inline-svg-sprite/blob/main/packages/vite-plugin-svg-sprite/README.md) covers options, glob imports, and the SSR helper. Add `@mcansh/vite-plugin-inline-svg-sprite/client` to your TypeScript types when you import an SVG or the virtual module.

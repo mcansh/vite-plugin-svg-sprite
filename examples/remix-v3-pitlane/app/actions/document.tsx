@@ -6,7 +6,10 @@ import { scriptEntry, stylesheetHref } from "#app/assets.ts"
 import { SpriteReadout } from "./public/sprite-readout.tsx"
 
 export function Document(
-  handle: Handle<{ children?: RemixNode; current: "home" | "marks" | "stream" }>,
+  handle: Handle<{
+    children?: RemixNode
+    current: "home" | "marks" | "stream" | "weather" | "signals"
+  }>,
 ) {
   return () => {
     let { children, current } = handle.props
@@ -38,6 +41,12 @@ export function Document(
             </a>
             <a href="/stream" aria-current={current === "stream" ? "page" : undefined}>
               Stream
+            </a>
+            <a href="/weather" aria-current={current === "weather" ? "page" : undefined}>
+              Weather
+            </a>
+            <a href="/signals" aria-current={current === "signals" ? "page" : undefined}>
+              Signals
             </a>
           </nav>
           {children}

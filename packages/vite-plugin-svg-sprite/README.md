@@ -227,7 +227,9 @@ The default export is the sprite URL plus `#<symbol-id>`. Import `virtual:@mcans
 
 ## Examples
 
-`examples/remix-v3-pitlane` is a Node app on Remix 3.4.0, Vite 8, and Pitlane `1.0.0-alpha.4`. Nitro runs the Remix fetch handler and packages it for Vercel. `inlineSvgSpriteMiddleware()` injects the sprite. `/` renders the gallery symbols. `/marks` renders a different set. `/stream` flushes one icon immediately, then a second icon about a second later, and the sprite before `</body>` contains both. Each page links to the others and lists the `<symbol>` ids currently inside `#inline-svg-sprite`. A lazy star is added on the gallery when that module loads. See `examples/remix-v3-pitlane/README.md`.
+`examples/remix-v3-pitlane` is a Node app on Remix 3.4.0, Vite 8, and Pitlane `1.0.0-alpha.4`. Nitro runs the Remix fetch handler and packages it for Vercel. `inlineSvgSpriteMiddleware()` injects the sprite. `/` renders the gallery symbols. `/marks`, `/weather`, and `/signals` each render a different set. `/stream` flushes one icon immediately, then a second icon about a second later, and the sprite before `</body>` contains both. Each page links to the others and lists the `<symbol>` ids currently inside `#inline-svg-sprite`. A lazy star is added on the gallery when that module loads. See `examples/remix-v3-pitlane/README.md`.
+
+`examples/react-router` uses `svgSprite({ mode: "inline" })` and wraps the document stream with `injectInlineSprite` in `app/entry.server.tsx`. `/` renders the gallery. `/actions` renders play, pause, and stop. `/status` renders ready, info, and alert. A shared nav links the three pages, and a readout lists the symbols inside `#inline-svg-sprite`.
 
 The other apps under `examples/` are a Vite app and a React Router app.
 

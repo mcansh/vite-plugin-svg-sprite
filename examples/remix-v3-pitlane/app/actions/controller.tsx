@@ -4,7 +4,9 @@ import { routes } from "#app/routes.ts"
 
 import { HomePage } from "./home-page.tsx"
 import { MarksPage } from "./marks-page.tsx"
+import { SignalsPage } from "./signals-page.tsx"
 import { streamResponse } from "./stream-page.tsx"
+import { WeatherPage } from "./weather-page.tsx"
 
 export default createController(routes, {
   actions: {
@@ -16,6 +18,12 @@ export default createController(routes, {
     },
     stream() {
       return streamResponse()
+    },
+    weather(context) {
+      return context.render(<WeatherPage />)
+    },
+    signals(context) {
+      return context.render(<SignalsPage />)
     },
   },
 })
