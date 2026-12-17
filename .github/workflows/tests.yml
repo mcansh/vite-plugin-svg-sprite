@@ -51,7 +51,7 @@ jobs:
             --test-reporter=lcov --test-reporter-destination="$RUNNER_TEMP/lcov.info"
 
       - name: Save coverage report
-        if: github.repository == 'mcansh/vite-plugin-svg-sprite'
+        if: github.repository == 'mcansh/vite-plugin-inline-svg-sprite'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lcov
@@ -94,7 +94,7 @@ jobs:
         run: pnpm --dir tests/compat exec tsc --project tsconfig.json
 
       - name: Build the plugin
-        run: pnpm --filter @mcansh/vite-plugin-svg-sprite build
+        run: pnpm --filter @mcansh/vite-plugin-inline-svg-sprite build
 
       - name: Test the packed plugin
         env:
@@ -111,7 +111,7 @@ jobs:
 
   coverage:
     name: Upload coverage
-    if: github.repository == 'mcansh/vite-plugin-svg-sprite'
+    if: github.repository == 'mcansh/vite-plugin-inline-svg-sprite'
     needs: workspace
     runs-on: ubuntu-latest
     timeout-minutes: 5

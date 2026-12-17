@@ -4,7 +4,7 @@
   "type": "module",
   "devDependencies": {
     "@mcansh/svg-sprite-assembler": "workspace:*",
-    "@mcansh/vite-plugin-svg-sprite": "workspace:*",
+    "@mcansh/vite-plugin-inline-svg-sprite": "workspace:*",
     "@types/node": "catalog:node22",
     "typescript": "catalog:",
     "vite": "catalog:",

@@ -1,7 +1,7 @@
 {
-  "name": "@mcansh/vite-plugin-svg-sprite",
+  "name": "@mcansh/vite-plugin-inline-svg-sprite",
   "version": "0.9.1",
-  "description": "Vite plugin that combines imported SVGs into a single optimized sprite sheet, with each import resolving to a <use href>-ready symbol URL.",
+  "description": "Vite plugin that injects the SVG symbols each route imports into one hidden inline sprite.",
   "keywords": [
     "icons",
     "sprite",
@@ -10,11 +10,11 @@
     "vite",
     "vite-plugin"
   ],
-  "homepage": "https://sprite.mcan.sh",
+  "homepage": "https://github.com/mcansh/vite-plugin-inline-svg-sprite",
   "license": "MIT",
   "author": "Logan McAnsh <logan@mcan.sh> (https://mcan.sh)",
   "repository": {
-    "url": "git+https://github.com/mcansh/vite-plugin-svg-sprite.git",
+    "url": "git+https://github.com/mcansh/vite-plugin-inline-svg-sprite.git",
     "directory": "packages/vite-plugin-svg-sprite"
   },
   "funding": [
@@ -59,6 +59,7 @@
   },
   "dependencies": {
     "css-tree": "catalog:",
+    "es-module-lexer": "^1.7.0",
     "svgo": "catalog:",
     "valibot": "catalog:"
   },
@@ -69,6 +70,7 @@
     "@types/css-tree": "catalog:",
     "@types/node": "catalog:",
     "fast-check": "catalog:",
+    "linkedom": "^0.18.12",
     "publint": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",

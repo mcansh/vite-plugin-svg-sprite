@@ -35,4 +35,12 @@ export type SpriteOptions = {
    * @default true
    */
   renameDefs?: boolean
+  /**
+   * Prefix each icon's generated local IDs with a hash of its symbol id.
+   * Local IDs then stay unique when a symbol is inserted into a document that
+   * already holds symbols from another render of the same icon.
+   *
+   * @default false
+   */
+  isolateLocalIds?: boolean
 }

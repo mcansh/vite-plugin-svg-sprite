@@ -17,9 +17,10 @@ test("the home page renders server and client sprite icons", async () => {
   assert.equal(response.headers.get("X-Content-Type-Options"), "nosniff")
 
   let html = await response.text()
-  assert.match(html, /<use href="\/sprite\.svg#icon-alarm-clock"/)
-  assert.match(html, /<use href="\/sprite\.svg#icon-beaker"/)
-  assert.match(html, /<use href="\/sprite\.svg#icon-plus"/)
+  assert.match(html, /<use href="#icon-alarm-clock"/)
+  assert.match(html, /<use href="#icon-beaker"/)
+  assert.match(html, /<use href="#icon-plus"/)
+  assert.match(html, /id="inline-svg-sprite"/)
   assert.equal([...html.matchAll(/<strong>Wrench<\/strong>/g)].length, 2)
 })
 

@@ -6,7 +6,7 @@ import assemblerReadme from "../../packages/svg-sprite-assembler/README.md?raw"
 import pluginReadme from "../../packages/vite-plugin-svg-sprite/README.md?raw"
 import integrationGuide from "../content/integration.md?raw"
 
-export const repository = "https://github.com/mcansh/vite-plugin-svg-sprite"
+export const repository = "https://github.com/mcansh/vite-plugin-inline-svg-sprite"
 
 function page(path: string, title: string, summary: string, source: string) {
   let markdownPath = path === "/" ? "/index.md" : `${path}.md`
@@ -34,7 +34,7 @@ export const pages = [
   page(
     "/reference",
     "Plugin reference",
-    "Plugin options, Vite compatibility, preloading, and server rendering.",
+    "Plugin options, Vite compatibility, icon imports, and server rendering.",
     pluginReadme,
   ),
   page(
@@ -45,9 +45,9 @@ export const pages = [
   ),
 ]
 
-export const agentIndex = `# @mcansh/vite-plugin-svg-sprite
+export const agentIndex = `# @mcansh/vite-plugin-inline-svg-sprite
 
-> A Vite plugin that combines imported SVGs into a sprite. Each default SVG import is a URL for an SVG \`<use href>\`.
+> A Vite plugin that injects the SVG symbols each route imports into one hidden inline sprite. Each SVG import exports \`href\` as \`#<symbol-id>\` for \`<use>\`.
 
 ## Docs
 

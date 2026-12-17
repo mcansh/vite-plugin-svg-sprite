@@ -296,7 +296,7 @@
       "kind": "custom",
       "refersTo": "code-block",
       "description": "Inset code examples use a thin border. Shell commands wrap.",
-      "html": "<pre class=\"ds-code-block ds-code-shell\"><code>npm install -D @mcansh/vite-plugin-svg-sprite</code></pre>",
+      "html": "<pre class=\"ds-code-block ds-code-shell\"><code>npm install -D @mcansh/vite-plugin-inline-svg-sprite</code></pre>",
       "css": ".ds-code-block { margin: 0.9rem 0 1.1rem; padding: 0.95rem 1.1rem; overflow-x: auto; border: 1px solid var(--rule, #cec0a6); border-radius: 0.25rem; background: var(--code, #efe6d3); color: var(--ink, #302818); line-height: 1.6; } .ds-code-block code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.87em; font-variant-ligatures: none; } .ds-code-shell { white-space: pre-wrap; overflow-wrap: anywhere; }"
     },
     {

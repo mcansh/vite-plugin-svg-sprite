@@ -10,7 +10,7 @@
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
-    "types": ["@types/node", "vite/client", "@mcansh/vite-plugin-svg-sprite/client"]
+    "types": ["@types/node", "vite/client", "@mcansh/vite-plugin-inline-svg-sprite/client"]
   },
   "include": ["**/*.ts", "**/*.tsx"],
   "exclude": ["dist"]

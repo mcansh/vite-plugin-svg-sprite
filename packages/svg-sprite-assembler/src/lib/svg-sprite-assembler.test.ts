@@ -394,3 +394,27 @@ test("copyAttrs copies fill onto the symbol and leaves other attributes off it",
     { numRuns: 30 },
   )
 })
+
+test("isolateLocalIds keeps an icon's local ids when another icon joins the sprite", () => {
+  let icon = (color: string) =>
+    spriteIcon(
+      `<linearGradient id="paint"><stop stop-color="${color}"/></linearGradient><rect fill="url(#paint)" width="20" height="20"/>`,
+    )
+
+  let alone = renderSprite([["beta", icon("blue")]], { isolateLocalIds: true })
+
+  let together = renderSprite(
+    [
+      ["alpha", icon("red")],
+      ["beta", icon("blue")],
+    ],
+    { isolateLocalIds: true },
+  )
+
+  let localId = alone.match(/linearGradient id="([^"]+)"/)?.[1]
+  let beta = together.match(/<symbol id="beta"[\s\S]*?<\/symbol>/)?.[0]
+
+  assert.ok(localId)
+  assert.ok(beta?.includes(`id="${localId}"`))
+  assert.equal(together.split(`id="${localId}"`).length - 1, 1)
+})

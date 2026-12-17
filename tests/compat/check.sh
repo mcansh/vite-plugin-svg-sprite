@@ -6,6 +6,7 @@ compat_dir="$PWD/tests/compat"
 node_version="${1:?Expected a Node version}"
 target="${2:?Expected a Vite major or assembler}"
 package="vite-plugin-svg-sprite"
+npm_name="vite-plugin-inline-svg-sprite"
 smoke_test="smoke.ts"
 vite_dir=""
 
@@ -14,6 +15,7 @@ case "$target" in
   8) vite_dir="$compat_dir/node_modules/vite" ;;
   assembler)
     package="svg-sprite-assembler"
+    npm_name="svg-sprite-assembler"
     smoke_test="assembler-smoke.ts"
     ;;
   *) echo "Unsupported compatibility target: $target" >&2; exit 1 ;;
@@ -30,7 +32,7 @@ case "$("$node_binary" --version)" in
   *) echo "Expected Node $node_version" >&2; exit 1 ;;
 esac
 
-package_dir="$fixture/node_modules/@mcansh/$package"
+package_dir="$fixture/node_modules/@mcansh/$npm_name"
 mkdir -p "$package_dir"
 pnpm --dir "$workspace_dir" pack --out "$fixture/package.tgz"
 tar -xzf "$fixture/package.tgz" --strip-components 1 -C "$package_dir"

@@ -1,6 +1,6 @@
 import { useState } from "react"
 
-import archiveBoxArrowDownIconHref from "./archive-box-arrow-down.svg"
+import { href as archiveBoxArrowDownIconHref } from "./archive-box-arrow-down.svg"
 
 export const App = () => {
   let [count, setCount] = useState(0)

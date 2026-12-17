@@ -4,7 +4,7 @@ import * as fsp from "node:fs/promises"
 import { createRequire } from "node:module"
 import path from "node:path"
 
-import { DEFAULT_COPY_ATTRS, svgSprite } from "@mcansh/vite-plugin-svg-sprite"
+import { DEFAULT_COPY_ATTRS, inlineSvgSprite } from "@mcansh/vite-plugin-inline-svg-sprite"
 import { build, version } from "vite"
 
 const root = import.meta.dirname
@@ -16,41 +16,35 @@ await fsp.writeFile(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><path d="M0 0h1v1z"/></svg>',
 )
 
-await fsp.writeFile(entry, 'import icon from "./icon.svg"; console.log(icon);')
+await fsp.writeFile(
+  entry,
+  'import { href, symbolId } from "./icon.svg"; console.log(href, symbolId);',
+)
 
 const result = await build({
   root,
   configFile: false,
   logLevel: "silent",
-  plugins: svgSprite(),
+  plugins: inlineSvgSprite(),
   build: { write: false, rollupOptions: { input: entry } },
 })
 
 assert.ok("output" in result)
 
-const sprite = result.output.find((file) => file.type === "asset" && file.fileName.endsWith(".svg"))
-
-assert.ok(sprite?.type === "asset", "Vite emitted an SVG sprite")
-
-const symbolId = `icon-icon-${createHash("sha512").update("icon.svg").digest("hex").slice(0, 8)}`
-
-assert.ok(
-  String(sprite.source).includes(`id="${symbolId}"`),
-  "the sprite contains the expected symbol",
-)
-
+const symbolId = `icon-icon-${createHash("sha512").update("icon.svg").digest("hex").slice(0, 16)}`
 const chunk = result.output.find((file) => file.type === "chunk" && file.isEntry)
 
-assert.ok(
-  chunk?.type === "chunk" && chunk.code.includes(`/${sprite.fileName}#${symbolId}`),
-  "the import points to the sprite",
-)
+assert.ok(chunk?.type === "chunk", "Vite emitted an entry chunk")
+
+assert.ok(chunk.code.includes(`#${symbolId}`), "the import points at the inline symbol id")
+
+assert.ok(chunk.code.includes(`id=\\"${symbolId}\\"`) || chunk.code.includes(`id="${symbolId}"`))
 
 const require = createRequire(import.meta.url)
 
-assert.equal(require("@mcansh/vite-plugin-svg-sprite").svgSprite, svgSprite)
+assert.equal(require("@mcansh/vite-plugin-inline-svg-sprite").inlineSvgSprite, inlineSvgSprite)
 
-assert.equal(require("@mcansh/vite-plugin-svg-sprite/package.json").sideEffects, false)
+assert.equal(require("@mcansh/vite-plugin-inline-svg-sprite/package.json").sideEffects, false)
 
 const viteMajor = version.split(".")[0]
 
@@ -89,7 +83,7 @@ if (viteMajor === "8") {
   )
 
   let partial = await buildClientCode(
-    'import { DEFAULT_COPY_ATTRS } from "@mcansh/vite-plugin-svg-sprite"; console.log(DEFAULT_COPY_ATTRS);',
+    'import { DEFAULT_COPY_ATTRS } from "@mcansh/vite-plugin-inline-svg-sprite"; console.log(DEFAULT_COPY_ATTRS);',
   )
 
   assert.equal(

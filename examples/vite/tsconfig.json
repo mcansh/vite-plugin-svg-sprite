@@ -3,7 +3,7 @@
   "compilerOptions": {
     "allowImportingTsExtensions": true,
     "lib": ["DOM", "DOM.Iterable", "ES2022"],
-    "types": ["vite/client", "@mcansh/vite-plugin-svg-sprite/client"],
+    "types": ["vite/client", "@mcansh/vite-plugin-inline-svg-sprite/client"],
     "isolatedModules": true,
     "esModuleInterop": true,
     "jsx": "react-jsx",

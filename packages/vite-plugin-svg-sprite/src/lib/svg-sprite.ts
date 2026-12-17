@@ -1,31 +1,55 @@
-import { createHash, randomUUID } from "node:crypto"
+import { existsSync } from "node:fs"
 import * as fsp from "node:fs/promises"
 import path from "node:path"
+import { fileURLToPath } from "node:url"
 
 import type { SpriteOptions } from "@mcansh/svg-sprite-assembler"
-import { renderSprite, SpriteRenderCache, symbolIdsInSprite } from "@mcansh/svg-sprite-assembler"
-import * as v from "valibot"
-import type { Plugin, ResolvedConfig } from "vite"
+import { renderSprite, SpriteRenderCache } from "@mcansh/svg-sprite-assembler"
+import { init, parse } from "es-module-lexer"
+import type { Plugin, ResolvedConfig, ViteDevServer } from "vite"
 import { normalizePath } from "vite"
 
 import { DEFAULT_COPY_ATTRS } from "./default-copy-attrs.ts"
 import { fileOps } from "./file-ops.ts"
-import {
-  MIN_HASH_PREFIX_LENGTH,
-  relativePosixPath,
-  symbolDigest,
-  uniqueHashPrefix,
-  uniqueHashPrefixes,
-} from "./symbol-id.ts"
+import { runtimeSource } from "./runtime-source.ts"
+import { extractSymbols } from "./sprite-html.ts"
+import type { InlineSpriteManifest } from "./sprite-html.ts"
+import { relativePosixPath, symbolDigest } from "./symbol-id.ts"
 
-const svgRegex = /\.svg$/
-const PLUGIN_NAME = "@mcansh/vite-plugin-svg-sprite"
+const svgFile = /\.svg(?:$|\?)/
+const PLUGIN_NAME = "@mcansh/vite-plugin-inline-svg-sprite"
+const RUNTIME_ID = "virtual:@mcansh/vite-plugin-inline-svg-sprite/runtime"
+const SSR_ID = "virtual:@mcansh/vite-plugin-inline-svg-sprite/ssr"
+const RESOLVED_RUNTIME = `\0${RUNTIME_ID}`
+const RESOLVED_SSR = `\0${SSR_ID}`
+const MANIFEST_KEY = "__viteInlineSvgSpriteManifests"
+const MANIFEST_TOKEN = "__INLINE_SVG_MANIFEST__"
+const HASH_LENGTH = 16
 
-const virtualModuleId = `virtual:${PLUGIN_NAME}`
-const resolvedVirtualModuleId = "\0" + virtualModuleId
-const iconUrlPlaceholder = /__VITE_SVG_SPRITE_([a-f0-9]{128})__/g
+type EnvironmentName = "client" | "ssr"
 
-// The bundler may place a URL placeholder inside any JavaScript string delimiter.
+type SpriteIcon = {
+  relativePath: string
+  digest: string
+  content: string
+}
+
+type DevIcon = {
+  symbolId: string
+  content: string
+  relativePath: string
+}
+
+type BuildOutput = {
+  replacements: Map<string, string>
+  manifest: InlineSpriteManifest
+}
+
+export type InlineSvgSpriteOptions = Partial<{
+  symbolId: string
+  svgstoreOptions: SpriteOptions
+}>
+
 function escapeStringContent(value: string) {
   return JSON.stringify(value)
     .slice(1, -1)
@@ -35,138 +59,37 @@ function escapeStringContent(value: string) {
     )
 }
 
-async function outputFile(file: string, content: string) {
-  await fsp.mkdir(path.dirname(file), { recursive: true })
-  await fsp.writeFile(file, content)
+function cleanModuleId(id: string) {
+  let value = id.startsWith("\0") ? id.slice(1) : id
+  let end = value.length
+  let query = value.indexOf("?")
+  let hash = value.indexOf("#")
+
+  if (query !== -1) end = Math.min(end, query)
+
+  if (hash !== -1) end = Math.min(end, hash)
+
+  return value.slice(0, end)
 }
 
-async function publishServerSprite(outDir: string, fileName: string, source: string) {
-  let target = path.join(outDir, fileName)
-
-  if ((await fsp.readFile(target, "utf8").catch(() => null)) === source) return
-  await outputFile(target, source)
+function isSvgModule(id: string) {
+  return svgFile.test(cleanModuleId(id))
 }
 
-export type Config = Partial<{
-  spriteOutputName: string
-  symbolId: string
-  svgstoreOptions: SpriteOptions
-}>
+function moduleKey(root: string, id: string) {
+  let clean = cleanModuleId(id)
 
-/**
- * Written by a client build so that server builds of the same project can
- * point at the client sprite and only add the icons it doesn't have.
- */
-function createClientBuildRecordSchema() {
-  let stringValue = v.string()
+  if (clean.startsWith("virtual:")) return clean
 
-  return v.object({
-    root: stringValue,
-    outDir: stringValue,
-    spriteFileName: stringValue,
-    symbolIds: v.array(stringValue),
-    symbolIdsByPath: v.optional(
-      v.pipe(
-        v.unknown(),
-        v.check((value) => !Array.isArray(value)),
-        v.record(stringValue, stringValue),
-        v.check((byPath) => {
-          let ids = Object.values(byPath)
+  if (path.isAbsolute(clean)) return relativePosixPath(root, clean)
 
-          return new Set(ids).size === ids.length
-        }),
-      ),
-    ),
-  })
+  return clean.replaceAll("\\", "/")
 }
 
-type ClientBuildRecord = v.InferOutput<ReturnType<typeof createClientBuildRecordSchema>>
-
-type SpriteIcon = {
-  relativePath: string
-  digest: string
-  content: string
-}
-
-type EmittedSprite = {
-  fileName: string
-}
-
-type BuildMode =
-  | { kind: "client"; icons: Array<[string, string]> }
-  | { kind: "server-standalone"; icons: Array<[string, string]> }
-  | { kind: "server-reuses-client"; client: ClientBuildRecord }
-  | { kind: "server-extends-client"; client: ClientBuildRecord; icons: Array<[string, string]> }
-
-type BuildState = {
-  rewrite: (content: string, chunkFileName: string) => string
-} & (
-  | { kind: "client"; sprite: EmittedSprite; symbolIdsByPath: Map<string, string> }
-  | { kind: "server-standalone"; sprite: EmittedSprite; publish?: string }
-  | { kind: "server-reuses-client"; client: ClientBuildRecord }
-  | { kind: "server-extends-client"; client: ClientBuildRecord; sprite: EmittedSprite }
-)
-
-function planSprite(
-  isServer: boolean,
-  icons: Array<[string, string]>,
-  client: ClientBuildRecord | null,
-): BuildMode {
-  if (!isServer) return { kind: "client", icons }
-
-  if (!client) return { kind: "server-standalone", icons }
-
-  if (icons.length === 0) return { kind: "server-reuses-client", client }
-
-  return { kind: "server-extends-client", client, icons }
-}
-
-type EnvironmentLike =
-  | {
-      name: string
-      config: { consumer?: string; build: { outDir: string; write: boolean } }
-    }
-  | undefined
-
-type BuildSession = {
-  inlineConfig: ResolvedConfig["inlineConfig"]
-  environments: Set<string>
-  hasClient: boolean
-  clientOutDir?: string
-  serverSprites: Map<string, Map<string, string>>
-}
-
-// what an id that isn't known can contain. A known id only matches where an unknown one would
-// end, so it can't claim the start of a longer id that is completed at runtime.
-const unknownIdCharacter = /[^"'`\s\\)]/
-
-/**
- * Reads the symbol id of the `#symbolId` at `index`. Ids come from file names, so they can contain
- * any character: look for the known ids first, longest first, and only guess where an unknown id
- * ends.
- */
-function readSymbolId(
-  content: string,
-  index: number,
-  knownIds: Set<string>,
-  knownIdLengths: Array<number>,
-) {
-  if (content[index] !== "#") return undefined
-
-  let start = index + 1
-
-  for (let length of knownIdLengths) {
-    let symbolId = content.slice(start, start + length)
-
-    if (knownIds.has(symbolId) && !unknownIdCharacter.test(content.charAt(start + length))) {
-      return symbolId
-    }
-  }
-
-  let unknownId = new RegExp(`${unknownIdCharacter.source}+`, "y")
-  unknownId.lastIndex = start
-
-  return unknownId.exec(content)?.[0]
+function environmentName(
+  environment: { config?: { consumer?: string } } | undefined,
+): EnvironmentName {
+  return environment?.config?.consumer === "server" ? "ssr" : "client"
 }
 
 function duplicateSymbolWarning(symbolId: string, id: string, owner: string) {
@@ -183,178 +106,227 @@ function sameSources(left: Map<string, string>, right: Map<string, string>) {
   return true
 }
 
-export function svgSprite(configOptions?: Config): Array<Plugin> {
-  let config: ResolvedConfig
-  let js = String.raw
-  let clientBuildRecordSchema = createClientBuildRecordSchema()
+function idToken(digest: string) {
+  return `__INLINE_SVG_ID_${digest}__`
+}
 
-  let options: Required<Config> = {
-    spriteOutputName: "sprite.svg",
+function hrefToken(digest: string) {
+  return `__INLINE_SVG_HREF_${digest}__`
+}
+
+function markupToken(digest: string) {
+  return `__INLINE_SVG_MARKUP_${digest}__`
+}
+
+function spriteHtmlSpecifier() {
+  let source = fileURLToPath(new URL("./sprite-html.ts", import.meta.url))
+
+  if (existsSync(source)) return source
+
+  return fileURLToPath(new URL("./sprite-html.js", import.meta.url))
+}
+
+function iconModule(symbolId: string, href: string, markup: string) {
+  return [
+    `import { ensureSymbols, replaceSymbol } from ${JSON.stringify(RUNTIME_ID)};`,
+    `export const symbolId = ${JSON.stringify(symbolId)};`,
+    `export const href = ${JSON.stringify(href)};`,
+    `const markup = ${JSON.stringify(markup)};`,
+    `if (import.meta.hot) {`,
+    `  if (import.meta.hot.data.seen) replaceSymbol(symbolId, markup);`,
+    `  else ensureSymbols([{ id: symbolId, markup }]);`,
+    `  import.meta.hot.accept();`,
+    `  import.meta.hot.dispose((data) => { data.seen = true });`,
+    `} else {`,
+    `  ensureSymbols([{ id: symbolId, markup }]);`,
+    `}`,
+  ].join("\n")
+}
+
+function ssrModule(root: string, bakeManifest: boolean) {
+  let read = bakeManifest
+    ? "  let manifest = baked;"
+    : [
+        `  let registries = globalThis[${JSON.stringify(MANIFEST_KEY)}];`,
+        "  let live = registries && registries.get(spriteRoot);",
+        '  let manifest = typeof live === "function" ? live(Boolean(import.meta.env.SSR)) : null;',
+      ].join("\n")
+
+  return [
+    `import { renderInlineSpriteFromManifest } from ${JSON.stringify(spriteHtmlSpecifier())};`,
+    bakeManifest ? `const baked = ${MANIFEST_TOKEN};` : "",
+    `const spriteRoot = ${JSON.stringify(root)};`,
+    "export function renderInlineSprite(moduleIds) {",
+    read,
+    '  if (!manifest) return "";',
+    "  return renderInlineSpriteFromManifest(manifest, moduleIds);",
+    "}",
+  ]
+    .filter((line) => line.length > 0)
+    .join("\n")
+}
+
+export function inlineSvgSprite(configOptions?: InlineSvgSpriteOptions): Plugin[] {
+  let config: ResolvedConfig
+
+  let options: Required<Pick<InlineSvgSpriteOptions, "symbolId">> & InlineSvgSpriteOptions = {
     symbolId: "icon-[name]-[hash]",
-    svgstoreOptions: {},
     ...configOptions,
   }
 
   let svgstoreOptions: SpriteOptions = {
     copyAttrs: DEFAULT_COPY_ATTRS,
     ...options.svgstoreOptions,
+    isolateLocalIds: true,
   }
 
-  // Content is keyed by file so a deleted file can leave the sprite.
   let devSymbolOwners = new Map<string, string>()
   let devIdsByPath = new Map<string, string>()
-  let devDigestsByPrefix = new Map<string, string[]>()
-  let devIcons = new Map<string, { symbolId: string; content: string }>()
+  let devIcons = new Map<string, DevIcon>()
+  let devModuleSymbols = new Map<string, string>()
+
+  let devImports = new Map<EnvironmentName, Map<string, string[]>>([
+    ["client", new Map()],
+    ["ssr", new Map()],
+  ])
+
   let pendingDevReads = new Map<string, { active: number; started: number; published: number }>()
   let devRenderCache = new SpriteRenderCache()
-
-  let devSprite:
-    | {
-        body: string
-        etag: string
-        entries: Map<string, string>
-        optionsKey: string | undefined
-      }
-    | undefined
-
+  let devSymbols: Map<string, string> | undefined
+  let devSymbolEntries = new Map<string, string>()
+  let devOptionsKey: string | undefined
   let devSpriteDirty = true
-  // The normalized output options are shared by the hooks for a single output.
-  let builds = new WeakMap<object, BuildState>()
-  let initializingBuilds = new WeakMap<ResolvedConfig["inlineConfig"], BuildSession>()
-  let sessions = new WeakMap<object, BuildSession>()
+  let devMarkupReady = false
+  let previousMarkup = new Map<string, string>()
+  let devServer: ViteDevServer | undefined
+  let builds = new WeakMap<object, BuildOutput>()
 
-  function spriteAssetUrl(base: string, fileName: string) {
-    return `${base}${fileName.replace(/^\//, "")}`
-  }
-
-  function getSpriteUrlPlaceholder() {
-    let base = config.command === "build" ? config.base : "/"
-
-    return spriteAssetUrl(base, `${config.build.assetsDir}/${options.spriteOutputName}`)
-  }
-
-  function getBuildTarget(environment: EnvironmentLike) {
-    let { outDir, write } = (environment?.config ?? config).build
-
-    return {
-      isServer: environment ? environment.config.consumer === "server" : Boolean(config.build.ssr),
-      outDir: path.resolve(config.root, outDir),
-      write,
-    }
-  }
-
-  function usesRelativeSpriteUrl(environment: EnvironmentLike) {
-    return (
-      config.command === "build" && config.base === "./" && !getBuildTarget(environment).isServer
-    )
-  }
-
-  function getClientBuildRecordPath() {
-    return path.join(config.cacheDir, PLUGIN_NAME, "client-build.json")
-  }
-
-  async function readClientBuildRecord(): Promise<ClientBuildRecord | null> {
-    let recordPath = getClientBuildRecordPath()
-    let parsed: unknown
-
-    try {
-      parsed = JSON.parse(await fsp.readFile(recordPath, "utf-8"))
-    } catch (error) {
-      if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) {
-        config.logger.warn(`[${PLUGIN_NAME}] ignoring unreadable ${recordPath}: ${String(error)}`)
-      }
-
-      return null
-    }
-
-    let result = v.safeParse(clientBuildRecordSchema, parsed)
-
-    if (!result.success) {
-      config.logger.warn(`[${PLUGIN_NAME}] ignoring invalid ${recordPath}`)
-
-      return null
-    }
-
-    let record = result.output
-
-    if (record.root !== config.root) return null
-    let clientSprite = path.join(record.outDir, record.spriteFileName)
-    let spriteStat = await fsp.stat(clientSprite).catch(() => null)
-
-    if (!spriteStat) return null
-
-    if (!spriteStat.isFile()) {
-      config.logger.warn(
-        `[${PLUGIN_NAME}] ignoring invalid ${recordPath}: expected a regular file at ${clientSprite}`,
-      )
-
-      return null
-    }
-
-    let sprite: string
-
-    try {
-      sprite = await fileOps.readFile(clientSprite, "utf8")
-    } catch (error) {
-      if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) {
-        config.logger.warn(`[${PLUGIN_NAME}] ignoring unreadable ${clientSprite}: ${String(error)}`)
-      }
-
-      return null
-    }
-
-    // The file can outlive the build that wrote the record. Only symbol ids
-    // that are actually in it are safe to reuse; the server emits the rest.
-    let present = symbolIdsInSprite(sprite)
-    let symbolIds = record.symbolIds.filter((symbolId) => present.has(symbolId))
-
-    if (symbolIds.length !== record.symbolIds.length) {
-      config.logger.warn(
-        `[${PLUGIN_NAME}] ignoring symbol ids missing from ${clientSprite} in ${recordPath}`,
-      )
-    }
-
-    return { ...record, symbolIds }
-  }
-
-  function symbolIdFor(id: string, hash: string) {
+  function symbolIdFor(file: string, hash: string) {
     let replaced = new Set<string>()
 
     return options.symbolId.replace(/\[(?:name|hash)\]/g, (token) => {
       if (replaced.has(token)) return token
       replaced.add(token)
 
-      return token === "[name]" ? path.basename(id, ".svg") : hash
+      return token === "[name]" ? path.basename(file, ".svg") : hash
     })
   }
 
+  function installManifestReader() {
+    let holder = globalThis as typeof globalThis & {
+      [MANIFEST_KEY]?: Map<string, (ssr: boolean) => InlineSpriteManifest>
+    }
+
+    let registries = holder[MANIFEST_KEY] ?? new Map()
+    holder[MANIFEST_KEY] = registries
+    registries.set(config.root, (ssr: boolean) => devManifest(ssr))
+  }
+
+  function devManifest(ssr: boolean): InlineSpriteManifest {
+    let symbols = Object.fromEntries(getDevSymbols())
+    let imports = devImports.get(ssr ? "ssr" : "client") ?? new Map<string, string[]>()
+
+    return {
+      symbols,
+      moduleSymbols: Object.fromEntries(devModuleSymbols),
+      staticImports: Object.fromEntries(imports),
+    }
+  }
+
+  function publishMarkup(next: Map<string, string>) {
+    if (devMarkupReady && devServer) {
+      for (let [id, markup] of next) {
+        if (previousMarkup.has(id) && previousMarkup.get(id) !== markup) {
+          devServer.ws.send({
+            type: "custom",
+            event: "inline-svg-sprite:replace",
+            data: { id, markup },
+          })
+        }
+      }
+
+      for (let id of previousMarkup.keys()) {
+        if (!next.has(id)) {
+          devServer.ws.send({ type: "custom", event: "inline-svg-sprite:remove", data: { id } })
+        }
+      }
+    }
+
+    previousMarkup = new Map(next)
+    devMarkupReady = true
+  }
+
+  function getDevSymbols() {
+    if (devSymbols && !devSpriteDirty) return devSymbols
+
+    let entries = new Map<string, string>()
+
+    for (let icon of devIcons.values()) entries.set(icon.symbolId, icon.content)
+
+    let { svgAttrs, symbolAttrs, cleanDefs, cleanSymbols, copyAttrs, renameDefs, isolateLocalIds } =
+      svgstoreOptions
+
+    let optionsKey =
+      svgAttrs || symbolAttrs
+        ? undefined
+        : JSON.stringify([cleanDefs, cleanSymbols, copyAttrs, renameDefs, isolateLocalIds])
+
+    let unchanged =
+      devSymbols &&
+      optionsKey !== undefined &&
+      devOptionsKey === optionsKey &&
+      sameSources(devSymbolEntries, entries)
+
+    if (!unchanged) {
+      let body = entries.size === 0 ? "" : renderSprite(entries, svgstoreOptions, devRenderCache)
+      devSymbols = extractSymbols(body)
+      devSymbolEntries = entries
+      devOptionsKey = optionsKey
+      publishMarkup(devSymbols)
+    }
+
+    devSpriteDirty = false
+
+    return devSymbols ?? new Map()
+  }
+
+  function dropDevIcon(file: string) {
+    let key = normalizePath(path.resolve(file))
+    pendingDevReads.delete(key)
+    let icon = devIcons.get(key)
+
+    if (!icon) return
+    devIcons.delete(key)
+
+    for (let [moduleId, symbolId] of devModuleSymbols) {
+      if (symbolId === icon.symbolId) devModuleSymbols.delete(moduleId)
+    }
+
+    devSpriteDirty = true
+    getDevSymbols()
+  }
+
   async function readDevIcon(id: string) {
-    let file = normalizePath(path.resolve(id))
+    let file = normalizePath(path.resolve(cleanModuleId(id)))
     let pending = pendingDevReads.get(file) ?? { active: 0, started: 0, published: 0 }
     pendingDevReads.set(file, pending)
     let read = ++pending.started
     pending.active++
 
     try {
-      let content = await fileOps.readFile(id, "utf-8")
-      let relativePath = relativePosixPath(config.root, id)
+      let content = await fileOps.readFile(file, "utf-8")
+      let relativePath = relativePosixPath(config.root, cleanModuleId(id))
       let symbolId = devIdsByPath.get(relativePath)
 
       if (symbolId === undefined) {
-        let digest = symbolDigest(relativePath)
-        let prefix = digest.slice(0, MIN_HASH_PREFIX_LENGTH)
-        let others = devDigestsByPrefix.get(prefix) ?? []
-        symbolId = symbolIdFor(id, uniqueHashPrefix(digest, others))
-        others.push(digest)
-        devDigestsByPrefix.set(prefix, others)
+        symbolId = symbolIdFor(cleanModuleId(id), symbolDigest(relativePath).slice(0, HASH_LENGTH))
         devIdsByPath.set(relativePath, symbolId)
       }
 
       if (pendingDevReads.get(file) === pending && read > pending.published) {
         pending.published = read
-        // Move this file to the end so the last transform wins when IDs collide.
         devIcons.delete(file)
-        devIcons.set(file, { symbolId, content })
+        devIcons.set(file, { symbolId, content, relativePath })
         devSpriteDirty = true
       }
 
@@ -367,62 +339,42 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
     }
   }
 
-  function getDevSprite() {
-    if (devSprite && !devSpriteDirty) return devSprite
+  async function rememberStaticImports(
+    resolve: (
+      specifier: string,
+      importer: string,
+    ) => Promise<{ id: string; external?: boolean | "absolute" } | null | undefined>,
+    environment: EnvironmentName,
+    code: string,
+    id: string,
+  ) {
+    await init
+    let key = moduleKey(config.root, id)
+    let specifiers: string[] = []
 
-    let entries = new Map<string, string>()
+    try {
+      let [imports] = parse(code)
 
-    for (let icon of devIcons.values()) entries.set(icon.symbolId, icon.content)
-    let { svgAttrs, symbolAttrs, cleanDefs, cleanSymbols, copyAttrs, renameDefs } = svgstoreOptions
-
-    let optionsKey =
-      svgAttrs || symbolAttrs
-        ? undefined
-        : JSON.stringify([cleanDefs, cleanSymbols, copyAttrs, renameDefs])
-
-    if (
-      !devSprite ||
-      optionsKey === undefined ||
-      devSprite.optionsKey !== optionsKey ||
-      !sameSources(devSprite.entries, entries)
-    ) {
-      let body = renderSprite(entries, svgstoreOptions, devRenderCache)
-      devSprite = {
-        body,
-        etag: `"${createHash("sha256").update(body).digest("hex")}"`,
-        entries,
-        optionsKey,
+      for (let item of imports) {
+        if (!item.n || item.d > -1) continue
+        specifiers.push(item.n)
       }
+    } catch {
+      devImports.get(environment)?.set(key, [])
+
+      return
     }
 
-    devSpriteDirty = false
+    let resolvedKeys: string[] = []
 
-    return devSprite
-  }
+    for (let specifier of specifiers) {
+      let resolved = await resolve(specifier, id)
 
-  function createSpriteUrlRewriter(
-    knownIds: Set<string>,
-    resolveFileName: (symbolId: string | undefined) => string,
-    relative: boolean,
-  ) {
-    let placeholder = getSpriteUrlPlaceholder()
-    let base = config.base === "./" ? "/" : config.base
+      if (!resolved || resolved.external === true) continue
+      resolvedKeys.push(moduleKey(config.root, resolved.id))
+    }
 
-    let knownIdLengths = Array.from(new Set(Array.from(knownIds, (id) => id.length))).sort(
-      (a, b) => b - a,
-    )
-
-    return (content: string, chunkFileName: string) =>
-      content.replaceAll(placeholder, (url: string, index: number) => {
-        let symbolId = readSymbolId(content, index + url.length, knownIds, knownIdLengths)
-        let fileName = resolveFileName(symbolId)
-
-        let spriteUrl = relative
-          ? path.posix.relative(path.posix.dirname(chunkFileName), fileName)
-          : spriteAssetUrl(base, fileName)
-
-        return escapeStringContent(spriteUrl)
-      })
+    devImports.get(environment)?.set(key, resolvedKeys)
   }
 
   return [
@@ -431,168 +383,115 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
       sharedDuringBuild: true,
 
       resolveId(id) {
-        if (id === virtualModuleId) {
-          return resolvedVirtualModuleId
+        if (id === RUNTIME_ID) return RESOLVED_RUNTIME
+
+        if (id === SSR_ID) return RESOLVED_SSR
+      },
+
+      load(id) {
+        if (id === RESOLVED_RUNTIME) return runtimeSource
+
+        if (id === RESOLVED_SSR) return ssrModule(config.root, config.command === "build")
+      },
+
+      configResolved(resolved) {
+        config = resolved
+
+        if (config.command !== "build") installManifestReader()
+      },
+
+      configureServer(server) {
+        devServer = server
+        installManifestReader()
+        let watchCwd = server.config.server.watch?.cwd ?? process.cwd()
+
+        server.watcher.on("unlink", (file) => {
+          dropDevIcon(normalizePath(path.resolve(watchCwd, file)))
+        })
+      },
+
+      async hotUpdate({ file }) {
+        if (!isSvgModule(file)) return
+
+        let exists = await fsp
+          .stat(file)
+          .then((stat) => stat.isFile())
+          .catch(() => false)
+
+        if (!exists) {
+          dropDevIcon(file)
+
+          return []
         }
       },
 
-      async load(id) {
-        if (id === resolvedVirtualModuleId) {
-          let spritePath = JSON.stringify(getSpriteUrlPlaceholder())
-
-          if (usesRelativeSpriteUrl(this.environment)) {
-            // Keep the path in a variable so Vite leaves it for our chunk-relative rewrite.
-            return js`const spritePath = ${spritePath}; export default new URL(spritePath, import.meta.url).href;`
+      async transform(code, id) {
+        if (!isSvgModule(id)) {
+          if (config.command !== "build") {
+            await rememberStaticImports(
+              (specifier, importer) => this.resolve(specifier, importer),
+              environmentName(this.environment),
+              code,
+              id,
+            )
           }
 
-          return js`export default ${spritePath}`
-        }
-      },
-
-      configResolved(resolvedConfig) {
-        config = resolvedConfig
-
-        if (config.command !== "build") return
-
-        let { createEnvironment } = resolvedConfig.build
-
-        if (createEnvironment) {
-          // Vite creates all the environments in an app builder before building
-          // any of them. The standalone build API creates just one, even when its
-          // config declares builder options and other environments.
-          let { inlineConfig } = resolvedConfig
-          resolvedConfig.build.createEnvironment = async (name, environmentConfig) => {
-            let session = initializingBuilds.get(inlineConfig)
-
-            if (!session || session.environments.has(name)) {
-              session = {
-                inlineConfig,
-                environments: new Set(),
-                hasClient: false,
-                serverSprites: new Map(),
-              }
-              initializingBuilds.set(inlineConfig, session)
-            }
-
-            session.environments.add(name)
-            let environment = await createEnvironment(name, environmentConfig)
-
-            if (name === "client" && environment.config.consumer === "client") {
-              session.hasClient = true
-            }
-
-            sessions.set(environment, session)
-
-            return environment
-          }
+          return
         }
 
-        let assetPlugin = config.plugins.find((plugin) => plugin.name === "vite:asset")
-        let hook = assetPlugin?.generateBundle
-
-        if (!assetPlugin || !hook) return
-
-        let assetHook = "handler" in hook ? hook : { handler: hook }
-        assetPlugin.generateBundle = {
-          ...assetHook,
-          handler(output, bundle, isWrite) {
-            let state = builds.get(output)
-
-            if (state?.kind === "server-standalone" || state?.kind === "server-extends-client") {
-              let spriteFileName = state.sprite.fileName
-              // Keep the sprite through Vite's SSR asset filtering so it can be served or
-              // copied to the client. The bundler already registered this file in renderStart.
-              bundle = new Proxy(bundle, {
-                deleteProperty(target, fileName) {
-                  return fileName === spriteFileName || Reflect.deleteProperty(target, fileName)
-                },
-              })
-            }
-
-            return assetHook.handler.call(this, output, bundle, isWrite)
-          },
-        }
-      },
-
-      async buildStart() {
-        if (config.command !== "build") return
-        let session = this.environment && sessions.get(this.environment)
-
-        if (session && initializingBuilds.get(session.inlineConfig) === session) {
-          initializingBuilds.delete(session.inlineConfig)
-        }
-
-        let { isServer, write } = getBuildTarget(this.environment)
-
-        if (session && this.environment.name === "client") session.clientOutDir = undefined
-
-        if (!isServer && write) {
-          await fsp.rm(getClientBuildRecordPath(), { force: true })
-        }
-
-        if (session && isServer) session.serverSprites.delete(this.environment.name)
-      },
-
-      async transform(_code, id) {
-        if (!svgRegex.test(id)) return
+        let kind = environmentName(this.environment)
+        devImports
+          .get(kind)
+          ?.set(moduleKey(config.root, id), [moduleKey(config.root, RESOLVED_RUNTIME)])
 
         if (config.command === "build") {
-          let content = await fileOps.readFile(id, "utf-8")
-          let relativePath = relativePosixPath(config.root, id)
+          let content = await fileOps.readFile(cleanModuleId(id), "utf-8")
+          let relativePath = relativePosixPath(config.root, cleanModuleId(id))
           let digest = symbolDigest(relativePath)
           let icon: SpriteIcon = { relativePath, digest, content }
-          let marker = JSON.stringify(`__VITE_SVG_SPRITE_${digest}__`)
 
-          let code = usesRelativeSpriteUrl(this.environment)
-            ? js`import spriteUrl from ${JSON.stringify(virtualModuleId)}; export default spriteUrl + ${marker};`
-            : js`export default ${marker};`
-
-          return { code, map: { mappings: "" }, meta: { [PLUGIN_NAME]: icon } }
+          return {
+            code: iconModule(idToken(digest), hrefToken(digest), markupToken(digest)),
+            map: { mappings: "" },
+            meta: { [PLUGIN_NAME]: icon },
+          }
         }
 
         let symbolId = await readDevIcon(id)
+        let fileId = cleanModuleId(id)
         let owner = devSymbolOwners.get(symbolId)
 
-        if (owner === undefined) devSymbolOwners.set(symbolId, id)
-        else if (owner !== id) this.warn(duplicateSymbolWarning(symbolId, id, owner))
-        let url = `${getSpriteUrlPlaceholder()}#${symbolId}`
+        if (owner === undefined) devSymbolOwners.set(symbolId, fileId)
+        else if (owner !== fileId) this.warn(duplicateSymbolWarning(symbolId, fileId, owner))
 
-        return { code: js`export default ${JSON.stringify(url)};`, map: { mappings: "" } }
+        devModuleSymbols.set(moduleKey(config.root, id), symbolId)
+        let markup = getDevSymbols().get(symbolId) ?? ""
+
+        return {
+          code: iconModule(symbolId, `#${symbolId}`, markup),
+          map: { mappings: "" },
+        }
       },
 
-      // Emit the sprite before rendering so its URL can participate in chunk hashes.
       async renderStart(output) {
-        let { isServer } = getBuildTarget(this.environment)
-        let collected: Array<SpriteIcon> = []
+        if (config.command !== "build") return
 
-        // Include imports used only to register icons, even if tree shaking removes their code.
+        let collected: SpriteIcon[] = []
+
         for (let moduleId of this.getModuleIds()) {
-          if (!svgRegex.test(moduleId)) continue
+          if (!isSvgModule(moduleId)) continue
           let icon: SpriteIcon | undefined = this.getModuleInfo(moduleId)?.meta[PLUGIN_NAME]
 
           if (icon) collected.push(icon)
         }
 
-        let session = this.environment && sessions.get(this.environment)
-        let serverFirst = isServer && session?.hasClient && !session.clientOutDir
-        let mayReuseClient = isServer && !serverFirst
-        let client = mayReuseClient ? await readClientBuildRecord() : null
-        let clientIds = new Set(client?.symbolIds)
-        let clientIdsByPath = new Map(Object.entries(client?.symbolIdsByPath ?? {}))
-        let clientOwners = new Map(Array.from(clientIdsByPath, ([file, id]) => [id, file]))
-        let digests = collected.map((icon) => icon.digest)
-        let prefixes = uniqueHashPrefixes(digests)
-        let spriteIcons = new Map<string, { relativePath: string; content: string }>()
+        let entries = new Map<string, string>()
+        let moduleSymbols: Record<string, string> = {}
+        let owners = new Map<string, string>()
 
-        let resolvedIcons = collected.map((icon, index) => {
-          let clientId = clientIdsByPath.get(icon.relativePath)
-
-          if (clientId !== undefined && clientIds.has(clientId)) {
-            return { digest: icon.digest, symbolId: clientId, inClient: true }
-          }
-
-          let symbolId = symbolIdFor(icon.relativePath, prefixes[index] ?? icon.digest)
-          let owner = spriteIcons.get(symbolId)?.relativePath ?? clientOwners.get(symbolId)
+        for (let icon of collected) {
+          let symbolId = symbolIdFor(icon.relativePath, icon.digest.slice(0, HASH_LENGTH))
+          let owner = owners.get(symbolId)
 
           if (owner !== undefined && owner !== icon.relativePath) {
             this.warn(
@@ -604,253 +503,68 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
             )
           }
 
-          spriteIcons.set(symbolId, icon)
+          owners.set(symbolId, icon.relativePath)
+          entries.set(symbolId, icon.content)
+          moduleSymbols[icon.relativePath] = symbolId
+        }
 
-          return { digest: icon.digest, symbolId, inClient: false }
+        let rendered = entries.size === 0 ? "" : renderSprite(entries, svgstoreOptions)
+        let markupById = extractSymbols(rendered)
+        let symbols: Record<string, string> = {}
+        let replacements = new Map<string, string>()
+
+        for (let [symbolId, markup] of markupById) symbols[symbolId] = markup
+
+        for (let icon of collected) {
+          let symbolId = moduleSymbols[icon.relativePath]
+
+          if (!symbolId) continue
+          replacements.set(idToken(icon.digest), symbolId)
+          replacements.set(hrefToken(icon.digest), `#${symbolId}`)
+          replacements.set(markupToken(icon.digest), markupById.get(symbolId) ?? "")
+        }
+
+        let staticImports: Record<string, string[]> = {}
+
+        for (let moduleId of this.getModuleIds()) {
+          let info = this.getModuleInfo(moduleId)
+
+          if (!info || info.code === null) continue
+          let key = moduleKey(config.root, moduleId)
+          staticImports[key] = info.importedIds
+            .filter((imported) => {
+              let importedInfo = this.getModuleInfo(imported)
+
+              return importedInfo != null && importedInfo.code !== null
+            })
+            .map((imported) => moduleKey(config.root, imported))
+        }
+
+        builds.set(output, {
+          replacements,
+          manifest: { symbols, moduleSymbols, staticImports },
         })
-
-        let covered = new Set(Array.from(clientIds).filter((id) => !spriteIcons.has(id)))
-        let entries = Array.from(spriteIcons, ([id, icon]): [string, string] => [id, icon.content])
-        let plan = planSprite(isServer, entries, client)
-        let knownIds = new Set(spriteIcons.keys())
-
-        if (plan.kind === "server-reuses-client" || plan.kind === "server-extends-client") {
-          for (let symbolId of plan.client.symbolIds) knownIds.add(symbolId)
-        }
-
-        let relative = usesRelativeSpriteUrl(this.environment)
-        let state: BuildState
-
-        if (plan.kind === "server-reuses-client") {
-          state = {
-            kind: "server-reuses-client",
-            client: plan.client,
-            rewrite: createSpriteUrlRewriter(knownIds, () => plan.client.spriteFileName, relative),
-          }
-        } else {
-          let source = renderSprite(plan.icons, svgstoreOptions)
-          let explicitFileName: string | undefined
-
-          let assetFileName = v.string()
-
-          if (
-            serverFirst &&
-            (!v.is(assetFileName, output.assetFileNames) ||
-              !/\[hash(?::\d+)?\]/.test(output.assetFileNames))
-          ) {
-            // A fixed asset filename can refer to different sprites in each
-            // bundle. Give the server sprite its own content-addressed path.
-            let { name, ext } = path.posix.parse(options.spriteOutputName)
-            let hash = createHash("sha256").update(source).digest("hex")
-            explicitFileName = path.posix.join(
-              this.environment.config.build.assetsDir,
-              "svg-sprite-ssr",
-              `${name}-${hash}${ext}`,
-            )
-          }
-
-          let referenceId = this.emitFile({
-            type: "asset",
-            source,
-            name: options.spriteOutputName,
-            fileName: explicitFileName,
-          })
-
-          let fileName = this.getFileName(referenceId)
-          let sprite = { fileName }
-
-          if (plan.kind === "server-extends-client") {
-            state = {
-              kind: "server-extends-client",
-              client: plan.client,
-              sprite,
-              rewrite: createSpriteUrlRewriter(
-                knownIds,
-                (symbolId) =>
-                  symbolId === undefined || covered.has(symbolId)
-                    ? plan.client.spriteFileName
-                    : fileName,
-                relative,
-              ),
-            }
-          } else if (plan.kind === "client") {
-            state = {
-              kind: "client",
-              sprite,
-              symbolIdsByPath: new Map(
-                Array.from(spriteIcons, ([id, icon]) => [icon.relativePath, id]),
-              ),
-              rewrite: createSpriteUrlRewriter(knownIds, () => fileName, relative),
-            }
-          } else {
-            state = {
-              kind: "server-standalone",
-              sprite,
-              publish: serverFirst ? source : undefined,
-              rewrite: createSpriteUrlRewriter(knownIds, () => fileName, relative),
-            }
-          }
-        }
-
-        let base = config.base === "./" ? "/" : config.base
-
-        let defaultFileName =
-          "sprite" in state ? state.sprite.fileName : state.client.spriteFileName
-
-        let iconUrls = new Map<string, string>()
-
-        for (let { digest, symbolId, inClient } of resolvedIcons) {
-          let fragment = `#${symbolId}`
-          let fileName = inClient && client ? client.spriteFileName : defaultFileName
-          let url = relative ? fragment : spriteAssetUrl(base, fileName) + fragment
-          iconUrls.set(digest, escapeStringContent(url))
-        }
-
-        let rewriteSpriteUrl = state.rewrite
-        state.rewrite = (content, chunkFileName) =>
-          rewriteSpriteUrl(content, chunkFileName).replace(
-            iconUrlPlaceholder,
-            (marker: string, digest: string) => iconUrls.get(digest) ?? marker,
-          )
-
-        builds.set(output, state)
       },
 
-      renderChunk(code, chunk, output) {
+      renderChunk(code, _chunk, output) {
         let state = builds.get(output)
 
-        if (!state) this.error("missing sprite state for this output")
-        let content = state.rewrite(code, chunk.fileName)
+        if (!state) return
 
-        if (content !== code) return { code: content, map: null }
-      },
+        let next = code
 
-      async writeBundle(output) {
-        let { outDir } = getBuildTarget(this.environment)
-        let session = this.environment && sessions.get(this.environment)
-        let build = builds.get(output)
-
-        if (!build) {
-          this.warn(`no sprite found for ${outDir}, skipping`)
-
-          return
+        for (let [token, value] of state.replacements) {
+          if (!next.includes(token)) continue
+          let escaped = escapeStringContent(value)
+          next = next.replaceAll(token, () => escaped)
         }
 
-        builds.delete(output)
-
-        if (build.kind === "client") {
-          let record: ClientBuildRecord = {
-            root: config.root,
-            outDir,
-            spriteFileName: build.sprite.fileName,
-            symbolIds: Array.from(new Set(build.symbolIdsByPath.values())),
-            symbolIdsByPath: Object.fromEntries(build.symbolIdsByPath),
-          }
-
-          await outputFile(getClientBuildRecordPath(), `${JSON.stringify(record)}\n`)
-
-          if (session && this.environment.name === "client") {
-            session.clientOutDir = outDir
-
-            // Vite may have emptied the public directory while writing the client.
-            for (let sprites of session.serverSprites.values()) {
-              for (let [fileName, source] of sprites) {
-                await publishServerSprite(outDir, fileName, source)
-              }
-            }
-          }
-
-          return
+        if (next.includes(MANIFEST_TOKEN)) {
+          let manifest = JSON.stringify(state.manifest)
+          next = next.replaceAll(MANIFEST_TOKEN, () => manifest)
         }
 
-        if (build.kind === "server-standalone" && build.publish !== undefined && session) {
-          let sprites = session.serverSprites.get(this.environment.name)
-
-          if (!sprites) {
-            sprites = new Map()
-            session.serverSprites.set(this.environment.name, sprites)
-          }
-
-          let { fileName } = build.sprite
-          sprites.set(fileName, build.publish)
-
-          if (session.clientOutDir) {
-            await publishServerSprite(session.clientOutDir, fileName, build.publish)
-          }
-
-          return
-        }
-
-        // The server-only sprite has to be served by the client build. Its
-        // name is content hashed, so another server build that already copied
-        // these bytes can keep its file. A file at that path with different
-        // bytes is the old sprite reused under the same hash, and has to be
-        // replaced. Other client files are left alone.
-        if (build.kind === "server-extends-client") {
-          let source = path.join(outDir, build.sprite.fileName)
-          let target = path.join(build.client.outDir, build.sprite.fileName)
-          let buffer = await fsp.readFile(source)
-          let sourceBytes = new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength)
-          let existing = await fsp.readFile(target).catch(() => null)
-
-          if (!existing?.equals(sourceBytes)) {
-            let temp = `${target}.${randomUUID()}.tmp`
-
-            try {
-              await fsp.mkdir(path.dirname(temp), { recursive: true })
-              await fileOps.copyFile(source, temp)
-              await fileOps.rename(temp, target)
-              this.debug(`copied ${build.sprite.fileName} to the client build`)
-            } catch (error) {
-              // Windows can refuse to replace a file another build just put
-              // there. Keep it when it is the sprite we emitted.
-              let published = await fsp.readFile(target).catch(() => null)
-
-              if (!published?.equals(sourceBytes)) throw error
-            } finally {
-              await fsp.rm(temp, { force: true })
-            }
-          }
-        }
-      },
-    },
-    {
-      name: `${PLUGIN_NAME}:dev-server`,
-      sharedDuringBuild: true,
-      apply(config, env) {
-        return env.command === "serve"
-      },
-      configureServer(server) {
-        let watchCwd = server.config.server.watch?.cwd ?? process.cwd()
-        server.watcher.on("unlink", (file) => {
-          let key = normalizePath(path.resolve(watchCwd, file))
-          // Forget pending reads so completions from before unlink cannot publish.
-          pendingDevReads.delete(key)
-
-          if (devIcons.delete(key)) devSpriteDirty = true
-        })
-
-        server.middlewares.use((req, res, next) => {
-          let url = req.url?.split("?")[0]
-
-          if (url !== getSpriteUrlPlaceholder()) return next()
-
-          let sprite = getDevSprite()
-          res.setHeader("Content-Type", "image/svg+xml")
-          res.setHeader("ETag", sprite.etag)
-          let ifNoneMatch = [req.headers["if-none-match"]].flat().join(",").trim()
-
-          if (
-            ifNoneMatch === "*" ||
-            ifNoneMatch.split(",").some((part) => part.trim().replace(/^W\//, "") === sprite.etag)
-          ) {
-            res.statusCode = req.method === "GET" || req.method === "HEAD" ? 304 : 412
-
-            return res.end()
-          }
-
-          return res.end(sprite.body)
-        })
+        if (next !== code) return { code: next, map: null }
       },
     },
   ]

@@ -20,13 +20,11 @@ In builds, all strings with a given prefix form a contiguous interval in lexicog
 
 The inputs to a dev render are the current map of symbol IDs to winning source bytes and the options that affect assembly. Vite's last transform still decides the winning source when paths share a symbol ID. The assembler sorts distinct IDs, so changing the insertion order of an equivalent map has no effect. The option key includes the current cleanup, copied attribute, and ID-rewriting settings. Attribute maps can execute callbacks, so a render with either attribute map skips response reuse. Given equal source maps and equal option keys, the assembler produces the same body and ETag.
 
-## SSR reuse
+## Route sets
 
-`readClientBuildRecord` intersects the recorded IDs with the symbol IDs parsed from the sprite. A reused ID therefore existed in the file at the time of that read. This assumes the file is still served from that path and the recorded path-to-ID mapping is accurate.
+A route's symbols are the static import closure of the module ids passed to `renderInlineSprite`. A dynamic import is absent from that closure and appears when its own module id is requested. Shared static imports contribute one symbol id. The same id is emitted once in the hidden sprite.
 
-A client build creates the path-to-ID map from a map keyed by symbol ID. Each symbol ID appears at most once, and overwriting by path cannot duplicate any value. The record validator now checks that invariant too.
-
-A Vite fixture reproduced the earlier failure. It kept only `icon-shared` in the sprite and mapped both `kept.svg` and `shared.svg` to that ID. The server pointed both imports at `icon-shared` without a warning. A property now generates aliasing paths and checks that the server warns and emits its own icon. The validator still trusts which path owns an existing ID. A bijective mapping that swaps IDs can pass the check.
+Client insertion skips a symbol id that is already a descendant of `#inline-svg-sprite`. Replacement and removal address that id directly. `display: none` is not used on the sprite.
 
 ## Historical coverage
 
@@ -44,7 +42,7 @@ Run the regression properties with `pnpm test`. The proofs above cover the dev p
 
 ## Performance baseline
 
-`node tests/bench-sprite.mjs 6000 [baseline-index.ts]` times first transforms of prewritten SVG files through Vite dev. The optional baseline must have its original sibling sources and workspace dependencies available. The benchmark checks every returned symbol URL and excludes fixture creation, server startup, sprite rendering, and teardown.
+`node tests/bench-sprite.mjs 6000 [baseline-index.ts]` times first transforms of prewritten SVG files through Vite dev. The optional baseline must export `inlineSvgSprite`. The benchmark checks every returned `#` symbol id.
 
 With 6,000 transforms per run, the old median was 3,587 ms (3,295–3,988 ms) and the bucketed median was 3,006 ms (2,881–3,322 ms), across five paired runs on Node 24.21.0. A separate baseline CPU profile sampled the per-icon digest scan alongside Vite hooks and filesystem work. At 1,000 transforms the measured ranges overlap substantially.
 

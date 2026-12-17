@@ -207,7 +207,7 @@ test("publishable packages stay ESM-only with current Node and Vite minimums", a
       assert.deepEqual(cjsTargets, [], `${name} ${field} must not expose .cjs or .cts files`)
     }
 
-    if (name === "@mcansh/vite-plugin-svg-sprite") {
+    if (name === "@mcansh/vite-plugin-inline-svg-sprite") {
       assert.equal(
         manifest.peerDependencies?.vite,
         "^7.0.0-0 || ^8.0.0-0",

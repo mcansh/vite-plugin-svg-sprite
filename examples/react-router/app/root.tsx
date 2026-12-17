@@ -1,12 +1,11 @@
 import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router"
-import spriteUrl from "virtual:@mcansh/vite-plugin-svg-sprite"
+import { renderInlineSprite } from "virtual:@mcansh/vite-plugin-inline-svg-sprite/ssr"
 
 import type { Route } from "./+types/root"
 
 import "./app.css"
 
 export const links: Route.LinksFunction = () => [
-  { rel: "preload", as: "image", href: spriteUrl, type: "image/svg+xml" },
   { rel: "preconnect", href: "https://fonts.googleapis.com" },
   {
     rel: "preconnect",
@@ -20,6 +19,8 @@ export const links: Route.LinksFunction = () => [
 ]
 
 export function Layout({ children }: { children: React.ReactNode }) {
+  let sprite = renderInlineSprite(["app/routes/home.tsx"])
+
   return (
     <html lang="en">
       <head>
@@ -29,6 +30,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Links />
       </head>
       <body>
+        <div dangerouslySetInnerHTML={{ __html: sprite }} suppressHydrationWarning />
         {children}
         <ScrollRestoration />
         <Scripts />

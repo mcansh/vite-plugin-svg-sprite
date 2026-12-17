@@ -1,11 +1,14 @@
 import type { Handle, RemixNode } from "remix/component"
+import { unsafeHTML } from "remix/component"
 import { ImportMap } from "remix/component/server"
+import { renderInlineSprite } from "virtual:@mcansh/vite-plugin-inline-svg-sprite/ssr"
 
 import { scriptEntry, stylesheetHref } from "#app/assets.ts"
 
 export function Document(handle: Handle<{ children?: RemixNode }>) {
   return () => {
     let { children } = handle.props
+    let sprite = renderInlineSprite(["app/actions/home-page.tsx"])
 
     return (
       <html lang="en">
@@ -25,6 +28,7 @@ export function Document(handle: Handle<{ children?: RemixNode }>) {
           ))}
         </head>
         <body>
+          <div innerHTML={unsafeHTML(sprite)} />
           {children}
           <script type="module" src={scriptEntry.href} />
         </body>

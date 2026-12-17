@@ -1,4 +1,4 @@
-import { svgSprite } from "@mcansh/vite-plugin-svg-sprite"
+import { inlineSvgSprite } from "@mcansh/vite-plugin-inline-svg-sprite"
 import { reactRouter } from "@react-router/dev/vite"
 import tailwindcss from "@tailwindcss/vite"
 import { defineConfig, searchForWorkspaceRoot } from "vite"
@@ -12,7 +12,7 @@ export default defineConfig({
   resolve: {
     tsconfigPaths: true,
   },
-  plugins: [tailwindcss(), reactRouter(), svgSprite(), inspect()],
+  plugins: [tailwindcss(), reactRouter(), inlineSvgSprite(), inspect()],
   server: {
     fs: {
       allow: [searchForWorkspaceRoot(process.cwd()), "node_modules"],

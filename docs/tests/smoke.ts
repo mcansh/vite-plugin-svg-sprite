@@ -20,7 +20,7 @@ test("the built Worker serves the site and its agent documentation", async (t) =
 
   let index = await fetchText("/llms.txt", /^text\/plain\b/)
   let full = await fetchText("/llms-full.txt", /^text\/plain\b/)
-  assert.match(index, /^# @mcansh\/vite-plugin-svg-sprite\n\n> /)
+  assert.match(index, /^# @mcansh\/vite-plugin-inline-svg-sprite\n\n> /)
   assert.match(await fetchText("/styles.css", /^text\/css\b/), /\.layout/)
 
   for (let [page, markdown, file, heading] of [
@@ -29,7 +29,7 @@ test("the built Worker serves the site and its agent documentation", async (t) =
       "/reference",
       "/reference.md",
       "../../packages/vite-plugin-svg-sprite/README.md",
-      "@mcansh/vite-plugin-svg-sprite",
+      "@mcansh/vite-plugin-inline-svg-sprite",
     ],
     [
       "/assembler",
