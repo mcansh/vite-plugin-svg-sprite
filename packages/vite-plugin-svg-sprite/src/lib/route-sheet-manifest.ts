@@ -54,6 +54,7 @@ function isIconBranch(
 
 function branchScope(
   moduleId: string,
+  root: string,
   parents: ReadonlyMap<string, readonly string[]>,
   imports: ReadonlyMap<string, readonly string[]>,
   reaches: (moduleId: string) => boolean,
@@ -69,7 +70,7 @@ function branchScope(
 
     let parent = owners[0]
 
-    if (!parent || isTopmostIconBranch(parent, parents, imports, reaches)) return current
+    if (!parent || splitsBelowRoot(parent, root, parents, imports, reaches)) return current
 
     current = parent
   }
@@ -77,8 +78,9 @@ function branchScope(
   return current
 }
 
-function isTopmostIconBranch(
+function splitsBelowRoot(
   moduleId: string,
+  root: string,
   parents: ReadonlyMap<string, readonly string[]>,
   imports: ReadonlyMap<string, readonly string[]>,
   reaches: (moduleId: string) => boolean,
@@ -95,7 +97,7 @@ function isTopmostIconBranch(
 
     seen.add(current)
 
-    if (isIconBranch(current, imports, reaches)) return false
+    if (current !== root && isIconBranch(current, imports, reaches)) return false
 
     stack.push(...(parents.get(current) ?? []))
   }
@@ -136,8 +138,10 @@ export function sheetsFromGraph(
   )
 
   if (graphRoots.length === 1) {
+    let root = graphRoots[0] ?? ""
+
     for (let moduleId of modules) {
-      scopeByModule.set(moduleId, branchScope(moduleId, parents, imports, reachesIcon))
+      scopeByModule.set(moduleId, branchScope(moduleId, root, parents, imports, reachesIcon))
     }
   } else {
     for (let moduleId of modules) {

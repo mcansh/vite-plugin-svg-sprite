@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url"
 import type { SpriteOptions } from "@mcansh/svg-sprite-assembler"
 import { renderSprite, SpriteRenderCache } from "@mcansh/svg-sprite-assembler"
 import { init, parse } from "es-module-lexer"
-import type { Plugin, ResolvedConfig } from "vite"
+import type { Plugin, ResolvedConfig, ViteDevServer } from "vite"
 import { normalizePath } from "vite"
 
 import { fileOps } from "./file-ops.ts"
@@ -21,6 +21,8 @@ import { duplicateSymbolWarning, escapeStringContent, fillSymbolId } from "./sym
 const PLUGIN_NAME = "@mcansh/vite-plugin-route-sheet"
 const ROUTE_SHEET_ID = "virtual:@mcansh/vite-plugin-svg-sprite/route-sheet"
 const RESOLVED_ROUTE_SHEET = `\0${ROUTE_SHEET_ID}`
+const ROUTE_SHEET_MANIFEST_ID = "virtual:@mcansh/vite-plugin-svg-sprite/route-sheet-manifest"
+const RESOLVED_ROUTE_SHEET_MANIFEST = `\0${ROUTE_SHEET_MANIFEST_ID}`
 const ICON_PREFIX = "\0virtual:@mcansh/vite-plugin-svg-sprite/route-icon/"
 const iconQueries = new Map<string, IconQuery>()
 const MANIFEST_KEY = "__viteRouteSheetManifests"
@@ -54,6 +56,7 @@ type BuildOutput = {
   idTokens: Map<string, string>
   fileNames: string[]
   manifest: RouteSheetManifest
+  relative: boolean
 }
 
 export type RouteSheetSpriteOptions = Partial<{
@@ -142,7 +145,23 @@ function siblingSpecifier(name: string) {
   return fileURLToPath(new URL(`./${name}.js`, import.meta.url))
 }
 
-function routeSheetModule(root: string, bake: boolean, manifest?: RouteSheetManifest) {
+function routeSheetModule(
+  root: string,
+  bake: boolean,
+  manifest?: RouteSheetManifest,
+  relative = false,
+  live = false,
+) {
+  if (live) {
+    return [
+      `import { routeSpriteUrlForManifest } from ${JSON.stringify(siblingSpecifier("route-sheet-manifest"))};`,
+      `import { routeSheetManifest } from ${JSON.stringify(ROUTE_SHEET_MANIFEST_ID)};`,
+      "export function routeSpriteUrl(moduleIds) {",
+      "  return routeSpriteUrlForManifest(routeSheetManifest, moduleIds || []);",
+      "}",
+    ].join("\n")
+  }
+
   let read = bake
     ? "  return baked;"
     : [
@@ -156,6 +175,10 @@ function routeSheetModule(root: string, bake: boolean, manifest?: RouteSheetMani
   if (bake && manifest) baked = `const baked = ${JSON.stringify(manifest)};`
   else if (bake) baked = `const baked = ${MANIFEST_TOKEN};`
 
+  let resolved = relative
+    ? '  let url = routeSpriteUrlForManifest(currentManifest(), moduleIds || []);\n  return url ? new URL(url, import.meta.url).href : "";'
+    : "  return routeSpriteUrlForManifest(currentManifest(), moduleIds || []);"
+
   return [
     `import { routeSpriteUrlForManifest } from ${JSON.stringify(siblingSpecifier("route-sheet-manifest"))};`,
     baked,
@@ -164,7 +187,7 @@ function routeSheetModule(root: string, bake: boolean, manifest?: RouteSheetMani
     read,
     "}",
     "export function routeSpriteUrl(moduleIds) {",
-    "  return routeSpriteUrlForManifest(currentManifest(), moduleIds || []);",
+    resolved,
     "}",
   ].join("\n")
 }
@@ -305,6 +328,15 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
   let builds = new WeakMap<object, BuildOutput>()
   let patchedAssetPlugins = new WeakSet<object>()
 
+  let devServer: ViteDevServer | undefined
+
+  function refreshClientManifest() {
+    let graph = devServer?.environments.client?.moduleGraph
+    let mod = graph?.getModuleById(RESOLVED_ROUTE_SHEET_MANIFEST)
+
+    if (graph && mod) graph.invalidateModule(mod)
+  }
+
   function symbolIdFor(relativePath: string) {
     return fillSymbolId(
       options.symbolId,
@@ -371,6 +403,7 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
 
     icons.add(icon)
     registerScope(scope)
+    refreshClientManifest()
   }
 
   async function iconIsDynamic(
@@ -497,6 +530,8 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
       async resolveId(id, importer) {
         if (id === ROUTE_SHEET_ID) return RESOLVED_ROUTE_SHEET
 
+        if (id === ROUTE_SHEET_MANIFEST_ID) return RESOLVED_ROUTE_SHEET_MANIFEST
+
         let svgPath = svgImportPath(id)
 
         if (!svgPath || !canWrap(importer)) return
@@ -518,11 +553,22 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
       },
 
       async load(id) {
+        if (id === RESOLVED_ROUTE_SHEET_MANIFEST) {
+          return [
+            `export let routeSheetManifest = ${JSON.stringify({ moduleUrls: devModuleUrls() })};`,
+            "if (import.meta.hot) import.meta.hot.accept();",
+          ].join("\n")
+        }
+
         if (id === RESOLVED_ROUTE_SHEET) {
-          if (config.command === "build") return routeSheetModule(config.root, true)
+          if (config.command === "build") {
+            let relative = config.base === "./" && this.environment.config.consumer !== "server"
+
+            return routeSheetModule(config.root, true, undefined, relative)
+          }
 
           if (this.environment.config.consumer === "client")
-            return routeSheetModule(config.root, true, { moduleUrls: devModuleUrls() })
+            return routeSheetModule(config.root, false, undefined, false, true)
 
           return routeSheetModule(config.root, false)
         }
@@ -532,7 +578,13 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
         if (!query) return
 
         if (config.command === "build") {
-          return iconModule(query.file, `${JSON.stringify(`${urlToken(id)}#`)} + symbolId`, false)
+          let relative = config.base === "./" && this.environment.config.consumer !== "server"
+
+          let href = relative
+            ? `new URL(${JSON.stringify(urlToken(id))}, import.meta.url).href + "#" + symbolId`
+            : `${JSON.stringify(`${urlToken(id)}#`)} + symbolId`
+
+          return iconModule(query.file, href, false)
         }
 
         let dynamic = await iconIsDynamic(query.scope, query.file, (specifier, importer) =>
@@ -605,6 +657,7 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
       },
 
       configureServer(server) {
+        devServer = server
         installManifestReader()
         let watchCwd = server.config.server.watch?.cwd ?? process.cwd()
 
@@ -732,7 +785,7 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
           for (let imported of info.dynamicallyImportedIds ?? []) {
             let parsed = parseIconId(imported)
 
-            if (!parsed) continue
+            if (!parsed || urlOwnerByVirtualId.has(imported)) continue
             dynamicIcons.push(parsed.icon)
             urlOwnerByVirtualId.set(imported, dynamicScope(key))
           }
@@ -854,6 +907,7 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
           idTokens,
           fileNames,
           manifest: { moduleUrls },
+          relative: config.base === "./" && this.environment.config.consumer !== "server",
         })
       },
 
@@ -873,21 +927,47 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
 
         for (let [token, value] of state.urlTokens) {
           if (!next.includes(token)) continue
-          let escaped = escapeStringContent(value)
+
+          let fileName = value.startsWith("/") ? value.slice(1) : value
+
+          let rendered =
+            state.relative && fileName
+              ? path.posix.relative(path.posix.dirname(chunk.fileName), fileName)
+              : value
+
+          let escaped = escapeStringContent(rendered)
 
           next = next.replaceAll(token, () => escaped)
         }
 
         if (next.includes(MANIFEST_TOKEN)) {
-          let manifest = `JSON.parse(${JSON.stringify(JSON.stringify(state.manifest))})`
+          let manifest = state.manifest
 
-          next = next.replaceAll(MANIFEST_TOKEN, () => manifest)
+          if (state.relative) {
+            let moduleUrls: Record<string, string> = {}
+
+            for (let [moduleId, url] of Object.entries(state.manifest.moduleUrls)) {
+              let fileName = url.startsWith("/") ? url.slice(1) : url
+
+              moduleUrls[moduleId] = fileName
+                ? path.posix.relative(path.posix.dirname(chunk.fileName), fileName)
+                : ""
+            }
+
+            manifest = { moduleUrls }
+          }
+
+          let baked = `JSON.parse(${JSON.stringify(JSON.stringify(manifest))})`
+
+          next = next.replaceAll(MANIFEST_TOKEN, () => baked)
         }
 
         let referenced: string[] = []
 
         for (let fileName of state.fileNames) {
-          if (next.includes(fileName)) referenced.push(fileName)
+          let baseName = path.posix.basename(fileName)
+
+          if (next.includes(fileName) || next.includes(baseName)) referenced.push(fileName)
         }
 
         if (referenced.length > 0) rememberChunkAssets(chunk, referenced)
@@ -915,6 +995,8 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
       },
 
       closeBundle() {
+        if (config.command !== "build" || !config.build.write) return
+
         let root = this.environment.config.root
         let cacheDir = config.cacheDir
         let outDir = this.environment.config.build.outDir
@@ -1010,6 +1092,7 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
           }
         } catch {
           devImports.set(key, [])
+          refreshClientManifest()
 
           return
         }
@@ -1026,6 +1109,7 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
         }
 
         devImports.set(key, children)
+        refreshClientManifest()
       },
     },
   ]

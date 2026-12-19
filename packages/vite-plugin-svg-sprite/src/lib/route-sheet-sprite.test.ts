@@ -104,26 +104,41 @@ async function loadClientRouteSheet(server: {
   transformRequest: (url: string) => Promise<{ code: string } | null>
 }) {
   let helper = await server.transformRequest("virtual:@mcansh/vite-plugin-svg-sprite/route-sheet")
-  let manifestSpecifier = helper?.code.match(/from "([^"]+)"/)?.[1]
+  let specifiers = [...(helper?.code.matchAll(/from "([^"]+)"/g) ?? [])].map((match) => match[1])
 
   assert.ok(helper?.code)
-  assert.ok(manifestSpecifier)
-
-  let manifest = await server.transformRequest(manifestSpecifier)
-
-  assert.ok(manifest?.code)
+  assert.equal(specifiers.length, 2)
 
   let dir = await fsp.mkdtemp(path.join(os.tmpdir(), "route-sheet-helper-"))
 
   try {
-    let manifestFile = path.join(dir, "manifest.mjs")
     let helperFile = path.join(dir, "helper.mjs")
+    let helperCode = helper.code
 
-    await fsp.writeFile(manifestFile, manifest.code)
-    await fsp.writeFile(
-      helperFile,
-      helper.code.replace(manifestSpecifier, pathToFileURL(manifestFile).href),
-    )
+    for (let [index, specifier] of specifiers.entries()) {
+      assert.ok(specifier)
+
+      let request =
+        specifier.includes("route-sheet-manifest") && specifier.includes("virtual:")
+          ? "virtual:@mcansh/vite-plugin-svg-sprite/route-sheet-manifest"
+          : specifier
+
+      let transformed = await server.transformRequest(request)
+
+      assert.ok(transformed?.code)
+
+      let file = path.join(dir, `dep-${index}.mjs`)
+
+      let code = transformed.code
+        .replace(/import\s*\{[^}]*\}\s*from\s*["']\/@vite\/client["'];?/g, "")
+        .replace(/import\.meta\.hot\s*=\s*[^;]+;/g, "")
+        .replace(/if\s*\(import\.meta\.hot\)\s*import\.meta\.hot\.accept\(\);?/g, "")
+
+      await fsp.writeFile(file, code)
+      helperCode = helperCode.replace(specifier, pathToFileURL(file).href)
+    }
+
+    await fsp.writeFile(helperFile, helperCode)
 
     let loaded = await import(pathToFileURL(helperFile).href)
 
@@ -1496,9 +1511,20 @@ test("a client build keeps a relative base on the emitted sheet URL", async (t) 
   })
 
   let files = await readOutput(root, "dist-client-relative")
-  let entry = [...files.entries()].find(([name]) => name.endsWith(".js"))?.[1] ?? ""
+  let entryName = [...files.keys()].find((name) => name.endsWith(".js"))
+  let entry = entryName ? (files.get(entryName) ?? "") : ""
+  let sheet = [...files.keys()].find((name) => name.includes("route-sprite-"))
 
-  assert.match(entry, /route-sprite-[a-f0-9]{16}\.svg#icon-icon/)
+  assert.ok(entryName)
+  assert.ok(sheet)
+  assert.doesNotMatch(entry, /["']\/assets\/route-sprite-/)
+  assert.match(entry, /new URL\(/)
+
+  let pageUrl = pathToFileURL(path.join(root, "dist-client-relative", "index.html"))
+  let moduleUrl = new URL(entryName, pageUrl)
+  let resolved = new URL(path.posix.basename(sheet), moduleUrl)
+
+  assert.equal(resolved.pathname.endsWith(`/${sheet}`), true)
 })
 
 test("a relative base and a relative outDir still emit a hashed sheet", async (t) => {
@@ -2148,4 +2174,199 @@ test("route-sheet renderStart falls back when the environment is missing", async
       rollupOptions: { input: path.join(root, "entry.js") },
     },
   })
+})
+
+test("a write false build leaves route sheets off disk", async (t) => {
+  let { root } = await createFixture(t, {
+    "icon.svg": icons["a.svg"],
+    "entry.js": 'import href from "./icon.svg"; export { href }',
+  })
+
+  await build({
+    root,
+    configFile: false,
+    logLevel: "error",
+    plugins: spritePlugins(),
+    build: {
+      write: false,
+      outDir: "dist-nowrite",
+      rollupOptions: { input: path.join(root, "entry.js") },
+    },
+  })
+
+  assert.equal(
+    await fsp.stat(path.join(root, "dist-nowrite")).then(
+      () => true,
+      () => false,
+    ),
+    false,
+  )
+})
+
+test("a static SVG import keeps its route sheet when the same icon is also dynamic", async (t) => {
+  let { root } = await createFixture(t, {
+    "a.svg": icons["a.svg"],
+    "b.svg": icons["b.svg"],
+    "entry.js": `
+      import a from "./a.svg";
+      import b from "./b.svg";
+      export { a, b };
+      export function loadA() { return import("./a.svg"); }
+      globalThis.__entry = { a, b };
+    `,
+  })
+
+  await build({
+    root,
+    configFile: false,
+    logLevel: "error",
+    plugins: spritePlugins(),
+    build: {
+      ssr: true,
+      outDir: "dist-static-dynamic",
+      minify: false,
+      rollupOptions: { input: path.join(root, "entry.js") },
+    },
+  })
+
+  let entry = await import(await outputHref(root, "dist-static-dynamic", "entry"))
+  let files = await readOutput(root, "dist-static-dynamic")
+  let sheet = files.get(sheetPath(entry.a).replace(/^\//, ""))
+
+  assert.equal(sheetPath(entry.a), sheetPath(entry.b))
+  assert.deepEqual(symbolSet(sheet ?? ""), ["icon-a", "icon-b"])
+})
+
+test("an icon-bearing layout beside the router keeps separate route sheets", async (t) => {
+  let { root } = await createFixture(t, {
+    "layout.svg": icons["extra.svg"],
+    "a.svg": icons["a.svg"],
+    "b.svg": icons["b.svg"],
+    "layout.js": `
+      import layout from "./layout.svg";
+      export { layout };
+      globalThis.__layout = layout;
+    `,
+    "home.js": `
+      import a from "./a.svg";
+      export { a };
+      globalThis.__home = a;
+    `,
+    "about.js": `
+      import b from "./b.svg";
+      export { b };
+      globalThis.__about = b;
+    `,
+    "router.js": `
+      export { a } from "./home.js";
+      export { b } from "./about.js";
+    `,
+    "server.js": `
+      export { layout } from "./layout.js";
+      export { a, b } from "./router.js";
+    `,
+  })
+
+  await build({
+    root,
+    configFile: false,
+    logLevel: "error",
+    plugins: spritePlugins(),
+    build: {
+      ssr: true,
+      outDir: "dist-layout",
+      minify: false,
+      rollupOptions: { input: path.join(root, "server.js") },
+    },
+  })
+
+  let server = await import(await outputHref(root, "dist-layout", "server"))
+  let files = await readOutput(root, "dist-layout")
+  let homeSheet = files.get(sheetPath(server.a).replace(/^\//, ""))
+  let aboutSheet = files.get(sheetPath(server.b).replace(/^\//, ""))
+
+  assert.notEqual(sheetPath(server.a), sheetPath(server.b))
+  assert.deepEqual(symbolSet(homeSheet ?? ""), ["icon-a"])
+  assert.deepEqual(symbolSet(aboutSheet ?? ""), ["icon-b"])
+})
+
+test("a browser helper loaded before a route still resolves that route sheet", async (t) => {
+  let { root, cleanup } = await createFixture(t, {
+    "a.svg": icons["a.svg"],
+    "home.js": `
+      import a from "./a.svg";
+      export { a };
+      globalThis.__home = a;
+    `,
+  })
+
+  let server = await createServer({
+    root,
+    configFile: false,
+    logLevel: "error",
+    plugins: spritePlugins(),
+    server: { host: "127.0.0.1", port: 0, hmr: false, watch: null },
+  })
+
+  cleanup(() => server.close())
+  await server.listen()
+  await server.transformRequest("virtual:@mcansh/vite-plugin-svg-sprite/route-sheet")
+  let home = await server.ssrLoadModule("/home.js")
+  let helper = await loadClientRouteSheet(server)
+
+  assert.equal(helper.routeSpriteUrl(["home.js"]), sheetPath(home.a).split("?")[0])
+})
+
+test("closing dev keeps the client build record for the next server build", async (t) => {
+  let { root } = await createFixture(t, {
+    "client.js": "export const ready = true;\n",
+    "server.js": `
+      import a from "./a.svg";
+      export { a };
+      globalThis.__server = a;
+    `,
+    "a.svg": icons["a.svg"],
+  })
+
+  let shared = {
+    root,
+    configFile: false as const,
+    logLevel: "error" as const,
+    plugins: spritePlugins(),
+  }
+
+  await build({
+    ...shared,
+    build: {
+      outDir: "dist/client",
+      minify: false,
+      emptyOutDir: true,
+      rollupOptions: { input: path.join(root, "client.js") },
+    },
+  })
+
+  let server = await createServer({
+    ...shared,
+    server: { host: "127.0.0.1", port: 0, hmr: false, watch: null },
+  })
+
+  await server.listen()
+  await server.close()
+
+  await build({
+    ...shared,
+    build: {
+      ssr: path.join(root, "server.js"),
+      outDir: "dist/server",
+      minify: false,
+      emptyOutDir: true,
+    },
+  })
+
+  let rendered = await import(await outputHref(root, "dist/server", "server"))
+  let client = await readOutput(root, "dist/client")
+  let fileName = sheetPath(rendered.a).replace(/^\//, "")
+
+  assert.ok(client.get(fileName), fileName)
+  assert.match(client.get(fileName) ?? "", /id="icon-a"/)
 })

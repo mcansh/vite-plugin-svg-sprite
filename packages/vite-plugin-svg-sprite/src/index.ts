@@ -1,5 +1,7 @@
 export { svgSprite } from "./lib/plugin.ts"
 
+export type { SvgSpriteOptions } from "./lib/plugin.ts"
+
 export type { InlineSvgSpriteOptions } from "./lib/svg-sprite.ts"
 
 export type { Config, Config as SheetSpriteOptions } from "./lib/external-sprite.ts"

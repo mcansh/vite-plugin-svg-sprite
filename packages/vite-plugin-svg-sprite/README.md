@@ -34,7 +34,7 @@ Use `mode: "inline"` when each document should contain only the symbols it rende
 
 Use the default sheet when every page should reference one cacheable sprite file. The sheet contains every statically imported icon, including symbols that share filters across icons.
 
-Use `mode: "route-sheet"` when each route should keep an external, cacheable sprite, but the file should contain only that route's icons. A private component's icons join its route. A component imported by two routes keeps its own smaller sheet, so one route does not download the other's icons. A dynamic `import()` of an SVG stays on that chunk's sheet. A server bundle that imports every route still splits where those routes fan out, so each route keeps its own file. Identical sprite bytes are emitted once.
+Use `mode: "route-sheet"` when each route should keep an external, cacheable sprite, but the file should contain only that route's icons. A private component's icons join its route. A route page that imports two components keeps those components on the route sheet. A component imported by two routes keeps its own smaller sheet, so one route does not download the other's icons. A dynamic `import()` of an SVG stays on that chunk's sheet. A server bundle that imports every route still splits where those routes fan out, so each route keeps its own file. An icon-bearing layout beside the router does not collapse those route sheets. A nested layout under that same entry keeps a separate sheet for each route. Identical sprite bytes are emitted once. A client build with `base: "./"` writes each sheet URL relative to the chunk that imports it.
 
 All three modes read the same SVG files, use `@mcansh/svg-sprite-assembler`, and ignore `?raw` and `?url` so those stay Vite asset imports.
 
@@ -210,7 +210,7 @@ A client navigation or lazy chunk evaluates its SVG modules. `ensureSymbols` ins
 
 The dev server serves the same sheets at `/__route_sheet/<importer-hash>.svg`. Editing an icon keeps its symbol id and changes the sheet body. Deleting the file removes the symbol.
 
-`routeSpriteUrl(moduleIds)` from `virtual:@mcansh/vite-plugin-svg-sprite/route-sheet` returns the sheet URL for those root-relative module ids. It returns an empty string when the ids point at different sheets. In dev, the server reads the live manifest, and the browser module carries the manifest that was current when that module loaded. Add `@mcansh/vite-plugin-svg-sprite/inline/client` to TypeScript `types` for that function, the default `href` export, and the named `symbolId` export.
+`routeSpriteUrl(moduleIds)` from `virtual:@mcansh/vite-plugin-svg-sprite/route-sheet` returns the sheet URL for those root-relative module ids. It returns an empty string when the ids point at different sheets. In dev, the server reads the live manifest, and the browser helper reads a manifest module that updates after later route and icon loads. Add `@mcansh/vite-plugin-svg-sprite/inline/client` to TypeScript `types` for that function, the default `href` export, and the named `symbolId` export.
 
 `symbolId` uses the same `[name]` and `[hash]` pattern as inline mode, including the fixed 16-character path digest. The plugin sets `isolateLocalIds`, because one icon can be copied into every sheet that uses it. `svgAttrs` are written on the sprite root. The plugin rejects `symbolAttrs.id`.
 
