@@ -682,5 +682,9 @@ test("dev SSR injection reads the manifest outside the Vite process", async (t) 
     }
   `
 
-  execFileSync(process.execPath, ["--input-type=module", "-e", script], { encoding: "utf8" })
+  execFileSync(
+    process.execPath,
+    ["--experimental-strip-types", "--input-type=module", "-e", script],
+    { encoding: "utf8" },
+  )
 })
