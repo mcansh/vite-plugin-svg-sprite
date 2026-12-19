@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto"
+
 import * as css from "css-tree"
 import * as svgo from "svgo"
 import * as v from "valibot"
@@ -532,7 +534,7 @@ export function renderSprite(
 
   let serial = 0
 
-  function allocate() {
+  function allocateShared() {
     let id = `_svg${serial++}`
 
     while (reserved.has(id)) id = `_svg${serial++}`
@@ -541,6 +543,25 @@ export function renderSprite(
   }
 
   let symbols = icons.map(({ symbol, originalId }) => {
+    let allocate = allocateShared
+
+    if (options.isolateLocalIds) {
+      let local = 0
+
+      let prefix = `s${createHash("sha256")
+        .update(symbol.attributes.id ?? "")
+        .digest("hex")
+        .slice(0, 12)}_`
+
+      allocate = () => {
+        let id = `${prefix}svg${local++}`
+
+        while (reserved.has(id)) id = `${prefix}svg${local++}`
+
+        return id
+      }
+    }
+
     prepareIcon(symbol, originalId, options, allocate)
 
     return symbol
@@ -591,6 +612,25 @@ function assembleSprite(attributes: Record<string, string>, symbols: svgo.XastEl
       }
     },
   }
+}
+
+export function renderSymbolMarkup(id: string, source: string, options?: SpriteOptions) {
+  let sprite = renderSprite([[id, source]], options)
+
+  return svgo.optimize(sprite, {
+    plugins: [
+      {
+        name: "extractTopLevelSymbol",
+        fn(root: svgo.XastRoot) {
+          let svg = root.children.find((node) => node.type === "element" && node.name === "svg")
+          root.children =
+            svg?.type === "element"
+              ? svg.children.filter((node) => node.type === "element" && node.name === "symbol")
+              : []
+        },
+      },
+    ],
+  }).data
 }
 
 export function symbolIdsInSprite(sprite: string) {

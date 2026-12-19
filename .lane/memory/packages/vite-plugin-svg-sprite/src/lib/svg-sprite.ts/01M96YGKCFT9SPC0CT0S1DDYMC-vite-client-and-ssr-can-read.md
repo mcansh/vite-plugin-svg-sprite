@@ -4,8 +4,9 @@ anchor: function readDevIcon
 created: 2026-12-07T00:29:59Z
 norm: '1'
 sig: da3484ed0c93c330
-body_hash: 52781fb7f7917a19
-raw_hash: 127fd0c193c749eb
+body_hash: 8ba7f4018bc7ad68
+raw_hash: 25c9d002e167e6b5
+vouched: 2026-12-17T15:30:51Z
 lines: 338-375
 supersedes: 01M95W2V51NG1NQ7WXGDGDBYKS
 ---

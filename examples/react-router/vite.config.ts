@@ -12,7 +12,7 @@ export default defineConfig({
   resolve: {
     tsconfigPaths: true,
   },
-  plugins: [tailwindcss(), reactRouter(), svgSprite(), inspect()],
+  plugins: [tailwindcss(), reactRouter(), svgSprite({ mode: "inline" }), inspect()],
   server: {
     fs: {
       allow: [searchForWorkspaceRoot(process.cwd()), "node_modules"],

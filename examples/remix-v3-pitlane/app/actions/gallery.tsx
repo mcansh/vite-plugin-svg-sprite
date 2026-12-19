@@ -7,7 +7,6 @@ import eyeHref from "lucide-static/icons/eye.svg"
 import houseHref from "lucide-static/icons/house.svg"
 import lucideWrenchHref from "lucide-static/icons/wrench.svg"
 import type { Handle } from "remix/component"
-import spriteUrl from "virtual:@mcansh/vite-plugin-svg-sprite"
 
 import archiveHref from "./icons/archive-box-arrow-down.svg"
 import importedStyleHref from "./icons/sprite-imported-style.svg"
@@ -85,9 +84,9 @@ export function Gallery() {
           <p class="package-name">vite-plugin-svg-sprite</p>
           <h1>SVG Sprite Gallery</h1>
           <p>Turn app artwork, Heroicons, and Lucide into SVG sprite symbols with Vite.</p>
-          <a class="sprite-link" href={spriteUrl}>
+          <a class="sprite-link" href="#inline-svg-sprite">
             <Icon href={eyeHref} size={18} />
-            Open the sprite
+            Open the inline sprite
           </a>
         </div>
         <section class="isolation" aria-labelledby="sprite-isolation">

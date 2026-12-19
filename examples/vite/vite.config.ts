@@ -5,5 +5,5 @@ import inspect from "vite-plugin-inspect"
 
 export default defineConfig({
   build: { assetsDir: "something-other-than-assets" },
-  plugins: [react(), svgSprite(), inspect()],
+  plugins: [react(), svgSprite({ mode: "inline" }), inspect()],
 })

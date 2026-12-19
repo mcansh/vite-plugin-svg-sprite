@@ -1,12 +1,12 @@
 import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router"
-import spriteUrl from "virtual:@mcansh/vite-plugin-svg-sprite"
 
 import type { Route } from "./+types/root"
+import { RouteNav } from "./nav.tsx"
+import { SpriteReadout } from "./sprite-readout.tsx"
 
 import "./app.css"
 
 export const links: Route.LinksFunction = () => [
-  { rel: "preload", as: "image", href: spriteUrl, type: "image/svg+xml" },
   { rel: "preconnect", href: "https://fonts.googleapis.com" },
   {
     rel: "preconnect",
@@ -29,7 +29,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Links />
       </head>
       <body>
-        {children}
+        <div className="min-h-dvh bg-stone-100 text-slate-950 dark:bg-slate-950 dark:text-slate-100">
+          <RouteNav />
+          {children}
+          <SpriteReadout />
+        </div>
         <ScrollRestoration />
         <Scripts />
       </body>

@@ -7,7 +7,6 @@ import eyeIconHref from "lucide-static/icons/eye.svg"
 import houseIconHref from "lucide-static/icons/house.svg"
 import wrenchIconHref from "lucide-static/icons/wrench.svg"
 import * as React from "react"
-import spriteUrl from "virtual:@mcansh/vite-plugin-svg-sprite"
 
 import archiveIconHref from "~/assets/archive-box-arrow-down.svg"
 import { Icon } from "~/icon.tsx"
@@ -178,7 +177,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   if ("lucideIcon" in loaderData) lucide.push(loaderData.lucideIcon)
 
   return (
-    <main className="min-h-dvh bg-stone-100 text-slate-950 dark:bg-slate-950 dark:text-slate-100">
+    <main>
       <div className="mx-auto max-w-6xl space-y-8 px-4 py-6 sm:px-8 sm:py-10">
         <header className="grid gap-px overflow-hidden rounded-2xl bg-slate-700 text-white lg:grid-cols-[1.1fr_1fr]">
           <div className="bg-slate-950 p-6 sm:p-9">
@@ -190,11 +189,11 @@ export default function Home({ loaderData }: Route.ComponentProps) {
               Turn app artwork, Heroicons, and Lucide into SVG sprite symbols with Vite.
             </p>
             <a
-              href={spriteUrl}
+              href="#inline-svg-sprite"
               className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-md border border-slate-500 px-3 text-sm font-semibold text-white hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-400"
             >
               <Icon icon={eyeIconHref} width={18} height={18} />
-              Open the client sprite
+              Open the inline sprite
             </a>
           </div>
           <section aria-labelledby="sprite-isolation" className="bg-slate-900 p-6 sm:p-9">
@@ -225,7 +224,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             Icon collections
           </h2>
           <p className="text-sm text-slate-600 dark:text-slate-300">
-            The server loader’s alarm clock comes from a separate sprite in production.
+            The alarm clock is in the same inline sprite as the other icons on this route.
           </p>
           <div className="grid items-start gap-4 md:grid-cols-3">
             <IconCollection

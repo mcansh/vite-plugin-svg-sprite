@@ -7,8 +7,7 @@ Security fixes ship for these versions.
 | Package                          | Version | Supported          |
 | -------------------------------- | ------- | ------------------ |
 | `@mcansh/vite-plugin-svg-sprite` | 0.9.x   | :white_check_mark: |
-| `@mcansh/vite-plugin-svg-sprite` | 0.8.x   | :white_check_mark: |
-| `@mcansh/vite-plugin-svg-sprite` | < 0.8   | :x:                |
+| `@mcansh/vite-plugin-svg-sprite` | < 0.9   | :x:                |
 | `@mcansh/svg-sprite-assembler`   | 0.1.x   | :white_check_mark: |
 
 ## Reporting a Vulnerability
