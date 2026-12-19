@@ -57,8 +57,8 @@ printf '%s\n' '{"type":"module"}' > "$fixture/package.json"
 if [[ -n "$vite_dir" ]]; then
   cat > "$fixture/types.ts" <<'EOF'
 import href, { symbolId } from "./icon.svg"
-import spriteUrl from "virtual:@mcansh/vite-plugin-svg-sprite"
-export const values: [string, string, string] = [href, symbolId, spriteUrl]
+import { renderInlineSprite } from "virtual:@mcansh/vite-plugin-svg-sprite/ssr"
+export const values: [string, string, string] = [href, symbolId, renderInlineSprite([])]
 EOF
   cat > "$fixture/tsconfig.json" <<'EOF'
 {
@@ -74,4 +74,23 @@ EOF
 }
 EOF
   "$PWD/node_modules/.bin/tsc" -p "$fixture/tsconfig.json" --pretty false
+  cat > "$fixture/sheet-types.ts" <<'EOF'
+import href from "./icon.svg"
+import spriteUrl from "virtual:@mcansh/vite-plugin-svg-sprite"
+export const values: [string, string] = [href, spriteUrl]
+EOF
+  cat > "$fixture/sheet-tsconfig.json" <<'EOF'
+{
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "skipLibCheck": false,
+    "types": ["vite/client", "@mcansh/vite-plugin-svg-sprite/sheet/client"]
+  },
+  "files": ["sheet-types.ts"]
+}
+EOF
+  "$PWD/node_modules/.bin/tsc" -p "$fixture/sheet-tsconfig.json" --pretty false
 fi

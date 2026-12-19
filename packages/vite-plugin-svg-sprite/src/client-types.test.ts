@@ -50,8 +50,8 @@ test("documented client types accept Vite's SVG default and the sheet URL", asyn
     path.join(packageRoot, "client.d.ts"),
     [
       'import href, { symbolId } from "./icon.svg";',
-      'import spriteUrl from "virtual:@mcansh/vite-plugin-svg-sprite";',
-      "export const values: [string, string, string] = [href, symbolId, spriteUrl];",
+      'import { renderInlineSprite } from "virtual:@mcansh/vite-plugin-svg-sprite/ssr";',
+      "export const values: [string, string, string] = [href, symbolId, renderInlineSprite([])];",
     ].join("\n"),
   )
 

@@ -116,7 +116,7 @@ export function Icon() {
 }
 ```
 
-The same module exports `symbolId` when you need the id without the `#`.
+In `mode: "inline"`, the same module exports `symbolId` when you need the id without the `#`. The default sheet mode exports only the `href`.
 
 Use Vite asset queries such as `?raw` or `?url` to import SVG source or a URL.
 
@@ -137,7 +137,7 @@ Omit `eager` to get loader functions. The loaded module calls `ensureSymbols`, w
 
 ## Add the client types
 
-Add `@mcansh/vite-plugin-svg-sprite/client` to `compilerOptions.types`.
+For `mode: "inline"`, add `@mcansh/vite-plugin-svg-sprite/client` to `compilerOptions.types`. That entry declares the named `symbolId` export and the SSR helper. For the default sheet mode, add `@mcansh/vite-plugin-svg-sprite/sheet/client` instead. That entry declares the sheet URL and leaves the SVG module on Vite's default `href` type.
 
 ```json
 {
@@ -235,7 +235,7 @@ export function Icon() {
 
 ## External sprite sheet
 
-`svgSprite` is the file-backed mode. It emits `sprite.svg` by default (`spriteOutputName`), gives every symbol a hash long enough to stay unique, and reuses that sheet from the client build when the server build runs. Import the sheet URL from `virtual:@mcansh/vite-plugin-svg-sprite`. An SVG's default export is the sprite URL plus its fragment. Add `@mcansh/vite-plugin-svg-sprite/sheet/client` to TypeScript `types` for that virtual module. `@mcansh/vite-plugin-svg-sprite/client` also declares the sheet URL, plus the named `symbolId` export and the SSR helper. Vite's `vite/client` types already declare the SVG default export as a string.
+`svgSprite` is the file-backed mode. It emits `sprite.svg` by default (`spriteOutputName`), gives every symbol a hash long enough to stay unique, and reuses that sheet from the client build when the server build runs. Import the sheet URL from `virtual:@mcansh/vite-plugin-svg-sprite`. An SVG's default export is the sprite URL plus its fragment. Add `@mcansh/vite-plugin-svg-sprite/sheet/client` to TypeScript `types` for that virtual module. `@mcansh/vite-plugin-svg-sprite/client` declares the named `symbolId` export and the SSR helper used by inline mode. Vite's `vite/client` types already declare the SVG default export as a string.
 
 ```ts
 import { svgSprite } from "@mcansh/vite-plugin-svg-sprite"
