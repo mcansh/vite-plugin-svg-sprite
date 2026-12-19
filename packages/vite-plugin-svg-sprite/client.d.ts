@@ -17,5 +17,7 @@ declare module "virtual:@mcansh/vite-plugin-svg-sprite/ssr" {
 }
 
 declare module "*.svg" {
+  let href: string
+  export default href
   export let symbolId: string
 }

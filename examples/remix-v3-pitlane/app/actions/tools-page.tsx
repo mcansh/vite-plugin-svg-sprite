@@ -1,6 +1,6 @@
-import { href as hammerHref } from "lucide-static/icons/hammer.svg"
-import { href as pencilHref } from "lucide-static/icons/pencil.svg"
-import { href as scissorsHref } from "lucide-static/icons/scissors.svg"
+import hammerHref from "lucide-static/icons/hammer.svg"
+import pencilHref from "lucide-static/icons/pencil.svg"
+import scissorsHref from "lucide-static/icons/scissors.svg"
 import type { Handle } from "remix/component"
 
 import { Document } from "./document.tsx"
@@ -32,7 +32,7 @@ export function ToolsPage() {
       <main class="gallery">
         <header class="gallery-header">
           <div class="gallery-intro">
-            <p class="package-name">vite-plugin-inline-svg-sprite</p>
+            <p class="package-name">vite-plugin-svg-sprite</p>
             <h1>Bench tools</h1>
             <p>This route fetches a sprite that contains only these three icons.</p>
           </div>

@@ -26,35 +26,35 @@ const icons = {
 const routeModules = {
   ...icons,
   "private.js": `
-    import { href as extra } from "./extra.svg";
+    import extra from "./extra.svg";
     export { extra };
     globalThis.__private = extra;
   `,
   "widget.js": `
-    import { href as shared } from "./shared.svg";
+    import shared from "./shared.svg";
     export { shared };
     globalThis.__widget = shared;
   `,
   "lazy.js": `
-    import { href as c } from "./c.svg";
+    import c from "./c.svg";
     export { c };
-    export { routeSpriteUrl } from "virtual:@mcansh/vite-plugin-inline-svg-sprite/route-sheet";
+    export { routeSpriteUrl } from "virtual:@mcansh/vite-plugin-svg-sprite/route-sheet";
     globalThis.__lazy = c;
   `,
   "home.js": `
-    import { href as a } from "./a.svg";
+    import a from "./a.svg";
     import { extra } from "./private.js";
     import { shared } from "./widget.js";
     export { a, extra, shared };
-    export { routeSpriteUrl } from "virtual:@mcansh/vite-plugin-inline-svg-sprite/route-sheet";
+    export { routeSpriteUrl } from "virtual:@mcansh/vite-plugin-svg-sprite/route-sheet";
     export function loadLazy() { return import("./lazy.js"); }
     globalThis.__home = { a, extra, shared };
   `,
   "about.js": `
-    import { href as b } from "./b.svg";
+    import b from "./b.svg";
     import { shared } from "./widget.js";
     export { b, shared };
-    export { routeSpriteUrl } from "virtual:@mcansh/vite-plugin-inline-svg-sprite/route-sheet";
+    export { routeSpriteUrl } from "virtual:@mcansh/vite-plugin-svg-sprite/route-sheet";
     globalThis.__about = { b, shared };
   `,
 }
@@ -142,14 +142,14 @@ test("each route fetches only its external sheet, and identical sheets share a h
   let { root } = await createFixture(t, {
     ...routeModules,
     "left.js": `
-      import { href as a } from "./a.svg";
-      import { href as shared } from "./shared.svg";
+      import a from "./a.svg";
+      import shared from "./shared.svg";
       export { a, shared };
       globalThis.__left = { a, shared };
     `,
     "right.js": `
-      import { href as a } from "./a.svg";
-      import { href as shared } from "./shared.svg";
+      import a from "./a.svg";
+      import shared from "./shared.svg";
       export { a, shared };
       globalThis.__right = { a, shared };
     `,
@@ -339,7 +339,7 @@ test("plain SVG queries stay asset imports in route-sheet mode", async (t) => {
     "assets.js": `
       export { default as raw } from "./a.svg?raw";
       export { default as url } from "./a.svg?url";
-      import { href } from "./b.svg";
+      import href from "./b.svg";
       export { href };
       globalThis.__assets = href;
     `,
@@ -369,7 +369,7 @@ test("a minified client build keeps the content-hashed sheet URL", async (t) => 
   let { root } = await createFixture(t, {
     "icon.svg": icons["a.svg"],
     "entry.js": `
-      import { href, symbolId } from "./icon.svg";
+      import href, { symbolId } from "./icon.svg";
       export { href, symbolId };
       globalThis.__entry = { href, symbolId };
     `,
@@ -405,7 +405,7 @@ test("route sheets reject a symbol id override and still honor root svg attribut
   let { root } = await createFixture(t, {
     "icon.svg": icons["a.svg"],
     "entry.js": `
-      import { href } from "./icon.svg";
+      import href from "./icon.svg";
       export { href };
       globalThis.__entry = href;
     `,
@@ -438,7 +438,7 @@ test("a dynamic icon import stays off the parent route sheet", async (t) => {
     "a.svg": icons["a.svg"],
     "c.svg": icons["c.svg"],
     "panel.js": `
-      import { href as a } from "./a.svg";
+      import a from "./a.svg";
       export { a };
       export function loadStar() { return import("./c.svg"); }
       globalThis.__panel = a;
@@ -467,9 +467,9 @@ test("a dynamic icon import stays off the parent route sheet", async (t) => {
   let star = await home.loadStar()
   let files = await readOutput(root, "dist-dynamic")
   let homeSheet = files.get(sheetPath(home.a).replace(/^\//, ""))
-  let starSheet = files.get(sheetPath(star.href).replace(/^\//, ""))
+  let starSheet = files.get(sheetPath(star.default).replace(/^\//, ""))
 
-  assert.notEqual(sheetPath(home.a), sheetPath(star.href))
+  assert.notEqual(sheetPath(home.a), sheetPath(star.default))
   assert.deepEqual(symbolSet(homeSheet ?? ""), ["icon-a"])
   assert.deepEqual(symbolSet(starSheet ?? ""), ["icon-c"])
 })
@@ -478,7 +478,7 @@ test("a dollar sign in a file name stays literal in the sheet fragment", async (
   let { root } = await createFixture(t, {
     "$&.svg": svg("M0 0h1v1z"),
     "entry.js": `
-      import { href, symbolId } from "./$&.svg";
+      import href, { symbolId } from "./$&.svg";
       export { href, symbolId };
       globalThis.__entry = { href, symbolId };
     `,
@@ -507,16 +507,16 @@ test("a server entry that imports every route still emits one client sheet per r
     ...icons,
     "blank.js": "export const ready = true;\n",
     "private.js": `
-      import { href as extra } from "./extra.svg";
+      import extra from "./extra.svg";
       export { extra };
     `,
     "home.js": `
-      import { href as a } from "./a.svg";
+      import a from "./a.svg";
       import { extra } from "./private.js";
       export { a, extra };
     `,
     "about.js": `
-      import { href as b } from "./b.svg";
+      import b from "./b.svg";
       export { b };
     `,
     "server.js": `

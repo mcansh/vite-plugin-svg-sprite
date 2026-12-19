@@ -19,9 +19,9 @@ import { relativePosixPath, symbolDigest } from "./symbol-id.ts"
 import { duplicateSymbolWarning, escapeStringContent, fillSymbolId } from "./symbol-pattern.ts"
 
 const PLUGIN_NAME = "@mcansh/vite-plugin-route-sheet"
-const ROUTE_SHEET_ID = "virtual:@mcansh/vite-plugin-inline-svg-sprite/route-sheet"
+const ROUTE_SHEET_ID = "virtual:@mcansh/vite-plugin-svg-sprite/route-sheet"
 const RESOLVED_ROUTE_SHEET = `\0${ROUTE_SHEET_ID}`
-const ICON_PREFIX = "\0virtual:@mcansh/vite-plugin-inline-svg-sprite/route-icon/"
+const ICON_PREFIX = "\0virtual:@mcansh/vite-plugin-svg-sprite/route-icon/"
 const iconQueries = new Map<string, IconQuery>()
 const MANIFEST_KEY = "__viteRouteSheetManifests"
 const MANIFEST_TOKEN = "__ROUTE_SHEET_MANIFEST__"
@@ -164,7 +164,7 @@ function iconModule(file: string, href: string, accept: boolean) {
   return [
     `import { symbolId } from ${JSON.stringify(file)};`,
     `export { symbolId };`,
-    `export const href = ${href};`,
+    `export default ${href};`,
     accept ? "if (import.meta.hot) import.meta.hot.accept();" : "",
   ]
     .filter((line) => line.length > 0)
@@ -551,7 +551,7 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
           let token = idToken(digest)
 
           return {
-            code: `export const symbolId = ${JSON.stringify(token)};\nexport const href = ${JSON.stringify(`#${token}`)};`,
+            code: `export const symbolId = ${JSON.stringify(token)};\nexport default ${JSON.stringify(`#${token}`)};`,
             map: { mappings: "" },
             meta: { [PLUGIN_NAME]: icon },
           }
@@ -566,7 +566,7 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
           this.warn(duplicateSymbolWarning(PLUGIN_NAME, symbolId, file, owner))
 
         return {
-          code: `export const symbolId = ${JSON.stringify(symbolId)};\nexport const href = ${JSON.stringify(`#${symbolId}`)};`,
+          code: `export const symbolId = ${JSON.stringify(symbolId)};\nexport default ${JSON.stringify(`#${symbolId}`)};`,
           map: { mappings: "" },
         }
       },

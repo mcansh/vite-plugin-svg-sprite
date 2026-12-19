@@ -150,9 +150,9 @@ await fsp.writeFile(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><path d="M2 0h1v1z"/></svg>',
 )
 
-await fsp.writeFile(routeHome, 'import { href } from "./icon.svg"; console.log(href);')
+await fsp.writeFile(routeHome, 'import href from "./icon.svg"; console.log(href);')
 
-await fsp.writeFile(routeAbout, 'import { href } from "./route-b.svg"; console.log(href);')
+await fsp.writeFile(routeAbout, 'import href from "./route-b.svg"; console.log(href);')
 
 const routeResult = await build({
   root,

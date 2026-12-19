@@ -208,12 +208,12 @@ A client navigation or lazy chunk evaluates its SVG modules. `ensureSymbols` ins
 
 The dev server serves the same sheets at `/__route_sheet/<importer-hash>.svg`. Editing an icon keeps its symbol id and changes the sheet body. Deleting the file removes the symbol.
 
-`routeSpriteUrl(moduleIds)` from `virtual:@mcansh/vite-plugin-inline-svg-sprite/route-sheet` returns the sheet URL for those root-relative module ids. It returns an empty string when the ids point at different sheets. Add `@mcansh/vite-plugin-inline-svg-sprite/client` to TypeScript `types` for that function and for the named `href` and `symbolId` exports.
+`routeSpriteUrl(moduleIds)` from `virtual:@mcansh/vite-plugin-svg-sprite/route-sheet` returns the sheet URL for those root-relative module ids. It returns an empty string when the ids point at different sheets. Add `@mcansh/vite-plugin-svg-sprite/client` to TypeScript `types` for that function, the default `href` export, and the named `symbolId` export.
 
 `symbolId` uses the same `[name]` and `[hash]` pattern as inline mode, including the fixed 16-character path digest. The plugin sets `isolateLocalIds`, because one icon can be copied into every sheet that uses it. `svgAttrs` are written on the sprite root. The plugin rejects `symbolAttrs.id`.
 
 ```ts
-import { svgSprite } from "@mcansh/vite-plugin-inline-svg-sprite"
+import { svgSprite } from "@mcansh/vite-plugin-svg-sprite"
 import { defineConfig } from "vite"
 
 export default defineConfig({
@@ -222,7 +222,7 @@ export default defineConfig({
 ```
 
 ```tsx
-import { href as iconHref } from "./icon.svg"
+import iconHref from "./icon.svg"
 
 export function Icon() {
   return (
