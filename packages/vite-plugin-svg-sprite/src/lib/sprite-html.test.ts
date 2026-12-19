@@ -5,6 +5,7 @@ import type { InlineSpriteManifest } from "./sprite-html.ts"
 import {
   INLINE_SPRITE_STYLE,
   renderInlineSpriteFromManifest,
+  renderInlineSpriteHtml,
   symbolsForModules,
 } from "./sprite-html.ts"
 
@@ -75,6 +76,17 @@ test("inline sprite html hides the sprite without display none and dedupes ids",
   assert.doesNotMatch(html, /display:\s*none/)
   assert.equal(html.split('id="icon-shared"').length - 1, 1)
   assert.equal(renderInlineSpriteFromManifest(sprite, ["missing.js"]), "")
+})
+
+test("inline sprite html orders symbols by id", () => {
+  let html = renderInlineSpriteHtml([
+    { id: "icon-b", markup: '<symbol id="icon-b"/>' },
+    { id: "icon-a", markup: '<symbol id="icon-a"/>' },
+    { id: "icon-c", markup: '<symbol id="icon-c"/>' },
+  ])
+
+  assert.ok(html.indexOf('id="icon-a"') < html.indexOf('id="icon-b"'))
+  assert.ok(html.indexOf('id="icon-b"') < html.indexOf('id="icon-c"'))
 })
 
 test("relative routes match exactly and ambiguous absolute paths select no route", () => {

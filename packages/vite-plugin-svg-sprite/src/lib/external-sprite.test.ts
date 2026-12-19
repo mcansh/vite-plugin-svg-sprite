@@ -1402,6 +1402,65 @@ test("a server build replaces a hashed client sprite that lost its symbols", asy
   await assertServerIconsAreServed(config.root, "a")
 })
 
+test("a server build ignores a client sprite record from another root", async (t) => {
+  let { config, readSprite } = await createFixture(t, {
+    "entry.js": 'import icon from "./kept.svg"; console.log(icon);',
+    "kept.svg": svg,
+  })
+
+  let cacheDir = path.join(config.root, "cache")
+  let spritePath = path.join(config.root, "client-sprite.svg")
+  await fsp.writeFile(
+    spritePath,
+    '<svg xmlns="http://www.w3.org/2000/svg"><symbol id="icon-other"/></svg>',
+  )
+  await fsp.mkdir(path.join(cacheDir, "@mcansh/vite-plugin-svg-sprite"), { recursive: true })
+  await fsp.writeFile(
+    path.join(cacheDir, "@mcansh/vite-plugin-svg-sprite/client-build.json"),
+    JSON.stringify({
+      root: path.join(config.root, "other-root"),
+      outDir: config.root,
+      spriteFileName: "client-sprite.svg",
+      symbolIds: ["icon-other"],
+    }),
+  )
+
+  await build({
+    ...config,
+    cacheDir,
+    build: { ...config.build, ssr: true, ssrEmitAssets: true },
+  })
+
+  assert.deepEqual(spriteSymbolIds(await readSprite()), new Set(["icon-kept"]))
+})
+
+test("a server build ignores a client sprite record whose sprite file is missing", async (t) => {
+  let { config, readSprite } = await createFixture(t, {
+    "entry.js": 'import icon from "./kept.svg"; console.log(icon);',
+    "kept.svg": svg,
+  })
+
+  let cacheDir = path.join(config.root, "cache")
+  await fsp.mkdir(path.join(cacheDir, "@mcansh/vite-plugin-svg-sprite"), { recursive: true })
+  await fsp.writeFile(
+    path.join(cacheDir, "@mcansh/vite-plugin-svg-sprite/client-build.json"),
+    JSON.stringify({
+      root: config.root,
+      outDir: config.root,
+      spriteFileName: "missing-client-sprite.svg",
+      symbolIds: ["icon-kept"],
+    }),
+  )
+
+  await build({
+    ...config,
+    cacheDir,
+    build: { ...config.build, ssr: true, ssrEmitAssets: true },
+  })
+
+  assert.deepEqual(spriteSymbolIds(await readSprite()), new Set(["icon-kept"]))
+})
+
 test("a server build falls back when a cached client sprite cannot be read", async (t) => {
   let { config, readSprite } = await createFixture(t, {
     "entry.js": 'import icon from "./kept.svg"; console.log(icon);',
