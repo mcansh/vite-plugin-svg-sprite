@@ -1144,6 +1144,7 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
 
         let children: string[] = []
         let importsIcon = false
+        let childAlreadyLoaded = false
 
         for (let specifier of specifiers) {
           let resolved = await this.resolve(specifier, id)
@@ -1156,6 +1157,10 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
           }
 
           children.push(moduleKey(root, resolved.id))
+
+          let loaded = devServer?.environments.client.moduleGraph.getModuleById(resolved.id)
+
+          if (loaded?.transformResult) childAlreadyLoaded = true
         }
 
         devImports.set(key, children)
@@ -1165,9 +1170,11 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
 
         let file = stripQuery(id)
 
-        if (!importsIcon || !file.startsWith(root) || !scriptImporter.test(file)) return
+        if (!file.startsWith(root) || !scriptImporter.test(file)) return
 
         if (isWorkerRequest(id)) return
+
+        if (!importsIcon && !(childAlreadyLoaded && devModuleUrls()[key])) return
 
         return `${code}\n${browserManifestPublish(config.base)}\n`
       },

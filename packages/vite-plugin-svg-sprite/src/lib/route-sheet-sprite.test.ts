@@ -2523,12 +2523,142 @@ test("a lazy route import publishes the sheet before the import resolves", async
   let route = await server.transformRequest("/route.js")
 
   assert.ok(route?.code)
-  assert.equal(route.code.includes("route-sheet-manifest"), false)
+  assert.equal(route.code.includes("route-sheet-manifest"), true)
 
   let worker = await server.transformRequest("/worker.js?worker_file&type=classic")
 
   assert.ok(worker?.code)
   assert.equal(worker.code.includes("route-sheet-manifest"), false)
+})
+
+test("a cached icon component still publishes the sheet for a later route import", async (t) => {
+  let { root, cleanup } = await createFixture(t, {
+    "a.svg": icons["a.svg"],
+    "card.js": `
+      import a from "./a.svg";
+      export { a };
+    `,
+    "route.js": `
+      export { a } from "./card.js";
+    `,
+  })
+
+  let server = await createServer({
+    root,
+    configFile: false,
+    logLevel: "error",
+    plugins: spritePlugins(),
+    server: { host: "127.0.0.1", port: 0, hmr: false },
+  })
+
+  cleanup(() => server.close())
+  await server.listen()
+
+  let helper = await loadClientRouteSheet(server)
+  let card = await server.transformRequest("/card.js")
+
+  assert.ok(card?.code)
+
+  let iconSpecifier = card.code.match(/from "([^"]*route-icon[^"]*)"/)?.[1]
+
+  assert.ok(iconSpecifier)
+
+  let icon = await server.transformRequest(
+    iconSpecifier.startsWith("/@id/__x00__")
+      ? `\0${iconSpecifier.slice("/@id/__x00__".length)}`
+      : iconSpecifier,
+  )
+
+  assert.ok(icon?.code)
+
+  let svgSpecifier = icon.code.match(/from "([^"]*a\.svg[^"]*)"/)?.[1]
+
+  assert.ok(svgSpecifier)
+
+  let svg = await server.transformRequest(svgSpecifier)
+
+  assert.ok(svg?.code)
+
+  let dir = await fsp.mkdtemp(path.join(os.tmpdir(), "route-sheet-cached-"))
+
+  cleanup(() => fsp.rm(dir, { recursive: true, force: true }))
+
+  let stripClient = (code: string) =>
+    code
+      .replace(/import\s*\{[^}]*\}\s*from\s*["']\/@vite\/client["'];?/g, "")
+      .replace(/import\.meta\.hot\s*=\s*[^;]+;/g, "")
+      .replace(/if\s*\(import\.meta\.hot\)\s*\{[\s\S]*?\n\}/g, "")
+      .replace(/if\s*\(import\.meta\.hot\)\s*import\.meta\.hot\.accept\(\);?/g, "")
+
+  let svgFile = path.join(dir, "a.mjs")
+  let iconFile = path.join(dir, "icon.mjs")
+  let cardFile = path.join(dir, "card.mjs")
+  let routeFile = path.join(dir, "route.mjs")
+  let manifestFile = path.join(dir, "manifest.mjs")
+
+  await fsp.writeFile(svgFile, stripClient(svg.code))
+  await fsp.writeFile(
+    iconFile,
+    stripClient(icon.code).replace(svgSpecifier, pathToFileURL(svgFile).href),
+  )
+
+  let publish = (code: string, manifestHref: string) =>
+    stripClient(code).replace(
+      /await import\(\/\* @vite-ignore \*\/ __vite__injectQuery\("[^"]+" \+ Date\.now\(\), 'import'\)\)/,
+      `await import(${JSON.stringify(manifestHref)})`,
+    )
+
+  let cardManifest = await server.transformRequest(
+    "virtual:@mcansh/vite-plugin-svg-sprite/route-sheet-manifest?t=1",
+  )
+
+  assert.ok(cardManifest?.code)
+  await fsp.writeFile(manifestFile, stripClient(cardManifest.code))
+
+  await fsp.writeFile(
+    cardFile,
+    publish(
+      card.code.replace(iconSpecifier, pathToFileURL(iconFile).href),
+      pathToFileURL(manifestFile).href,
+    ),
+  )
+
+  let loadedCard = await import(pathToFileURL(cardFile).href)
+
+  assert.equal(helper.routeSpriteUrl(["card.js"]), sheetPath(loadedCard.a).split("?")[0])
+
+  let route = await server.transformRequest("/route.js")
+
+  assert.ok(route?.code)
+
+  let cardSpecifier = route.code.match(/from "([^"]*card\.js[^"]*)"/)?.[1]
+
+  assert.ok(cardSpecifier)
+
+  let routeManifest = await server.transformRequest(
+    "virtual:@mcansh/vite-plugin-svg-sprite/route-sheet-manifest?t=2",
+  )
+
+  assert.ok(routeManifest?.code)
+
+  let routeManifestFile = path.join(dir, "route-manifest.mjs")
+
+  await fsp.writeFile(routeManifestFile, stripClient(routeManifest.code))
+  await fsp.writeFile(
+    routeFile,
+    publish(
+      route.code.replace(cardSpecifier, pathToFileURL(cardFile).href),
+      pathToFileURL(routeManifestFile).href,
+    ),
+  )
+
+  let loadedRoute = await import(`${pathToFileURL(routeFile).href}?route`)
+
+  let routeUrl = helper.routeSpriteUrl(["route.js"])
+
+  assert.match(routeUrl, /^\/__route_sheet\/[0-9a-f]+\.svg$/)
+  assert.equal(routeUrl, helper.routeSpriteUrl(["card.js"]))
+  assert.equal(sheetPath(loadedRoute.a).startsWith("/__route_sheet/"), true)
 })
 
 test("closing dev keeps the client build record for the next server build", async (t) => {
