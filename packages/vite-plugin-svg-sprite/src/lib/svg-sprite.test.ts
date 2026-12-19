@@ -1321,3 +1321,55 @@ test("dev SSR injection reads the manifest outside the Vite process", async (t) 
     { encoding: "utf8" },
   )
 })
+
+test("dev SSR stream injection keeps the sprite before the body close after İstanbul", async (t) => {
+  let { root, config, cleanup } = await createFixture(t, routeFiles)
+
+  let server = await createServer({
+    ...config,
+    server: { host: "127.0.0.1", port: 0, watch: null },
+  })
+
+  cleanup(() => server.close())
+  await server.listen()
+  await server.transformRequest("/a.svg")
+
+  let loaded = await server.environments.ssr.pluginContainer.load(
+    "\0virtual:@mcansh/vite-plugin-svg-sprite/ssr",
+  )
+
+  let code = typeof loaded === "string" ? loaded : loaded?.code
+
+  assert.ok(code)
+
+  let moduleFile = path.join(root, "ssr-dev-stream.mjs")
+  await fsp.writeFile(moduleFile, code)
+
+  let script = `
+    import { injectInlineSprite } from ${JSON.stringify(pathToFileURL(moduleFile).href)};
+    let encoder = new TextEncoder();
+    let stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(encoder.encode('<html><body><p>İstanbul</p><svg><use href="#icon-a"></use></svg></body></html>'));
+        controller.close();
+      },
+    });
+    let response = await injectInlineSprite(new Response(stream, {
+      headers: { "content-type": "text/html" },
+    }));
+    let html = await response.text();
+    let sprite = html.indexOf('id="inline-svg-sprite"');
+    let symbol = html.indexOf('id="icon-a"');
+    let close = html.indexOf("</body>");
+    if (sprite === -1 || symbol === -1 || close === -1 || sprite > close || symbol > close || html.includes("<</svg>")) {
+      console.error(html);
+      process.exit(1);
+    }
+  `
+
+  execFileSync(
+    process.execPath,
+    ["--experimental-strip-types", "--input-type=module", "-e", script],
+    { encoding: "utf8" },
+  )
+})
