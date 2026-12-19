@@ -1,6 +1,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
+import fc from "fast-check"
+
 import {
   injectAfterBody,
   injectInlineSpriteResponse,
@@ -170,6 +172,68 @@ test("flush leaves a stream that never closed the body unchanged", async () => {
   let html = await (await injectInlineSpriteResponse(htmlResponse(stream), manifest)).text()
 
   assert.equal(html, body)
+})
+
+test("a streamed character that grows when lowercased still injects before the body close", async () => {
+  let encoder = new TextEncoder()
+
+  let stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(
+        encoder.encode('<body><p>İstanbul</p><svg><use href="#icon-sun"></use></svg></body>'),
+      )
+      controller.close()
+    },
+  })
+
+  let html = await (await injectInlineSpriteResponse(htmlResponse(stream), manifest)).text()
+
+  assert.equal(html.includes("</body>"), true)
+  assert.equal(html.includes('id="inline-svg-sprite"'), true)
+  assert.equal(html.indexOf("inline-svg-sprite") < html.indexOf("</body>"), true)
+  assert.equal(html.includes("<</svg>"), false)
+})
+
+test("a split body close after a growing lowercase character still injects before that close", async () => {
+  let encoder = new TextEncoder()
+
+  let stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(
+        encoder.encode('<body><p>İstanbul</p><svg><use href="#icon-sun"></use></svg></bo'),
+      )
+      controller.enqueue(encoder.encode("dy>"))
+      controller.close()
+    },
+  })
+
+  let html = await (await injectInlineSpriteResponse(htmlResponse(stream), manifest)).text()
+
+  assert.equal(html.includes("</body>"), true)
+  assert.equal(html.indexOf("inline-svg-sprite") < html.indexOf("</body>"), true)
+})
+
+test("streamed injection keeps the original document around the body close", async () => {
+  await fc.assert(
+    fc.asyncProperty(fc.stringMatching(/^[A-Za-zİı]{0,16}$/), async (title) => {
+      let html = `<body><p>${title}</p><svg><use href="#icon-sun"></use></svg></body>`
+      let encoder = new TextEncoder()
+
+      let stream = new ReadableStream({
+        start(controller) {
+          controller.enqueue(encoder.encode(html))
+          controller.close()
+        },
+      })
+
+      let out = await (await injectInlineSpriteResponse(htmlResponse(stream), manifest)).text()
+      let close = html.indexOf("</body>")
+
+      assert.equal(out.startsWith(html.slice(0, close)), true)
+      assert.equal(out.endsWith("</body>"), true)
+      assert.equal(out.includes('id="inline-svg-sprite"'), true)
+    }),
+  )
 })
 
 test("flush writes a trailing incomplete tag after the stream ends", async () => {
