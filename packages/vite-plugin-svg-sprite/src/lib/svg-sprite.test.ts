@@ -277,6 +277,34 @@ test("dev index html follows a module whose attributes contain > or data-src", a
   assert.match(html, /id="icon-a"/)
 })
 
+test("a title that grows when lowercased still inlines the index sprite", async (t) => {
+  let { root, config, cleanup } = await createFixture(t, {
+    ...routeFiles,
+    "index.html":
+      '<!doctype html><title>İstanbul</title><body><script type="module" src="/home.js"></script></body>',
+  })
+
+  let server = await createServer({
+    ...config,
+    server: { host: "127.0.0.1", port: 0, watch: null },
+  })
+
+  cleanup(() => server.close())
+  await server.listen()
+  let origin = server.resolvedUrls?.local[0]
+  assert.ok(origin)
+  let html = await (await fetch(origin)).text()
+
+  assert.match(html, /id="icon-a"/)
+
+  await build({
+    ...config,
+    build: { outDir: "dist-title", rollupOptions: { input: path.join(root, "index.html") } },
+  })
+  let built = await fsp.readFile(path.join(root, "dist-title/index.html"), "utf8")
+  assert.match(built, /id="icon-a"/)
+})
+
 test("a subpath base still inlines the index sprite in dev and in the build", async (t) => {
   let { root, config, cleanup } = await createFixture(t, {
     ...routeFiles,

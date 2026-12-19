@@ -31,13 +31,15 @@ const HASH_LENGTH = 16
 function scriptOpenTags(html: string) {
   let tags: string[] = []
   let index = 0
-  let lower = html.toLowerCase()
+  let open = /<script/gi
 
   while (index < html.length) {
-    let start = lower.indexOf("<script", index)
+    open.lastIndex = index
+    let match = open.exec(html)
 
-    if (start === -1) break
+    if (!match) break
 
+    let start = match.index
     let next = html[start + 7]
 
     if (next && !/[\s/>]/.test(next)) {
