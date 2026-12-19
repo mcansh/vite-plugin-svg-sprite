@@ -232,6 +232,103 @@ test("the dev server inlines the sprite into index.html", async (t) => {
   assert.doesNotMatch(html, /id="icon-c"/)
 })
 
+test("dev index html reads unquoted module attributes and skips a scripting tag", async (t) => {
+  let { config, cleanup } = await createFixture(t, {
+    ...routeFiles,
+    "index.html":
+      '<!doctype html><body><scripting></scripting><script defer type = module src = /home.js ></script><script src type="module"></script><script type="module" src="//cdn.example/app.js"></script><script type="module" src="/missing.js></script></body>',
+  })
+
+  let server = await createServer({
+    ...config,
+    server: { host: "127.0.0.1", port: 0, watch: null },
+  })
+
+  cleanup(() => server.close())
+  await server.listen()
+  let origin = server.resolvedUrls?.local[0]
+  assert.ok(origin)
+  let html = await (await fetch(origin)).text()
+
+  assert.match(html, /id="icon-a"/)
+})
+
+test("dev index html follows a module whose attributes contain > or data-src", async (t) => {
+  let { config, cleanup } = await createFixture(t, {
+    ...routeFiles,
+    "index.html":
+      '<!doctype html><body><script data-src="/missing.js" src="/home.js" data-label="a > b" type="module"></script></body>',
+  })
+
+  let server = await createServer({
+    ...config,
+    server: { host: "127.0.0.1", port: 0, watch: null },
+  })
+
+  cleanup(() => server.close())
+  await server.listen()
+  let origin = server.resolvedUrls?.local[0]
+  assert.ok(origin)
+  let response = await fetch(origin)
+  let html = await response.text()
+
+  assert.equal(response.status, 200)
+  assert.match(html, /id="inline-svg-sprite"/)
+  assert.match(html, /id="icon-a"/)
+})
+
+test("a subpath base still inlines the index sprite in dev and in the build", async (t) => {
+  let { root, config, cleanup } = await createFixture(t, {
+    ...routeFiles,
+    "index.html": '<!doctype html><body><script type="module" src="/home.js"></script></body>',
+  })
+
+  let server = await createServer({
+    ...config,
+    base: "/app/",
+    server: { host: "127.0.0.1", port: 0, watch: null },
+  })
+
+  cleanup(() => server.close())
+  await server.listen()
+  let origin = server.resolvedUrls?.local[0]
+  assert.ok(origin)
+  let response = await fetch(new URL("/app/", origin))
+  let html = await response.text()
+
+  assert.equal(response.status, 200)
+  assert.match(html, /id="icon-a"/)
+
+  await build({
+    ...config,
+    base: "/app/",
+    build: { outDir: "dist-base", rollupOptions: { input: path.join(root, "index.html") } },
+  })
+  let built = await fsp.readFile(path.join(root, "dist-base/index.html"), "utf8")
+  assert.match(built, /id="icon-a"/)
+
+  await build({
+    ...config,
+    base: "./",
+    build: { outDir: "dist-relative", rollupOptions: { input: path.join(root, "index.html") } },
+  })
+  let relative = await fsp.readFile(path.join(root, "dist-relative/index.html"), "utf8")
+  assert.match(relative, /id="icon-a"/)
+
+  let bare = await createServer({
+    ...config,
+    base: "/app",
+    server: { host: "127.0.0.1", port: 0, watch: null },
+  })
+
+  cleanup(() => bare.close())
+  await bare.listen()
+  let bareOrigin = bare.resolvedUrls?.local[0]
+  assert.ok(bareOrigin)
+  let bareHtml = await (await fetch(new URL("/app/", bareOrigin))).text()
+  assert.match(bareHtml, /id="icon-a"/)
+})
+
 test("dev index html follows an inline module and ignores a public script", async (t) => {
   let { config, cleanup } = await createFixture(t, {
     ...routeFiles,

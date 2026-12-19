@@ -58,7 +58,8 @@ if [[ -n "$vite_dir" ]]; then
   cat > "$fixture/types.ts" <<'EOF'
 import href, { symbolId } from "./icon.svg"
 import { renderInlineSprite } from "virtual:@mcansh/vite-plugin-svg-sprite/ssr"
-export const values: [string, string, string] = [href, symbolId, renderInlineSprite([])]
+import { routeSpriteUrl } from "virtual:@mcansh/vite-plugin-svg-sprite/route-sheet"
+export const values: [string, string, string, string] = [href, symbolId, renderInlineSprite([]), routeSpriteUrl([])]
 EOF
   cat > "$fixture/tsconfig.json" <<'EOF'
 {
@@ -68,7 +69,7 @@ EOF
     "module": "ESNext",
     "moduleResolution": "bundler",
     "skipLibCheck": false,
-    "types": ["vite/client", "@mcansh/vite-plugin-svg-sprite/client"]
+    "types": ["vite/client", "@mcansh/vite-plugin-svg-sprite/inline/client"]
   },
   "files": ["types.ts"]
 }
@@ -87,7 +88,7 @@ EOF
     "module": "ESNext",
     "moduleResolution": "bundler",
     "skipLibCheck": false,
-    "types": ["vite/client", "@mcansh/vite-plugin-svg-sprite/sheet/client"]
+    "types": ["vite/client", "@mcansh/vite-plugin-svg-sprite/client"]
   },
   "files": ["sheet-types.ts"]
 }
