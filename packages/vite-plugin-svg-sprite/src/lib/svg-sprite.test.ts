@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
 import * as fsp from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
@@ -643,4 +644,43 @@ test("publishable packages declare sideEffects: false and emit no top-level side
 
   assert.equal(unused, control)
   assert.equal(partial, control)
+})
+
+test("dev SSR injection reads the manifest outside the Vite process", async (t) => {
+  let { root, config, cleanup } = await createFixture(t, routeFiles)
+
+  let server = await createServer({
+    ...config,
+    server: { host: "127.0.0.1", port: 0, watch: null },
+  })
+
+  cleanup(() => server.close())
+  await server.listen()
+  await server.transformRequest("/a.svg")
+
+  let loaded = await server.environments.ssr.pluginContainer.load(
+    "\0virtual:@mcansh/vite-plugin-svg-sprite/ssr",
+  )
+
+  let code = typeof loaded === "string" ? loaded : loaded?.code
+
+  assert.ok(code)
+
+  let moduleFile = path.join(root, "ssr-dev.mjs")
+  await fsp.writeFile(moduleFile, code)
+
+  let script = `
+    import { injectInlineSprite } from ${JSON.stringify(pathToFileURL(moduleFile).href)};
+    let response = await injectInlineSprite(new Response(
+      '<html><body><svg><use href="#icon-a"></use></svg></body></html>',
+      { headers: { "content-type": "text/html" } },
+    ));
+    let html = await response.text();
+    if (!html.includes('id="inline-svg-sprite"') || !html.includes('id="icon-a"')) {
+      console.error(html);
+      process.exit(1);
+    }
+  `
+
+  execFileSync(process.execPath, ["--input-type=module", "-e", script], { encoding: "utf8" })
 })

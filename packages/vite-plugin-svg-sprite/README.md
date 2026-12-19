@@ -98,7 +98,7 @@ Use Vite's `logLevel` to control plugin logging.
 
 ## Use an icon
 
-Import the default export. It is the `href` for `<use>`.
+Import the default export. It is the `href` for `<use>`. `vite/client` types that default as a string.
 
 ```tsx
 import iconHref from "./icon.svg"
@@ -200,7 +200,7 @@ A client navigation or lazy chunk evaluates its SVG modules. `ensureSymbols` ins
 
 ## External sprite sheet
 
-`svgSprite` is the file-backed mode. It emits `sprite.svg` by default (`spriteOutputName`), gives every symbol a hash long enough to stay unique, and reuses that sheet from the client build when the server build runs. Import the sheet URL from `virtual:@mcansh/vite-plugin-svg-sprite`. An SVG's default export is the sprite URL plus its fragment. Add `@mcansh/vite-plugin-svg-sprite/sheet/client` to TypeScript `types` for that virtual module and the default SVG export. `@mcansh/vite-plugin-svg-sprite/client` types the inline default `href` export, the named `symbolId` export, and the SSR helper.
+`svgSprite` is the file-backed mode. It emits `sprite.svg` by default (`spriteOutputName`), gives every symbol a hash long enough to stay unique, and reuses that sheet from the client build when the server build runs. Import the sheet URL from `virtual:@mcansh/vite-plugin-svg-sprite`. An SVG's default export is the sprite URL plus its fragment. Add `@mcansh/vite-plugin-svg-sprite/sheet/client` to TypeScript `types` for that virtual module. `@mcansh/vite-plugin-svg-sprite/client` also declares the sheet URL, plus the named `symbolId` export and the SSR helper. Vite's `vite/client` types already declare the SVG default export as a string.
 
 ```ts
 import { svgSprite } from "@mcansh/vite-plugin-svg-sprite"

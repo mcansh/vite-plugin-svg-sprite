@@ -53,3 +53,25 @@ fi
 cp "$compat_dir/$smoke_test" "$fixture/$smoke_test"
 printf '%s\n' '{"type":"module"}' > "$fixture/package.json"
 "$node_binary" --experimental-strip-types "$fixture/$smoke_test" "$target"
+
+if [[ -n "$vite_dir" ]]; then
+  cat > "$fixture/types.ts" <<'EOF'
+import href, { symbolId } from "./icon.svg"
+import spriteUrl from "virtual:@mcansh/vite-plugin-svg-sprite"
+export const values: [string, string, string] = [href, symbolId, spriteUrl]
+EOF
+  cat > "$fixture/tsconfig.json" <<'EOF'
+{
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "skipLibCheck": false,
+    "types": ["vite/client", "@mcansh/vite-plugin-svg-sprite/client"]
+  },
+  "files": ["types.ts"]
+}
+EOF
+  "$PWD/node_modules/.bin/tsc" -p "$fixture/tsconfig.json" --pretty false
+fi

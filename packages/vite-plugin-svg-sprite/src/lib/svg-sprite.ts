@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs"
+import { existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs"
 import * as fsp from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
@@ -109,20 +109,26 @@ function clientSsrModule() {
   ].join("\n")
 }
 
-function ssrModule(root: string, bakeManifest: boolean) {
+function ssrModule(bakeManifest: boolean, cacheDir: string) {
   let read = bakeManifest
     ? "  let manifest = baked;"
     : [
-        `  let registries = globalThis[${JSON.stringify(MANIFEST_KEY)}];`,
-        "  let live = registries && registries.get(spriteRoot);",
-        '  let manifest = typeof live === "function" ? live() : null;',
+        "  let manifest = null;",
+        "  try {",
+        '    manifest = JSON.parse(readFileSync(manifestPath, "utf8"));',
+        "  } catch {",
+        "    manifest = null;",
+        "  }",
       ].join("\n")
 
   return [
+    bakeManifest ? "" : 'import { readFileSync } from "node:fs";',
     `import { renderInlineSpriteFromManifest } from ${JSON.stringify(siblingSpecifier("sprite-html"))};`,
     `import { injectInlineSpriteResponse, inlineSvgSpriteMiddleware as createInlineSvgSpriteMiddleware } from ${JSON.stringify(siblingSpecifier("inject-sprite"))};`,
     bakeManifest ? `const baked = ${MANIFEST_TOKEN};` : "",
-    `const spriteRoot = ${JSON.stringify(root)};`,
+    bakeManifest
+      ? ""
+      : `const manifestPath = ${JSON.stringify(path.join(cacheDir, "inline-svg-sprite-manifest.json"))};`,
     "function currentManifest() {",
     read,
     "  return manifest;",
@@ -179,11 +185,25 @@ export function inlineSvgSprite(configOptions?: InlineSvgSpriteOptions): Plugin[
 
     let registries = holder[MANIFEST_KEY] ?? new Map()
     holder[MANIFEST_KEY] = registries
-    registries.set(config.root, () => ({
+    registries.set(config.root, () => currentDevManifest())
+    writeDevManifest()
+  }
+
+  function currentDevManifest(): InlineSpriteManifest {
+    return {
       symbols: Object.fromEntries(Array.from(devSymbols, ([id, icon]) => [id, icon.markup])),
       moduleSymbols: Object.fromEntries(devModuleSymbols),
       staticImports: Object.fromEntries(devImports),
-    }))
+    }
+  }
+
+  function writeDevManifest() {
+    let file = path.join(config.cacheDir, "inline-svg-sprite-manifest.json")
+    let temp = `${file}.${process.pid}.tmp`
+
+    mkdirSync(path.dirname(file), { recursive: true })
+    writeFileSync(temp, JSON.stringify(currentDevManifest()))
+    renameSync(temp, file)
   }
 
   function publishDevSymbol(id: string, icon: DevIcon | undefined) {
@@ -203,6 +223,8 @@ export function inlineSvgSprite(configOptions?: InlineSvgSpriteOptions): Plugin[
       devSymbols.delete(id)
       devServer?.ws.send({ type: "custom", event: "inline-svg-sprite:remove", data: { id } })
     }
+
+    writeDevManifest()
   }
 
   function dropDevIcon(file: string) {
@@ -224,6 +246,8 @@ export function inlineSvgSprite(configOptions?: InlineSvgSpriteOptions): Plugin[
         .find((candidate) => candidate.symbolId === symbolId)
 
       publishDevSymbol(symbolId, fallback)
+    } else {
+      writeDevManifest()
     }
   }
 
@@ -302,6 +326,7 @@ export function inlineSvgSprite(configOptions?: InlineSvgSpriteOptions): Plugin[
       }
     } catch {
       devImports.set(key, [])
+      writeDevManifest()
 
       return
     }
@@ -316,6 +341,7 @@ export function inlineSvgSprite(configOptions?: InlineSvgSpriteOptions): Plugin[
     }
 
     devImports.set(key, resolvedKeys)
+    writeDevManifest()
   }
 
   function readDevManifest() {
@@ -419,7 +445,7 @@ export function inlineSvgSprite(configOptions?: InlineSvgSpriteOptions): Plugin[
 
         if (this.environment.config.consumer !== "server") return clientSsrModule()
 
-        return ssrModule(config.root, config.command === "build")
+        return ssrModule(config.command === "build", config.cacheDir)
       },
 
       configResolved(resolved) {

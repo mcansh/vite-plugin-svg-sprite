@@ -21,6 +21,7 @@ esac
 exec "$node_binary" --experimental-strip-types --test "$@" \
   packages/vite-plugin-svg-sprite/src/lib/runtime-source.test.ts \
   packages/vite-plugin-svg-sprite/src/lib/sprite-html.test.ts \
+  packages/vite-plugin-svg-sprite/src/client-types.test.ts \
   packages/vite-plugin-svg-sprite/src/lib/svg-sprite.test.ts \
   packages/vite-plugin-svg-sprite/src/lib/inject-sprite.test.ts \
   packages/vite-plugin-svg-sprite/src/lib/external-sprite.test.ts \
