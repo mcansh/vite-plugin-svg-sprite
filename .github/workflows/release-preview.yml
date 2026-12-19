@@ -40,6 +40,6 @@ jobs:
 
       - name: Publish preview
         if: >-
-          github.repository == 'mcansh/vite-plugin-inline-svg-sprite' &&
+          github.repository == 'mcansh/vite-plugin-svg-sprite' &&
           (github.ref == 'refs/heads/main' || github.base_ref == 'dev')
         run: pnpm exec pkg-pr-new publish --pnpm './packages/*' --template './examples/*'

@@ -6,7 +6,7 @@ Vite plugin with two sprite modes on one export, `svgSprite(options)`.
 
 `svgSprite({ mode: "inline" })` injects the SVG symbols each page uses into one hidden inline sprite. Each SVG import default-exports `href` as `#<symbol-id>`, so `<use>` needs no extra request.
 
-Follow the [integration guide](https://github.com/mcansh/vite-plugin-inline-svg-sprite/blob/main/docs/content/integration.md) for setup and build checks. See the [documentation site source](https://github.com/mcansh/vite-plugin-inline-svg-sprite/tree/main/docs) for the Markdown and agent endpoints.
+Follow the [integration guide](https://github.com/mcansh/vite-plugin-svg-sprite/blob/dev/docs/content/integration.md) for setup and build checks. See the [documentation site source](https://github.com/mcansh/vite-plugin-svg-sprite/tree/dev/docs) for the Markdown and agent endpoints.
 
 ## How a route gets its symbols
 
@@ -235,4 +235,4 @@ The other apps under `examples/` are a Vite app and a React Router app.
 
 ## Security
 
-Report a vulnerability in private through the [security policy](https://github.com/mcansh/vite-plugin-inline-svg-sprite/security/policy).
+Report a vulnerability in private through the [security policy](https://github.com/mcansh/vite-plugin-svg-sprite/security/policy).

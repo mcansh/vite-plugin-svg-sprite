@@ -12,7 +12,7 @@ Security fixes ship for these versions.
 
 ## Reporting a Vulnerability
 
-Report a vulnerability in private through GitHub's [Report a vulnerability](https://github.com/mcansh/vite-plugin-inline-svg-sprite/security/advisories/new) form. Private reporting is enabled. Do not report it in a public issue.
+Report a vulnerability in private through GitHub's [Report a vulnerability](https://github.com/mcansh/vite-plugin-svg-sprite/security/advisories/new) form. Private reporting is enabled. Do not report it in a public issue.
 
 The report covers the published packages `@mcansh/vite-plugin-svg-sprite` and `@mcansh/svg-sprite-assembler`. The apps under `examples/` are out of scope. Report a vulnerability in a dependency to that project.
 

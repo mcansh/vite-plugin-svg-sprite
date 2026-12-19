@@ -10,11 +10,11 @@
     "vite",
     "vite-plugin"
   ],
-  "homepage": "https://github.com/mcansh/vite-plugin-inline-svg-sprite",
+  "homepage": "https://sprite.mcan.sh",
   "license": "MIT",
   "author": "Logan McAnsh <logan@mcan.sh> (https://mcan.sh)",
   "repository": {
-    "url": "git+https://github.com/mcansh/vite-plugin-inline-svg-sprite.git",
+    "url": "git+https://github.com/mcansh/vite-plugin-svg-sprite.git",
     "directory": "packages/vite-plugin-svg-sprite"
   },
   "funding": [

@@ -18,7 +18,7 @@ concurrency:
 jobs:
   release:
     name: 🦋 Changesets Release
-    if: github.repository == 'mcansh/vite-plugin-inline-svg-sprite'
+    if: github.repository == 'mcansh/vite-plugin-svg-sprite'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -54,7 +54,7 @@ jobs:
 
   comment:
     name: 📝 Comment on issues and pull requests
-    if: github.repository == 'mcansh/vite-plugin-inline-svg-sprite' && needs.release.outputs.published == 'true'
+    if: github.repository == 'mcansh/vite-plugin-svg-sprite' && needs.release.outputs.published == 'true'
     needs: [release]
     runs-on: ubuntu-latest
     timeout-minutes: 10

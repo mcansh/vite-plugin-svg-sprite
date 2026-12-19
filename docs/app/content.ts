@@ -6,7 +6,7 @@ import assemblerReadme from "../../packages/svg-sprite-assembler/README.md?raw"
 import pluginReadme from "../../packages/vite-plugin-svg-sprite/README.md?raw"
 import integrationGuide from "../content/integration.md?raw"
 
-export const repository = "https://github.com/mcansh/vite-plugin-inline-svg-sprite"
+export const repository = "https://github.com/mcansh/vite-plugin-svg-sprite"
 
 function page(path: string, title: string, summary: string, source: string) {
   let markdownPath = path === "/" ? "/index.md" : `${path}.md`
