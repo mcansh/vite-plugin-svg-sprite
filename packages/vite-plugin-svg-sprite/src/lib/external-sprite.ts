@@ -170,7 +170,7 @@ function sameSources(left: Map<string, string>, right: Map<string, string>) {
   return true
 }
 
-export function svgSprite(configOptions?: Config): Array<Plugin> {
+export function externalSvgSprite(configOptions?: Config): Array<Plugin> {
   let config: ResolvedConfig
   let js = String.raw
   let clientBuildRecordSchema = createClientBuildRecordSchema()
