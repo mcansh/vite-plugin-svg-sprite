@@ -2,7 +2,6 @@ import { createHash } from "node:crypto"
 import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs"
 import * as fsp from "node:fs/promises"
 import path from "node:path"
-import { fileURLToPath } from "node:url"
 
 import type { SpriteOptions } from "@mcansh/svg-sprite-assembler"
 import { renderSprite, SpriteRenderCache } from "@mcansh/svg-sprite-assembler"
@@ -138,9 +137,9 @@ function publicUrl(base: string, fileName: string) {
 }
 
 function siblingSpecifier(name: string) {
-  let extension = path.extname(fileURLToPath(import.meta.url))
+  let current = import.meta.filename
 
-  return fileURLToPath(new URL(`./${name}${extension}`, import.meta.url))
+  return path.join(path.dirname(current), `${name}${path.extname(current)}`)
 }
 
 function routeSheetModule(
