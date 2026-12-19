@@ -68,7 +68,7 @@ EOF
     "module": "ESNext",
     "moduleResolution": "bundler",
     "skipLibCheck": false,
-    "types": ["vite/client", "@mcansh/vite-plugin-svg-sprite/client"]
+    "types": ["vite/client", "@mcansh/vite-plugin-svg-sprite/inline/client"]
   },
   "files": ["types.ts"]
 }
@@ -87,7 +87,7 @@ EOF
     "module": "ESNext",
     "moduleResolution": "bundler",
     "skipLibCheck": false,
-    "types": ["vite/client", "@mcansh/vite-plugin-svg-sprite/sheet/client"]
+    "types": ["vite/client", "@mcansh/vite-plugin-svg-sprite/client"]
   },
   "files": ["sheet-types.ts"]
 }

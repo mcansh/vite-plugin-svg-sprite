@@ -25,6 +25,7 @@
   ],
   "files": [
     "client.d.ts",
+    "inline-client.d.ts",
     "sheet-client.d.ts",
     "dist",
     "package.json",
@@ -39,6 +40,9 @@
     "./client": {
       "types": "./client.d.ts"
     },
+    "./inline/client": {
+      "types": "./inline-client.d.ts"
+    },
     "./sheet/client": {
       "types": "./sheet-client.d.ts"
     }
@@ -49,6 +53,9 @@
       "./package.json": "./package.json",
       "./client": {
         "types": "./client.d.ts"
+      },
+      "./inline/client": {
+        "types": "./inline-client.d.ts"
       },
       "./sheet/client": {
         "types": "./sheet-client.d.ts"

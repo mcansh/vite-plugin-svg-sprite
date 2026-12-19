@@ -29,6 +29,9 @@ export default defineConfig({
         "./client": {
           types: "./client.d.ts",
         },
+        "./inline/client": {
+          types: "./inline-client.d.ts",
+        },
         "./sheet/client": {
           types: "./sheet-client.d.ts",
         },

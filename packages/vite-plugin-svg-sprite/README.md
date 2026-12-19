@@ -28,7 +28,7 @@ The plugin reads SVG files with Node's `node:fs/promises`. Its runtime dependenc
 
 `mode` is `"sheet"` when omitted.
 
-Use `mode: "inline"` when each document should contain only the symbols it renders. A Vite SPA gets `<svg id="inline-svg-sprite">` in `index.html` from `transformIndexHtml`, in dev and in the build, with no app code. The page follows `type="module"` scripts, including an inline module that Vite rewrites to a proxy URL. A classic script, and a file served from `public/`, stay out of that walk. A dynamic import still calls `ensureSymbols` and skips ids that are already in the sprite. An SSR app can wrap the HTML `Response` with `injectInlineSprite` or, in Remix 3, `inlineSvgSpriteMiddleware()`.
+Use `mode: "inline"` when each document should contain only the symbols it renders. A Vite SPA gets `<svg id="inline-svg-sprite">` in `index.html` from `transformIndexHtml`, in dev and in the build, with no app code. The page follows `type="module"` scripts, including an inline module that Vite rewrites to a proxy URL. A quoted attribute may contain `>`. The walk reads the real `src` attribute, so `data-src` does not replace it. A script URL that starts with the configured `base` is looked up without that prefix. A classic script, and a file served from `public/`, stay out of that walk. A dynamic import still calls `ensureSymbols` and skips ids that are already in the sprite. An SSR app can wrap the HTML `Response` with `injectInlineSprite` or, in Remix 3, `inlineSvgSpriteMiddleware()`.
 
 Use the default sheet when every page should reference one cacheable sprite file. The sheet contains every statically imported icon, including symbols that share filters across icons.
 
@@ -133,7 +133,9 @@ Omit `eager` to get loader functions. The loaded module calls `ensureSymbols`, w
 
 ## Add the client types
 
-For `mode: "inline"`, add `@mcansh/vite-plugin-svg-sprite/client` to `compilerOptions.types`. That entry declares the named `symbolId` export and the SSR helper. For the default sheet mode, add `@mcansh/vite-plugin-svg-sprite/sheet/client` instead. That entry declares the sheet URL and leaves the SVG module on Vite's default `href` type.
+For the default sheet mode, add `@mcansh/vite-plugin-svg-sprite/client` to `compilerOptions.types`. That entry declares the sheet URL and leaves the SVG module on Vite's default `href` type. `@mcansh/vite-plugin-svg-sprite/sheet/client` declares the same sheet URL.
+
+For `mode: "inline"`, add `@mcansh/vite-plugin-svg-sprite/inline/client` instead. That entry declares the named `symbolId` export and the SSR helper.
 
 ```json
 {
@@ -200,7 +202,7 @@ A client navigation or lazy chunk evaluates its SVG modules. `ensureSymbols` ins
 
 ## External sprite sheet
 
-`svgSprite` is the file-backed mode. It emits `sprite.svg` by default (`spriteOutputName`), gives every symbol a hash long enough to stay unique, and reuses that sheet from the client build when the server build runs. Import the sheet URL from `virtual:@mcansh/vite-plugin-svg-sprite`. An SVG's default export is the sprite URL plus its fragment. Add `@mcansh/vite-plugin-svg-sprite/sheet/client` to TypeScript `types` for that virtual module. `@mcansh/vite-plugin-svg-sprite/client` declares the named `symbolId` export and the SSR helper used by inline mode. Vite's `vite/client` types already declare the SVG default export as a string.
+`svgSprite` is the file-backed mode. It emits `sprite.svg` by default (`spriteOutputName`), gives every symbol a hash long enough to stay unique, and reuses that sheet from the client build when the server build runs. Import the sheet URL from `virtual:@mcansh/vite-plugin-svg-sprite`. An SVG's default export is the sprite URL plus its fragment. Add `@mcansh/vite-plugin-svg-sprite/client` to TypeScript `types` for that virtual module. `@mcansh/vite-plugin-svg-sprite/inline/client` declares the named `symbolId` export and the SSR helper used by inline mode. Vite's `vite/client` types already declare the SVG default export as a string.
 
 ```ts
 import { svgSprite } from "@mcansh/vite-plugin-svg-sprite"

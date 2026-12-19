@@ -28,6 +28,94 @@ const MANIFEST_KEY = "__viteInlineSvgSpriteManifests"
 const MANIFEST_TOKEN = "__INLINE_SVG_MANIFEST__"
 const HASH_LENGTH = 16
 
+function scriptOpenTags(html: string) {
+  let tags: string[] = []
+  let index = 0
+  let lower = html.toLowerCase()
+
+  while (index < html.length) {
+    let start = lower.indexOf("<script", index)
+
+    if (start === -1) break
+
+    let next = html[start + 7]
+
+    if (next && !/[\s/>]/.test(next)) {
+      index = start + 7
+      continue
+    }
+
+    let cursor = start + 7
+    let quote = ""
+
+    while (cursor < html.length) {
+      let char = html.charAt(cursor)
+
+      if (quote) {
+        if (char === quote) quote = ""
+      } else if (char === '"' || char === "'") quote = char
+      else if (char === ">") break
+
+      cursor += 1
+    }
+
+    tags.push(html.slice(start + 7, cursor))
+    index = cursor + 1
+  }
+
+  return tags
+}
+
+function readAttribute(attrs: string, name: string) {
+  let index = 0
+
+  while (index < attrs.length) {
+    while (index < attrs.length && /\s/.test(attrs.charAt(index))) index += 1
+
+    let start = index
+
+    while (index < attrs.length && !/[\s=]/.test(attrs.charAt(index))) index += 1
+
+    let attr = attrs.slice(start, index).toLowerCase()
+
+    if (!attr) {
+      index += 1
+      continue
+    }
+
+    while (index < attrs.length && /\s/.test(attrs.charAt(index))) index += 1
+
+    if (attrs[index] !== "=") {
+      if (attr === name) return ""
+      continue
+    }
+
+    index += 1
+
+    while (index < attrs.length && /\s/.test(attrs.charAt(index))) index += 1
+
+    let quote = attrs.charAt(index)
+    let value: string
+
+    if (quote === '"' || quote === "'") {
+      index += 1
+      let end = attrs.indexOf(quote, index)
+
+      value = end === -1 ? attrs.slice(index) : attrs.slice(index, end)
+      index = end === -1 ? attrs.length : end + 1
+    } else {
+      let end = index
+
+      while (end < attrs.length && !/\s/.test(attrs.charAt(end))) end += 1
+
+      value = attrs.slice(index, end)
+      index = end
+    }
+
+    if (attr === name) return value
+  }
+}
+
 type SpriteIcon = {
   relativePath: string
   digest: string
@@ -357,20 +445,29 @@ export function inlineSvgSprite(configOptions?: InlineSvgSpriteOptions): Plugin[
   function scriptSources(html: string) {
     let sources: string[] = []
 
-    for (let match of html.matchAll(/<script\b([^>]*)>/gi)) {
-      let attrs = match[1] ?? ""
+    for (let attrs of scriptOpenTags(html)) {
+      let type = readAttribute(attrs, "type")
 
-      if (!/\btype\s*=\s*(?:"module"|'module'|module)(?:\s|$)/i.test(attrs)) continue
+      if (type?.toLowerCase() !== "module") continue
 
-      let srcMatch = /\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)')/i.exec(attrs)
-      let src = srcMatch?.[1] ?? srcMatch?.[2]
+      let src = readAttribute(attrs, "src")
 
       if (!src || /^(?:[a-z]+:)?\/\//i.test(src)) continue
-      src = src.replaceAll("&amp;", "&")
+      src = withoutBase(src.replaceAll("&amp;", "&"))
       sources.push(src.startsWith("/") ? src : `/${src.replace(/^\.\//, "")}`)
     }
 
     return sources
+  }
+
+  function withoutBase(src: string) {
+    let base = config.base === "./" ? "/" : config.base
+
+    if (base === "/" || !src.startsWith(base)) return src
+
+    let rest = src.slice(base.length)
+
+    return rest.startsWith("/") ? rest : `/${rest}`
   }
 
   async function spriteForDevIndex(server: ViteDevServer, html: string) {

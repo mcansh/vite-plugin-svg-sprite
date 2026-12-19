@@ -47,7 +47,7 @@ async function typecheck(reference: string, source: string) {
 
 test("documented client types accept Vite's SVG default and the sheet URL", async () => {
   await typecheck(
-    path.join(packageRoot, "client.d.ts"),
+    path.join(packageRoot, "inline-client.d.ts"),
     [
       'import href, { symbolId } from "./icon.svg";',
       'import { renderInlineSprite } from "virtual:@mcansh/vite-plugin-svg-sprite/ssr";',
@@ -56,7 +56,7 @@ test("documented client types accept Vite's SVG default and the sheet URL", asyn
   )
 
   await typecheck(
-    path.join(packageRoot, "sheet-client.d.ts"),
+    path.join(packageRoot, "client.d.ts"),
     [
       'import href from "./icon.svg";',
       'import spriteUrl from "virtual:@mcansh/vite-plugin-svg-sprite";',
