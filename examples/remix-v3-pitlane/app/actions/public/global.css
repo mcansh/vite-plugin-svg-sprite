@@ -88,12 +88,23 @@ button {
   font-size: 0.875rem;
   font-weight: 650;
   text-decoration: none;
+
+  @media (prefers-color-scheme: dark) {
+    color: #cbd5e1;
+    border-color: #0f172a;
+  }
 }
 
 .route-nav a[aria-current="page"] {
   background: #0f172a;
   border-color: #0f172a;
   color: #fff;
+
+  @media (prefers-color-scheme: dark) {
+    background: #fff;
+    border-color: #fff;
+    color: #0f172a;
+  }
 }
 
 .gallery {
