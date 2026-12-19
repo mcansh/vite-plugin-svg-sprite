@@ -143,6 +143,16 @@ function siblingSpecifier(name: string) {
   return path.join(path.dirname(current), `${name}${path.extname(current)}`)
 }
 
+function browserManifestPublish(base: string) {
+  let manifestUrl = publicUrl(base, `@id/__x00__${ROUTE_SHEET_MANIFEST_ID}`)
+
+  return [
+    `await import(/* @vite-ignore */ ${JSON.stringify(`${manifestUrl}?t=`)} + Date.now()).then((loaded) => {`,
+    `  globalThis[${JSON.stringify(BROWSER_MANIFEST_KEY)}] = loaded.routeSheetManifest;`,
+    `});`,
+  ].join("\n")
+}
+
 function routeSheetModule(
   root: string,
   bake: boolean,
@@ -543,7 +553,11 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
       async resolveId(id, importer) {
         if (id === ROUTE_SHEET_ID) return RESOLVED_ROUTE_SHEET
 
-        if (id === ROUTE_SHEET_MANIFEST_ID) return RESOLVED_ROUTE_SHEET_MANIFEST
+        if (stripQuery(id) === ROUTE_SHEET_MANIFEST_ID) {
+          let query = id.slice(ROUTE_SHEET_MANIFEST_ID.length)
+
+          return `${RESOLVED_ROUTE_SHEET_MANIFEST}${query}`
+        }
 
         let svgPath = svgImportPath(id)
 
@@ -566,7 +580,7 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
       },
 
       async load(id) {
-        if (id === RESOLVED_ROUTE_SHEET_MANIFEST) {
+        if (stripQuery(id) === RESOLVED_ROUTE_SHEET_MANIFEST) {
           let moduleUrls = devModuleUrls()
 
           publishedManifest = JSON.stringify(moduleUrls)
@@ -1135,6 +1149,14 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
 
         devImports.set(key, children)
         refreshClientManifest()
+
+        if (this.environment.config.consumer !== "client") return
+
+        let file = stripQuery(id)
+
+        if (!file.startsWith(root) || !scriptImporter.test(file)) return
+
+        return `${code}\n${browserManifestPublish(config.base)}\n`
       },
     },
   ]

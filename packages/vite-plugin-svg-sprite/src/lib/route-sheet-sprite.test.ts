@@ -2405,6 +2405,99 @@ test("a running browser helper sees the route sheet after a lazy import", async 
   assert.equal(helper.routeSpriteUrl(["home.js"]), sheetPath(home.a).split("?")[0])
 })
 
+test("a lazy route import publishes the sheet before the import resolves", async (t) => {
+  let { root, cleanup } = await createFixture(t, {
+    "a.svg": icons["a.svg"],
+    "home.js": `
+      import a from "./a.svg";
+      export { a };
+    `,
+  })
+
+  let server = await createServer({
+    root,
+    configFile: false,
+    logLevel: "error",
+    plugins: spritePlugins(),
+    server: { host: "127.0.0.1", port: 0 },
+  })
+
+  cleanup(() => server.close())
+  await server.listen()
+
+  let helper = await loadClientRouteSheet(server)
+
+  assert.equal(helper.routeSpriteUrl(["home.js"]), "")
+
+  let home = await server.transformRequest("/home.js")
+
+  assert.ok(home?.code)
+
+  let iconSpecifier = home.code.match(/from "([^"]*route-icon[^"]*)"/)?.[1]
+
+  assert.ok(iconSpecifier)
+
+  let icon = await server.transformRequest(
+    iconSpecifier.startsWith("/@id/__x00__")
+      ? `\0${iconSpecifier.slice("/@id/__x00__".length)}`
+      : iconSpecifier,
+  )
+
+  assert.ok(icon?.code)
+
+  let svgSpecifier = icon.code.match(/from "([^"]*a\.svg[^"]*)"/)?.[1]
+
+  assert.ok(svgSpecifier)
+
+  let svg = await server.transformRequest(svgSpecifier)
+
+  assert.ok(svg?.code)
+
+  let dir = await fsp.mkdtemp(path.join(os.tmpdir(), "route-sheet-lazy-"))
+
+  cleanup(() => fsp.rm(dir, { recursive: true, force: true }))
+
+  let stripClient = (code: string) =>
+    code
+      .replace(/import\s*\{[^}]*\}\s*from\s*["']\/@vite\/client["'];?/g, "")
+      .replace(/import\.meta\.hot\s*=\s*[^;]+;/g, "")
+      .replace(/if\s*\(import\.meta\.hot\)\s*\{[\s\S]*?\n\}/g, "")
+      .replace(/if\s*\(import\.meta\.hot\)\s*import\.meta\.hot\.accept\(\);?/g, "")
+
+  let svgFile = path.join(dir, "a.mjs")
+  let iconFile = path.join(dir, "icon.mjs")
+  let homeFile = path.join(dir, "home.mjs")
+
+  await fsp.writeFile(svgFile, stripClient(svg.code))
+  await fsp.writeFile(
+    iconFile,
+    stripClient(icon.code).replace(svgSpecifier, pathToFileURL(svgFile).href),
+  )
+
+  let manifest = await server.transformRequest(
+    "virtual:@mcansh/vite-plugin-svg-sprite/route-sheet-manifest?t=1",
+  )
+
+  assert.ok(manifest?.code)
+
+  let manifestFile = path.join(dir, "manifest.mjs")
+
+  await fsp.writeFile(manifestFile, stripClient(manifest.code))
+
+  let homeCode = stripClient(home.code)
+    .replace(iconSpecifier, pathToFileURL(iconFile).href)
+    .replace(
+      /await import\(\/\* @vite-ignore \*\/ __vite__injectQuery\("[^"]+" \+ Date\.now\(\), 'import'\)\)/,
+      `await import(${JSON.stringify(pathToFileURL(manifestFile).href)})`,
+    )
+
+  await fsp.writeFile(homeFile, homeCode)
+
+  let loaded = await import(pathToFileURL(homeFile).href)
+
+  assert.equal(helper.routeSpriteUrl(["home.js"]), sheetPath(loaded.a).split("?")[0])
+})
+
 test("closing dev keeps the client build record for the next server build", async (t) => {
   let { root } = await createFixture(t, {
     "client.js": "export const ready = true;\n",
