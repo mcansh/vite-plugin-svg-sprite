@@ -114,3 +114,207 @@ test("routeSpriteUrl resolves one sheet and refuses two different sheets", () =>
   assert.equal(routeSpriteUrlForManifest(manifest, ["home.js", "about.js"]), "")
   assert.equal(routeSpriteUrlForManifest(manifest, ["missing.js"]), "")
 })
+
+test("a nested layout stays the sheet owner under a wider icon branch", () => {
+  let { scopeByModule, iconsByScope } = graph(
+    {
+      "app.js": ["layout.js", "other.js"],
+      "layout.js": ["home.js", "about.js"],
+      "home.js": [],
+      "about.js": [],
+      "other.js": [],
+    },
+    {
+      "home.js": ["a.svg"],
+      "about.js": ["b.svg"],
+      "other.js": ["c.svg"],
+    },
+  )
+
+  assert.equal(scopeByModule.get("home.js"), "layout.js")
+  assert.equal(scopeByModule.get("about.js"), "layout.js")
+  assert.equal(scopeByModule.get("layout.js"), "layout.js")
+  assert.equal(scopeByModule.get("other.js"), "other.js")
+  assert.deepEqual(iconsByScope.get("layout.js"), ["a.svg", "b.svg"])
+  assert.deepEqual(iconsByScope.get("other.js"), ["c.svg"])
+})
+
+test("a cyclic import graph still assigns a sheet", () => {
+  let { scopeByModule, iconsByScope } = graph(
+    {
+      "root.js": ["a.js"],
+      "a.js": ["b.js"],
+      "b.js": ["a.js"],
+    },
+    {
+      "a.js": ["a.svg"],
+      "b.js": ["b.svg"],
+    },
+  )
+
+  assert.equal(scopeByModule.get("a.js"), "a.js")
+  assert.equal(scopeByModule.get("b.js"), "a.js")
+  assert.deepEqual(iconsByScope.get("a.js"), ["a.svg", "b.svg"])
+})
+
+test("a disconnected import cycle keeps each module on its own sheet", () => {
+  let { scopeByModule, iconsByScope } = graph(
+    {
+      "root.js": ["home.js"],
+      "home.js": [],
+      "left.js": ["right.js"],
+      "right.js": ["left.js"],
+    },
+    {
+      "home.js": ["a.svg"],
+      "left.js": ["b.svg"],
+      "right.js": ["c.svg"],
+    },
+  )
+
+  assert.equal(scopeByModule.get("home.js"), "root.js")
+  assert.equal(scopeByModule.get("left.js"), "left.js")
+  assert.equal(scopeByModule.get("right.js"), "right.js")
+  assert.deepEqual(iconsByScope.get("left.js"), ["b.svg"])
+  assert.deepEqual(iconsByScope.get("right.js"), ["c.svg"])
+})
+
+test("a module with no icons still reaches an icon through one child", () => {
+  let { scopeByModule, iconsByScope } = graph(
+    {
+      "root.js": ["mid.js"],
+      "mid.js": ["helper.js", "icon.js"],
+      "helper.js": [],
+      "icon.js": [],
+    },
+    {
+      "icon.js": ["a.svg"],
+    },
+  )
+
+  assert.equal(scopeByModule.get("mid.js"), "root.js")
+  assert.equal(scopeByModule.get("icon.js"), "root.js")
+  assert.deepEqual(iconsByScope.get("root.js"), ["a.svg"])
+})
+
+test("two graph roots still stop when a parent walk revisits a module", () => {
+  let { scopeByModule, iconsByScope } = graph(
+    {
+      "home.js": ["shared.js"],
+      "about.js": ["shared.js"],
+      "shared.js": ["home.js"],
+    },
+    {
+      "home.js": ["a.svg"],
+      "about.js": ["b.svg"],
+      "shared.js": ["shared.svg"],
+    },
+  )
+
+  assert.equal(scopeByModule.get("home.js"), "shared.js")
+  assert.equal(scopeByModule.get("about.js"), "about.js")
+  assert.equal(scopeByModule.get("shared.js"), "shared.js")
+  assert.deepEqual(iconsByScope.get("shared.js"), ["a.svg", "shared.svg"])
+  assert.deepEqual(iconsByScope.get("about.js"), ["b.svg"])
+})
+
+test("two graph roots keep each module on its own sheet", () => {
+  let { scopeByModule, iconsByScope } = graph(
+    {
+      "home.js": ["shared.js"],
+      "about.js": ["shared.js"],
+      "shared.js": [],
+      "orphan.js": [],
+    },
+    {
+      "home.js": ["a.svg", "a.svg"],
+      "about.js": ["b.svg"],
+      "shared.js": ["shared.svg"],
+      "orphan.js": ["c.svg"],
+    },
+  )
+
+  assert.equal(scopeByModule.get("home.js"), "home.js")
+  assert.equal(scopeByModule.get("shared.js"), "shared.js")
+  assert.equal(scopeByModule.get("orphan.js"), "orphan.js")
+  assert.deepEqual(iconsByScope.get("home.js"), ["a.svg"])
+  assert.deepEqual(iconsByScope.get("shared.js"), ["shared.svg"])
+})
+
+test("routeSpriteUrl accepts file URLs, Windows paths, and query suffixes", () => {
+  let manifest = {
+    moduleUrls: {
+      "home.js": "/assets/route-sprite-home.svg",
+      "src/home.js": "/assets/route-sprite-src.svg",
+      "C:/app/home.js": "/assets/route-sprite-win.svg",
+    },
+  }
+
+  assert.equal(
+    routeSpriteUrlForManifest(manifest, ["file:///tmp/app/home.js"]),
+    "/assets/route-sprite-home.svg",
+  )
+  assert.equal(
+    routeSpriteUrlForManifest(manifest, ["file:///C:/app/home.js"]),
+    "/assets/route-sprite-win.svg",
+  )
+  assert.equal(
+    routeSpriteUrlForManifest({ moduleUrls: { "src/home.js": "/assets/route-sprite-src.svg" } }, [
+      "/tmp/app/src/home.js",
+    ]),
+    "/assets/route-sprite-src.svg",
+  )
+  assert.equal(
+    routeSpriteUrlForManifest(
+      {
+        moduleUrls: {
+          "app/home.js": "/assets/route-sprite-app.svg",
+          "home.js": "/assets/route-sprite-home.svg",
+        },
+      },
+      ["/tmp/app/home.js"],
+    ),
+    "",
+  )
+  assert.equal(routeSpriteUrlForManifest({ moduleUrls: { "home.js": "" } }, ["home.js"]), "")
+})
+
+test("a route can import a helper that reaches no icon", () => {
+  let { scopeByModule, iconsByScope } = graph(
+    {
+      "home.js": ["helper.js", "private.js"],
+      "helper.js": [],
+      "private.js": [],
+    },
+    {
+      "home.js": ["a.svg"],
+      "private.js": ["extra.svg"],
+      "orphan.svg-owner": ["c.svg"],
+    },
+  )
+
+  assert.equal(scopeByModule.get("helper.js"), "home.js")
+  assert.equal(scopeByModule.get("private.js"), "home.js")
+  assert.deepEqual(iconsByScope.get("home.js"), ["a.svg", "extra.svg"])
+  assert.deepEqual(iconsByScope.get("orphan.svg-owner"), ["c.svg"])
+})
+
+test("a module imported by two parents stays on its own sheet", () => {
+  let { scopeByModule, iconsByScope } = graph(
+    {
+      "home.js": ["shared.js"],
+      "about.js": ["shared.js"],
+      "shared.js": ["icon-host.js"],
+      "icon-host.js": [],
+    },
+    {
+      "home.js": ["a.svg"],
+      "about.js": ["b.svg"],
+      "icon-host.js": ["shared.svg"],
+    },
+  )
+
+  assert.equal(scopeByModule.get("shared.js"), "shared.js")
+  assert.equal(scopeByModule.get("icon-host.js"), "icon-host.js")
+  assert.deepEqual(iconsByScope.get("icon-host.js"), ["shared.svg"])
+})

@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url"
 
 import { symbolIdsInSprite } from "@mcansh/svg-sprite-assembler"
 import type { InlineConfig } from "vite"
-import { build, createBuilder, createServer } from "vite"
+import { build, createBuilder, createLogger, createServer } from "vite"
 
 import { svgSprite } from "../index.ts"
 
@@ -333,6 +333,420 @@ test("the dev server serves a route sheet and updates it when an icon changes", 
   assert.match(removed, /id="icon-extra"/)
 })
 
+test("a client build with emitAssets false keeps route sheets and drops source icons", async (t) => {
+  let { root } = await createFixture(t, {
+    "icon.svg": icons["a.svg"],
+    "photo.svg": icons["b.svg"],
+    "entry.js": `
+      import href from "./icon.svg";
+      import photo from "./photo.svg?url";
+      export { href, photo };
+      globalThis.__entry = { href, photo };
+    `,
+  })
+
+  let result = await build({
+    root,
+    configFile: false,
+    logLevel: "error",
+    plugins: [
+      {
+        name: "emit-extra-asset",
+        enforce: "pre",
+        generateBundle() {
+          this.emitFile({ type: "asset", fileName: "extra.txt", source: "extra" })
+        },
+      },
+      ...spritePlugins(),
+    ],
+    build: {
+      emitAssets: false,
+      write: false,
+      minify: false,
+      rollupOptions: { input: path.join(root, "entry.js") },
+    },
+  })
+
+  assert.ok("output" in result)
+  assert.equal(
+    result.output.some((file) => file.type === "asset" && file.fileName.includes("route-sprite-")),
+    true,
+  )
+  assert.equal(
+    result.output.some((file) => file.type === "asset" && file.fileName === "extra.txt"),
+    false,
+  )
+})
+
+test("an SSR build with emitAssets false keeps route sheets in the bundle", async (t) => {
+  let { root } = await createFixture(t, {
+    "icon.svg": icons["a.svg"],
+    "entry.js": `
+      import href from "./icon.svg";
+      export { href };
+      globalThis.__entry = href;
+    `,
+  })
+
+  let result = await build({
+    root,
+    configFile: false,
+    logLevel: "error",
+    plugins: spritePlugins(),
+    build: {
+      ssr: true,
+      emitAssets: false,
+      write: false,
+      rollupOptions: { input: path.join(root, "entry.js") },
+    },
+  })
+
+  assert.ok("output" in result)
+  assert.equal(
+    result.output.some((file) => file.type === "asset" && file.fileName.includes("route-sprite-")),
+    true,
+  )
+})
+
+test("dev serves route sheets when base is relative", async (t) => {
+  let { root, cleanup } = await createFixture(t, {
+    "icon.svg": icons["a.svg"],
+    "entry.js": `
+      import href from "./icon.svg";
+      export { href };
+      globalThis.__entry = href;
+    `,
+  })
+
+  let server = await createServer({
+    root,
+    base: "./",
+    configFile: false,
+    logLevel: "error",
+    plugins: spritePlugins(),
+    server: { host: "127.0.0.1", port: 0, hmr: false, watch: null },
+  })
+
+  cleanup(() => server.close())
+  await server.listen()
+
+  let origin = server.resolvedUrls?.local[0]
+
+  assert.ok(origin)
+
+  let entry = await server.ssrLoadModule("/entry.js")
+  let response = await fetch(new URL(sheetPath(entry.href), origin))
+
+  assert.equal(response.status, 200)
+  assert.match(await response.text(), /id="icon-icon"/)
+})
+
+test("dev loads a dynamic icon beside an unresolved dynamic import", async (t) => {
+  let { root, cleanup } = await createFixture(t, {
+    "icon.svg": icons["a.svg"],
+    "other.svg": icons["b.svg"],
+    "lazy.js": "export const ready = true;\n",
+    "entry.js": `
+      export function loadMissing() { return import("./missing-mod.js"); }
+      export function loadLazy() { return import("./lazy.js"); }
+      export function loadIcon() { return import("./icon.svg"); }
+      export function loadOther() { return import("./other.svg"); }
+    `,
+  })
+
+  let server = await createServer({
+    root,
+    configFile: false,
+    logLevel: "error",
+    plugins: spritePlugins(),
+    server: { host: "127.0.0.1", port: 0, hmr: false, watch: null },
+  })
+
+  cleanup(() => server.close())
+  await server.listen()
+
+  let entry = await server.ssrLoadModule("/entry.js")
+  let icon = await entry.loadIcon()
+  let other = await entry.loadOther()
+
+  assert.match(icon.default, /#icon-icon$/)
+  assert.match(other.default, /#icon-other$/)
+  await assert.rejects(() => entry.loadMissing())
+})
+
+test("dev treats a broken importer as a static icon import", async (t) => {
+  let { root, cleanup } = await createFixture(t, {
+    "icon.svg": icons["a.svg"],
+    "entry.js": `
+      import href from "./icon.svg";
+      export { href };
+      globalThis.__entry = href;
+    `,
+  })
+
+  let server = await createServer({
+    root,
+    configFile: false,
+    logLevel: "error",
+    plugins: spritePlugins(),
+    server: { host: "127.0.0.1", port: 0, hmr: false, watch: null },
+  })
+
+  cleanup(() => server.close())
+  await server.listen()
+  await server.ssrLoadModule("/entry.js")
+  await fsp.writeFile(path.join(root, "entry.js"), "export default (")
+  await assert.rejects(() => server.transformRequest("/entry.js"))
+
+  let icon = [...server.moduleGraph.idToModuleMap.keys()].find((id) => id.includes("route-icon"))
+
+  assert.ok(icon)
+  await server.transformRequest(icon)
+})
+
+test("dev ignores unlink events for files that are not loaded icons", async (t) => {
+  let { root, cleanup } = await createFixture(t, routeModules)
+
+  let server = await createServer({
+    root,
+    configFile: false,
+    logLevel: "error",
+    plugins: spritePlugins(),
+    server: { host: "127.0.0.1", port: 0, hmr: false, watch: null },
+  })
+
+  cleanup(() => server.close())
+  await server.listen()
+  await server.ssrLoadModule("/home.js")
+  server.watcher.emit("unlink", path.join(root, "missing.svg"))
+
+  let home = await server.ssrLoadModule("/home.js")
+
+  assert.match(home.a, /#icon-a$/)
+})
+
+test("a dynamic import of a script stays off the parent route sheet", async (t) => {
+  let { root } = await createFixture(t, {
+    "icon.svg": icons["a.svg"],
+    "lazy.js": "export const ready = true;\n",
+    "entry.js": `
+      import href from "./icon.svg";
+      export { href };
+      export function loadLazy() { return import("./lazy.js"); }
+      globalThis.__entry = href;
+    `,
+  })
+
+  await build({
+    root,
+    configFile: false,
+    logLevel: "error",
+    plugins: spritePlugins(),
+    build: {
+      ssr: true,
+      outDir: "dist-lazy-script",
+      minify: false,
+      rollupOptions: { input: path.join(root, "entry.js") },
+    },
+  })
+
+  let entry = await import(await outputHref(root, "dist-lazy-script", "entry"))
+
+  assert.match(entry.href, /#icon-icon$/)
+  assert.equal((await entry.loadLazy()).ready, true)
+})
+
+test("dev leaves an unresolved import out of the route graph", async (t) => {
+  let { root, cleanup } = await createFixture(t, {
+    "icon.svg": icons["a.svg"],
+    "entry.js": `
+      import href from "./icon.svg";
+      import "./missing.js";
+      export { href };
+      globalThis.__entry = href;
+    `,
+  })
+
+  let server = await createServer({
+    root,
+    configFile: false,
+    logLevel: "error",
+    plugins: spritePlugins(),
+    server: { host: "127.0.0.1", port: 0, hmr: false, watch: null },
+  })
+
+  cleanup(() => server.close())
+  await server.listen()
+  await server.transformRequest("/entry.js").catch(() => null)
+
+  let origin = server.resolvedUrls?.local[0]
+
+  assert.ok(origin)
+})
+
+test("a missing SVG import fails the route-sheet build", async (t) => {
+  let { root } = await createFixture(t, {
+    "entry.js": `
+      import href from "./missing.svg";
+      export { href };
+    `,
+  })
+
+  await assert.rejects(() =>
+    build({
+      root,
+      configFile: false,
+      logLevel: "error",
+      plugins: spritePlugins(),
+      build: {
+        ssr: true,
+        write: false,
+        rollupOptions: { input: path.join(root, "entry.js") },
+      },
+    }),
+  )
+})
+
+test("a build with no SVG imports emits no route sheet", async (t) => {
+  let { root } = await createFixture(t, {
+    "entry.js": "export const ready = true;\nglobalThis.__ready = true;\n",
+  })
+
+  let result = await build({
+    root,
+    configFile: false,
+    logLevel: "error",
+    plugins: spritePlugins(),
+    build: { write: false, rollupOptions: { input: path.join(root, "entry.js") } },
+  })
+
+  assert.ok("output" in result)
+  assert.equal(
+    result.output.some((file) => file.type === "asset" && file.fileName.includes("route-sprite-")),
+    false,
+  )
+})
+
+test("an absolute outDir still publishes the route sheet", async (t) => {
+  let { root } = await createFixture(t, {
+    "icon.svg": icons["a.svg"],
+    "entry.js": `
+      import href from "./icon.svg";
+      export { href };
+      globalThis.__entry = href;
+    `,
+  })
+
+  let outDir = path.join(root, "dist-absolute")
+
+  await build({
+    root,
+    configFile: false,
+    logLevel: "error",
+    plugins: spritePlugins(),
+    build: {
+      ssr: true,
+      outDir,
+      minify: false,
+      rollupOptions: { input: path.join(root, "entry.js") },
+    },
+  })
+
+  let entry = await import(await outputHref(root, "dist-absolute", "entry"))
+
+  assert.match(entry.href, /route-sprite-[a-f0-9]{16}\.svg#icon-icon$/)
+})
+
+test("a custom SVG query still joins the route sheet", async (t) => {
+  let { root } = await createFixture(t, {
+    "icon.svg": icons["a.svg"],
+    "entry.js": `
+      import href from "./icon.svg?sprite";
+      export { href };
+      globalThis.__entry = href;
+    `,
+  })
+
+  await build({
+    root,
+    configFile: false,
+    logLevel: "error",
+    plugins: spritePlugins(),
+    build: {
+      ssr: true,
+      outDir: "dist-query",
+      minify: false,
+      rollupOptions: { input: path.join(root, "entry.js") },
+    },
+  })
+
+  let entry = await import(await outputHref(root, "dist-query", "entry"))
+
+  assert.match(entry.href, /#icon-icon$/)
+})
+
+test("an external import stays out of the route graph", async (t) => {
+  let { root } = await createFixture(t, {
+    "icon.svg": icons["a.svg"],
+    "entry.js": `
+      import path from "node:path";
+      import href from "./icon.svg";
+      export { href, path };
+      globalThis.__entry = href;
+    `,
+  })
+
+  await build({
+    root,
+    configFile: false,
+    logLevel: "error",
+    plugins: spritePlugins(),
+    build: {
+      ssr: true,
+      outDir: "dist-external",
+      minify: false,
+      rollupOptions: { input: path.join(root, "entry.js"), external: ["node:path"] },
+    },
+  })
+
+  let entry = await import(await outputHref(root, "dist-external", "entry"))
+
+  assert.match(entry.href, /#icon-icon$/)
+})
+
+test("dev honors an explicit watch cwd when an icon is removed", async (t) => {
+  let { root, cleanup } = await createFixture(t, routeModules)
+
+  let server = await createServer({
+    root,
+    configFile: false,
+    logLevel: "error",
+    plugins: spritePlugins(),
+    server: {
+      host: "127.0.0.1",
+      port: 0,
+      hmr: false,
+      watch: { cwd: root },
+    },
+  })
+
+  cleanup(() => server.close())
+  await server.listen()
+  await server.ssrLoadModule("/home.js")
+  await fsp.rm(path.join(root, "a.svg"))
+  server.watcher.emit("unlink", "a.svg")
+
+  let home = await server.ssrLoadModule("/home.js")
+  let origin = server.resolvedUrls?.local[0]
+
+  assert.ok(origin)
+
+  let sheet = await (await fetch(new URL(sheetPath(home.extra), origin))).text()
+
+  assert.doesNotMatch(sheet, /id="icon-a"/)
+  assert.match(sheet, /id="icon-extra"/)
+})
+
 test("plain SVG queries stay asset imports in route-sheet mode", async (t) => {
   let { root } = await createFixture(t, {
     ...icons,
@@ -587,4 +1001,329 @@ test("a server entry that imports every route still emits one client sheet per r
   assert.doesNotMatch(homeSheet, /id="icon-b"/)
   assert.match(aboutSheet, /id="icon-b"/)
   assert.doesNotMatch(aboutSheet, /id="icon-a"/)
+})
+
+test("duplicate symbol ids warn in a route-sheet build and in dev", async (t) => {
+  let warnings: string[] = []
+  let logger = createLogger("silent")
+  let original = logger.warn.bind(logger)
+
+  logger.warn = (message, options) => {
+    warnings.push(String(message))
+    original(message, options)
+  }
+
+  let { root, cleanup } = await createFixture(t, {
+    "x/arrow.svg": svg("M0 0h1v1z"),
+    "y/arrow.svg": svg("M1 0h1v1z"),
+    "entry.js": `
+      import x from "./x/arrow.svg";
+      import y from "./y/arrow.svg";
+      export { x, y };
+      globalThis.__entry = { x, y };
+    `,
+  })
+
+  await build({
+    root,
+    configFile: false,
+    logLevel: "warn",
+    customLogger: logger,
+    plugins: spritePlugins(),
+    build: {
+      ssr: true,
+      write: false,
+      rollupOptions: { input: path.join(root, "entry.js") },
+    },
+  })
+
+  assert.match(warnings.join("\n"), /duplicate symbol id "icon-arrow"/)
+
+  warnings.length = 0
+
+  let server = await createServer({
+    root,
+    configFile: false,
+    logLevel: "warn",
+    customLogger: logger,
+    plugins: spritePlugins(),
+    server: { host: "127.0.0.1", port: 0, hmr: false, watch: null },
+  })
+
+  cleanup(() => server.close())
+  await server.listen()
+  await server.ssrLoadModule("/entry.js")
+
+  assert.match(warnings.join("\n"), /duplicate symbol id "icon-arrow"/)
+})
+
+test("a server build with emitAssets false still publishes route sheets to the client outDir", async (t) => {
+  let { root } = await createFixture(t, {
+    ...icons,
+    "home.js": `
+      import a from "./a.svg";
+      export { a };
+      globalThis.__home = a;
+    `,
+  })
+
+  let builder = await createBuilder(
+    {
+      root,
+      configFile: false,
+      logLevel: "error",
+      plugins: spritePlugins(),
+      builder: {},
+      environments: {
+        client: {
+          build: {
+            outDir: "dist-client",
+            minify: false,
+            emptyOutDir: true,
+            rollupOptions: { input: path.join(root, "home.js") },
+          },
+        },
+        ssr: {
+          build: {
+            outDir: "dist-ssr",
+            minify: false,
+            emitAssets: false,
+            emptyOutDir: true,
+            rollupOptions: { input: path.join(root, "home.js") },
+          },
+        },
+      },
+    },
+    false,
+  )
+
+  let ssrEnvironment = builder.environments.ssr
+  let clientEnvironment = builder.environments.client
+
+  if (!ssrEnvironment || !clientEnvironment) throw new Error("Expected client and ssr environments")
+
+  await builder.build(ssrEnvironment)
+  await builder.build(clientEnvironment)
+
+  let home = await import(await outputHref(root, "dist-ssr", "home"))
+  let client = await readOutput(root, "dist-client")
+  let fileName = sheetPath(home.a).replace(/^\//, "")
+
+  assert.ok(client.get(fileName), fileName)
+  assert.match(client.get(fileName) ?? "", /id="icon-a"/)
+})
+
+test("dev records an empty import list when a module cannot be parsed", async (t) => {
+  let { root, cleanup } = await createFixture(t, {
+    ...routeModules,
+    "broken.js": "export default (",
+  })
+
+  let server = await createServer({
+    root,
+    configFile: false,
+    logLevel: "error",
+    plugins: spritePlugins(),
+    server: { host: "127.0.0.1", port: 0, hmr: false, watch: null },
+  })
+
+  cleanup(() => server.close())
+  await server.listen()
+  await server.transformRequest("/broken.js").catch(() => null)
+
+  let home = await server.ssrLoadModule("/home.js")
+
+  assert.match(home.a, /#icon-a$/)
+})
+
+test("dev hot-updates a changed icon and drops a deleted one", async (t) => {
+  let { root, cleanup } = await createFixture(t, routeModules)
+  let plugins = svgSprite({ mode: "route-sheet", symbolId: "icon-[name]" })
+
+  let server = await createServer({
+    root,
+    configFile: false,
+    logLevel: "error",
+    plugins,
+    server: { host: "127.0.0.1", port: 0, hmr: false, watch: null },
+  })
+
+  cleanup(() => server.close())
+  await server.listen()
+
+  let origin = server.resolvedUrls?.local[0]
+
+  assert.ok(origin)
+
+  let home = await server.ssrLoadModule("/home.js")
+  let sheetUrl = new URL(sheetPath(home.a).split("?")[0] ?? "", origin)
+  let plugin = plugins.find((candidate) => candidate.hotUpdate)
+  let hook = plugin?.hotUpdate
+
+  assert.ok(hook)
+
+  let handler = typeof hook === "function" ? hook : hook.handler
+
+  let context = {
+    environment: server.environments.ssr,
+    meta: {
+      rollupVersion: "4.0.0",
+      rolldownVersion: "1.3.4",
+      viteVersion: "8.4.1",
+      watchMode: true,
+    },
+    debug() {},
+    info() {},
+    warn() {},
+    error(message: string | { message?: string }): never {
+      throw new Error(typeof message === "string" ? message : (message.message ?? "plugin error"))
+    },
+  }
+
+  await fsp.writeFile(path.join(root, "a.svg"), svg("M8 8h1v1z"))
+  await handler.call(context, {
+    type: "update",
+    file: path.join(root, "a.svg"),
+    timestamp: Date.now(),
+    modules: [],
+    read: async () => "",
+    server,
+  })
+
+  let updated = await (await fetch(sheetUrl)).text()
+
+  assert.match(updated, /M8 8h1v1z/)
+
+  await fsp.rm(path.join(root, "a.svg"))
+  await handler.call(context, {
+    type: "delete",
+    file: path.join(root, "a.svg"),
+    timestamp: Date.now(),
+    modules: [],
+    read: async () => "",
+    server,
+  })
+  await handler.call(context, {
+    type: "update",
+    file: path.join(root, "home.js"),
+    timestamp: Date.now(),
+    modules: [],
+    read: async () => "",
+    server,
+  })
+
+  let extraUrl = new URL(sheetPath(home.extra).split("?")[0] ?? "", origin)
+  let removed = await (await fetch(extraUrl)).text()
+
+  assert.doesNotMatch(removed, /id="icon-a"/)
+  assert.match(removed, /id="icon-extra"/)
+})
+
+test("dev serves route sheets under a non-root base and honors cache validators", async (t) => {
+  let { root, cleanup } = await createFixture(t, routeModules)
+
+  let server = await createServer({
+    root,
+    base: "/sprites/",
+    configFile: false,
+    logLevel: "error",
+    plugins: spritePlugins(),
+    server: { host: "127.0.0.1", port: 0, hmr: false, watch: null },
+  })
+
+  cleanup(() => server.close())
+  await server.listen()
+
+  let origin = server.resolvedUrls?.local[0]
+
+  assert.ok(origin)
+
+  let home = await server.ssrLoadModule("/home.js")
+  let sheet = new URL(sheetPath(home.a), origin)
+  let first = await fetch(sheet)
+
+  assert.equal(first.status, 200)
+
+  let etag = first.headers.get("ETag")
+
+  assert.ok(etag)
+
+  let head = await fetch(sheet, { method: "HEAD", headers: { "If-None-Match": etag } })
+  let star = await fetch(sheet, { headers: { "If-None-Match": "*" } })
+  let post = await fetch(sheet, { method: "POST", headers: { "If-None-Match": "*" } })
+  let missing = await fetch(new URL("/sprites/__route_sheet/" + "0".repeat(64) + ".svg", origin))
+  let other = await fetch(new URL("/sprites/app.js", origin))
+
+  assert.equal(head.status, 304)
+  assert.equal(star.status, 304)
+  assert.equal(post.status, 412)
+  assert.equal(missing.status, 404)
+  assert.notEqual(other.status, 200)
+})
+
+test("a relative base and a relative outDir still emit a hashed sheet", async (t) => {
+  let { root } = await createFixture(t, {
+    "icon.svg": icons["a.svg"],
+    "entry.js": `
+      import href from "./icon.svg";
+      export { href };
+      globalThis.__entry = href;
+    `,
+  })
+
+  await build({
+    root,
+    base: "./",
+    configFile: false,
+    logLevel: "error",
+    plugins: spritePlugins(),
+    build: {
+      ssr: true,
+      outDir: "dist-relative",
+      minify: false,
+      rollupOptions: { input: path.join(root, "entry.js") },
+    },
+  })
+
+  let entry = await import(await outputHref(root, "dist-relative", "entry"))
+
+  assert.match(entry.href, /route-sprite-[a-f0-9]{16}\.svg#icon-icon$/)
+})
+
+test("dev drops a colliding icon that does not own the published symbol", async (t) => {
+  let { root, cleanup } = await createFixture(t, {
+    "x/arrow.svg": svg("M0 0h1v1z"),
+    "y/arrow.svg": svg("M1 0h1v1z"),
+    "entry.js": `
+      import x from "./x/arrow.svg";
+      import y from "./y/arrow.svg";
+      export { x, y };
+      globalThis.__entry = { x, y };
+    `,
+  })
+
+  let server = await createServer({
+    root,
+    configFile: false,
+    logLevel: "error",
+    plugins: spritePlugins(),
+    server: { host: "127.0.0.1", port: 0, hmr: false, watch: null },
+  })
+
+  cleanup(() => server.close())
+  await server.listen()
+  await server.ssrLoadModule("/entry.js")
+
+  await fsp.rm(path.join(root, "x/arrow.svg"))
+  server.watcher.emit("unlink", path.join(root, "x/arrow.svg"))
+
+  let entry = await server.ssrLoadModule("/entry.js")
+  let origin = server.resolvedUrls?.local[0]
+
+  assert.ok(origin)
+
+  let sheet = await (await fetch(new URL(sheetPath(entry.y), origin))).text()
+
+  assert.match(sheet, /M1 0h1v1z/)
+  assert.doesNotMatch(sheet, /M0 0h1v1z/)
 })
