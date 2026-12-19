@@ -30,7 +30,7 @@ The plugin reads SVG files with Node's `node:fs/promises`. Its runtime dependenc
 
 `mode` is `"sheet"` when omitted.
 
-Use `mode: "inline"` when each document should contain only the symbols it renders. A Vite SPA gets `<svg id="inline-svg-sprite">` in `index.html` from `transformIndexHtml`, in dev and in the build, with no app code. A dynamic import still calls `ensureSymbols` and skips ids that are already in the sprite. An SSR app can wrap the HTML `Response` with `injectInlineSprite` or, in Remix 3, `inlineSvgSpriteMiddleware()`.
+Use `mode: "inline"` when each document should contain only the symbols it renders. A Vite SPA gets `<svg id="inline-svg-sprite">` in `index.html` from `transformIndexHtml`, in dev and in the build, with no app code. The page follows `type="module"` scripts, including an inline module that Vite rewrites to a proxy URL. A classic script, and a file served from `public/`, stay out of that walk. A dynamic import still calls `ensureSymbols` and skips ids that are already in the sprite. An SSR app can wrap the HTML `Response` with `injectInlineSprite` or, in Remix 3, `inlineSvgSpriteMiddleware()`.
 
 Use the default sheet when every page should reference one cacheable sprite file. The sheet contains every statically imported icon, including symbols that share filters across icons.
 

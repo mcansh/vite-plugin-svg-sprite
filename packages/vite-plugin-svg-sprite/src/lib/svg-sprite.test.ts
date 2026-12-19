@@ -232,6 +232,31 @@ test("the dev server inlines the sprite into index.html", async (t) => {
   assert.doesNotMatch(html, /id="icon-c"/)
 })
 
+test("dev index html follows an inline module and ignores a public script", async (t) => {
+  let { config, cleanup } = await createFixture(t, {
+    ...routeFiles,
+    "public/config.js": "window.ok = true\n",
+    "index.html":
+      '<!doctype html><body><script type="module">import a from "./a.svg"; console.log(a)</script><script src="/config.js"></script></body>',
+  })
+
+  let server = await createServer({
+    ...config,
+    server: { host: "127.0.0.1", port: 0, watch: null },
+  })
+
+  cleanup(() => server.close())
+  await server.listen()
+  let origin = server.resolvedUrls?.local[0]
+  assert.ok(origin)
+  let response = await fetch(origin)
+  let html = await response.text()
+
+  assert.equal(response.status, 200)
+  assert.match(html, /id="inline-svg-sprite"/)
+  assert.match(html, /id="icon-a"/)
+})
+
 test("dev index html follows module urls that are not project-relative files", async (t) => {
   let outside = path.join(os.tmpdir(), `inline-sprite-refresh-${process.pid}.js`)
   await fsp.writeFile(outside, "export const refresh = 1\n")

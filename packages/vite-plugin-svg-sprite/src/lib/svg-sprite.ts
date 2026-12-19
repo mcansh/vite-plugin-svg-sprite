@@ -357,10 +357,16 @@ export function inlineSvgSprite(configOptions?: InlineSvgSpriteOptions): Plugin[
   function scriptSources(html: string) {
     let sources: string[] = []
 
-    for (let match of html.matchAll(/<script\b[^>]*\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)')/gi)) {
-      let src = match[1] ?? match[2]
+    for (let match of html.matchAll(/<script\b([^>]*)>/gi)) {
+      let attrs = match[1] ?? ""
+
+      if (!/\btype\s*=\s*(?:"module"|'module'|module)(?:\s|$)/i.test(attrs)) continue
+
+      let srcMatch = /\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)')/i.exec(attrs)
+      let src = srcMatch?.[1] ?? srcMatch?.[2]
 
       if (!src || /^(?:[a-z]+:)?\/\//i.test(src)) continue
+      src = src.replaceAll("&amp;", "&")
       sources.push(src.startsWith("/") ? src : `/${src.replace(/^\.\//, "")}`)
     }
 
@@ -377,7 +383,13 @@ export function inlineSvgSprite(configOptions?: InlineSvgSpriteOptions): Plugin[
 
       if (!url || seen.has(url)) continue
       seen.add(url)
-      await server.transformRequest(url)
+
+      try {
+        await server.transformRequest(url)
+      } catch {
+        continue
+      }
+
       let mod = await server.moduleGraph.getModuleByUrl(url)
 
       if (!mod?.id) continue
