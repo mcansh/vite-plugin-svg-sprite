@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import {
+  injectAfterBody,
   injectInlineSpriteResponse,
   inlineSvgSpriteMiddleware,
   referencedSymbolIds,
@@ -128,6 +129,122 @@ test("a use tag and a body close split across chunks still inject one sprite", a
   assert.equal([...html.matchAll(/<svg id="inline-svg-sprite"/g)].length, 1)
   assert.match(html, /<symbol id="icon-sun"/)
   assert.match(html, /<svg id="inline-svg-sprite"[\s\S]*<\/svg><\/body>/)
+})
+
+test("a streamed response that already contains the sprite is left unchanged", async () => {
+  let encoder = new TextEncoder()
+  let parts = ['<body><svg id="inline-svg-sprite"></svg><use href="#icon-sun"></use>', "</body>"]
+
+  let stream = new ReadableStream({
+    start(controller) {
+      for (let part of parts) controller.enqueue(encoder.encode(part))
+      controller.close()
+    },
+  })
+
+  let html = await (await injectInlineSpriteResponse(htmlResponse(stream), manifest)).text()
+
+  assert.equal(html, parts.join(""))
+  assert.equal([...html.matchAll(/id="inline-svg-sprite"/g)].length, 1)
+})
+
+test("flush writes a trailing incomplete tag after the stream ends", async () => {
+  let encoder = new TextEncoder()
+
+  let stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(encoder.encode("<body><p>hello</p><div"))
+      controller.close()
+    },
+  })
+
+  let html = await (await injectInlineSpriteResponse(htmlResponse(stream), manifest)).text()
+
+  assert.equal(html, "<body><p>hello</p><div")
+})
+
+test("an empty html stream stays empty", async () => {
+  let stream = new ReadableStream({
+    start(controller) {
+      controller.close()
+    },
+  })
+
+  let html = await (await injectInlineSpriteResponse(htmlResponse(stream), manifest)).text()
+
+  assert.equal(html, "")
+})
+
+test("flush keeps a streamed sprite id that arrived without a closing body tag", async () => {
+  let encoder = new TextEncoder()
+  let body = '<body><svg id="inline-svg-sprite"></svg>'
+
+  let stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(encoder.encode(body))
+      controller.close()
+    },
+  })
+
+  let html = await (await injectInlineSpriteResponse(htmlResponse(stream), manifest)).text()
+
+  assert.equal(html, body)
+})
+
+test("flush writes decoder remainder after a streamed sprite id", async () => {
+  let encoder = new TextEncoder()
+  let prefix = encoder.encode('<body><svg id="inline-svg-sprite"></svg>')
+
+  let stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(Uint8Array.of(...prefix, 0xc3))
+      controller.close()
+    },
+  })
+
+  let html = await (await injectInlineSpriteResponse(htmlResponse(stream), manifest)).text()
+
+  assert.match(html, /id="inline-svg-sprite"/)
+  assert.equal(html.startsWith('<body><svg id="inline-svg-sprite"></svg>'), true)
+})
+
+test("referenced ids skip use tags without a fragment and keep the first copy", () => {
+  let ids = referencedSymbolIds(
+    `<use href="#icon-sun"></use><use href="icon-map"></use><use href='#icon-map'></use><use></use>`,
+  )
+
+  assert.deepEqual(ids, ["icon-sun", "icon-map"])
+})
+
+test("injectAfterBody leaves html alone when the sprite is empty", () => {
+  assert.equal(injectAfterBody("<body></body>", ""), "<body></body>")
+})
+
+test("injectAfterBody prefixes html that has no body tag", () => {
+  assert.equal(injectAfterBody("<p>icon</p>", "<svg></svg>"), "<svg></svg><p>icon</p>")
+})
+
+test("a buffered html response with no known symbols is unchanged", async () => {
+  let body = '<body><use href="#missing"></use></body>'
+  let response = htmlResponse(body, { "content-length": String(Buffer.byteLength(body)) })
+  let next = await injectInlineSpriteResponse(response, manifest)
+
+  assert.equal(await next.text(), body)
+})
+
+test("a stream with no tags flushes the whole buffer", async () => {
+  let encoder = new TextEncoder()
+
+  let stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(encoder.encode("plain html"))
+      controller.close()
+    },
+  })
+
+  let html = await (await injectInlineSpriteResponse(htmlResponse(stream), manifest)).text()
+
+  assert.equal(html, "plain html")
 })
 
 test("the middleware injects through the wrapped response", async () => {

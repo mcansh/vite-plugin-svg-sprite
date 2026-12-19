@@ -96,6 +96,41 @@ function nextBuild(watcher: BuildWatcher) {
   })
 }
 
+test("writeBundle warns when this output never built a sprite", async () => {
+  let warnings: string[] = []
+  let plugins = svgSprite({ symbolId: "icon-[name]" })
+  let plugin = plugins.find((candidate) => candidate.writeBundle)
+  let resolvedHook = plugin?.configResolved
+  let writeHook = plugin?.writeBundle
+
+  assert.ok(resolvedHook)
+  assert.ok(writeHook)
+
+  let resolve = typeof resolvedHook === "function" ? resolvedHook : resolvedHook.handler
+  let write = typeof writeHook === "function" ? writeHook : writeHook.handler
+
+  resolve.call(
+    {
+      error(message: string) {
+        throw new Error(message)
+      },
+      warn() {},
+    } as never,
+    { root: "/tmp", command: "build", plugins: [], build: { outDir: "dist", ssr: false } } as never,
+  )
+  await write.call(
+    {
+      warn(message: string) {
+        warnings.push(message)
+      },
+    } as never,
+    { dir: "dist" } as never,
+    {} as never,
+  )
+
+  assert.match(warnings.join("\n"), /no sprite found for/)
+})
+
 test("build includes icons from side-effect imports and unused eager SVG globs", async (t) => {
   let { config, readSprite } = await createFixture(t, {
     "entry.js": `

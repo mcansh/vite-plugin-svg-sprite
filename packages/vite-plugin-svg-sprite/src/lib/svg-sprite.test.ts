@@ -431,6 +431,249 @@ test("a dollar replacement in a file name stays literal in the symbol id", async
   assert.doesNotMatch(entry.symbolId, /\[name\]/)
 })
 
+test("svgSprite mode sheet returns the external sprite plugins", () => {
+  let plugins = svgSprite({ mode: "sheet" })
+
+  assert.ok(Array.isArray(plugins))
+  assert.ok(plugins.some((plugin) => plugin.name?.includes("svg-sprite")))
+})
+
+test("dev reuses cached markup unless symbol attributes can change", async (t) => {
+  let { root, config, cleanup } = await createFixture(t, routeFiles)
+  config.plugins = [
+    svgSprite({
+      mode: "inline",
+      symbolId: "icon-[name]",
+      svgstoreOptions: { symbolAttrs: { "data-icon": "yes" } },
+    }),
+  ]
+
+  let server = await createServer({
+    ...config,
+    server: { host: "127.0.0.1", port: 0, watch: null },
+  })
+
+  cleanup(() => server.close())
+  await server.listen()
+  let first = await server.transformRequest("/a.svg")
+  let second = await server.transformRequest("/a.svg")
+
+  assert.match(first?.code ?? "", /data-icon/)
+  assert.equal(second?.code, first?.code)
+  assert.equal(root.length > 0, true)
+})
+
+test("built index html skips injection when the bundle is missing", async (t) => {
+  let plugins = svgSprite({ mode: "inline", symbolId: "icon-[name]" })
+
+  let { root, config } = await createFixture(t, {
+    ...routeFiles,
+    "index.html": `<!doctype html><html><body><script type="module" src="./home.js"></script></body></html>`,
+  })
+
+  await build({
+    ...config,
+    plugins,
+    build: { write: false, rollupOptions: { input: path.join(root, "index.html") } },
+  })
+
+  let plugin = plugins.find((candidate) => candidate.transformIndexHtml)
+  let hook = plugin?.transformIndexHtml
+
+  assert.ok(hook)
+
+  let handler = typeof hook === "function" ? hook : hook.handler
+
+  let missingBundle = await handler.call({} as never, "<body></body>", {
+    path: "/index.html",
+    filename: "index.html",
+  } as never)
+
+  let unmatched = await handler.call(
+    {} as never,
+    `<body><script type="module" src='/missing.js'></script><script src="https://cdn.example/app.js"></script></body>`,
+    { path: "/index.html", filename: "index.html", bundle: {} } as never,
+  )
+
+  assert.equal(missingBundle, undefined)
+  assert.equal(unmatched, undefined)
+})
+
+test("renderChunk leaves code alone when this output has no sprite state", async () => {
+  let plugins = svgSprite({ mode: "inline" })
+  let plugin = plugins.find((candidate) => candidate.renderChunk)
+  let hook = plugin?.renderChunk
+
+  assert.ok(hook)
+
+  let handler = typeof hook === "function" ? hook : hook.handler
+
+  assert.equal(
+    await handler.call(
+      {} as never,
+      "keep",
+      { fileName: "x.js" } as never,
+      { dir: "dist" } as never,
+      {} as never,
+    ),
+    undefined,
+  )
+})
+
+test("dev renderStart leaves the inline sprite unbuilt", async () => {
+  let plugins = svgSprite({ mode: "inline" })
+  let plugin = plugins.find((candidate) => candidate.renderStart)
+  let resolvedHook = plugin?.configResolved
+  let startHook = plugin?.renderStart
+
+  assert.ok(resolvedHook)
+  assert.ok(startHook)
+
+  let resolve = typeof resolvedHook === "function" ? resolvedHook : resolvedHook.handler
+  let start = typeof startHook === "function" ? startHook : startHook.handler
+
+  resolve.call({} as never, { command: "serve", cacheDir: "/tmp", root: "/tmp" } as never)
+  await start.call({ getModuleIds: () => [] } as never, { dir: "dist" } as never, {} as never)
+})
+
+test("built index html finds a script chunk by file name", async (t) => {
+  let { root, config } = await createFixture(t, {
+    ...routeFiles,
+    "index.html": `<!doctype html><html><body><script type="module" src="./home.js"></script></body></html>`,
+  })
+
+  let result = await build({
+    ...config,
+    plugins: [
+      {
+        name: "rekey-bundle",
+        transformIndexHtml: {
+          order: "post",
+          handler(html, ctx) {
+            if (!ctx.bundle) return html
+
+            let next: typeof ctx.bundle = {}
+
+            for (let [key, value] of Object.entries(ctx.bundle)) next[`moved-${key}`] = value
+            ctx.bundle = next
+
+            return html
+          },
+        },
+      },
+      ...config.plugins,
+    ],
+    build: { write: false, rollupOptions: { input: path.join(root, "index.html") } },
+  })
+
+  assert.ok("output" in result)
+
+  let htmlFile = result.output.find(
+    (file) => file.type === "asset" && file.fileName.endsWith(".html"),
+  )
+
+  assert.ok(htmlFile?.type === "asset")
+  assert.match(String(htmlFile.source), /id="inline-svg-sprite"/)
+  assert.match(String(htmlFile.source), /id="icon-a"/)
+})
+
+test("dev drops a colliding icon that does not own the published symbol", async (t) => {
+  let { root, config, cleanup } = await createFixture(t, {
+    "x/arrow.svg": svg("M0 0h1v1z"),
+    "y/arrow.svg": svg("M1 0h1v1z"),
+    "entry.js": `
+      import x from "./x/arrow.svg";
+      import y from "./y/arrow.svg";
+      export { x, y };
+    `,
+  })
+
+  let server = await createServer({
+    ...config,
+    server: { host: "127.0.0.1", port: 0, watch: null },
+  })
+
+  cleanup(() => server.close())
+  await server.listen()
+  await server.ssrLoadModule("/entry.js")
+
+  await fsp.rm(path.join(root, "x/arrow.svg"))
+  server.watcher.emit("unlink", path.join(root, "x/arrow.svg"))
+
+  let ssr = await server.ssrLoadModule("virtual:@mcansh/vite-plugin-svg-sprite/ssr")
+  let html = ssr.renderInlineSprite(["entry.js"]) as string
+
+  assert.match(html, /id="icon-arrow"/)
+  assert.match(html, /M1 0h1v1z/)
+  assert.doesNotMatch(html, /M0 0h1v1z/)
+})
+
+test("dev records an empty import list when a module cannot be parsed", async (t) => {
+  let { config, cleanup } = await createFixture(t, {
+    ...routeFiles,
+    "broken.js": "export default (",
+  })
+
+  let server = await createServer({
+    ...config,
+    server: { host: "127.0.0.1", port: 0, watch: null },
+  })
+
+  cleanup(() => server.close())
+  await server.listen()
+  await server.transformRequest("/broken.js").catch(() => null)
+  await server.ssrLoadModule("/home.js")
+
+  let ssr = await server.ssrLoadModule("virtual:@mcansh/vite-plugin-svg-sprite/ssr")
+  let html = ssr.renderInlineSprite(["home.js"]) as string
+
+  assert.match(html, /id="icon-a"/)
+})
+
+test("built index html skips a page with no matching sprite symbols", async (t) => {
+  let { root, config } = await createFixture(t, {
+    "index.html":
+      '<!doctype html><html><body><script type="module" src=\'/home.js\'></script><script src="https://cdn.example/app.js"></script></body></html>',
+    "home.js": "document.body.dataset.ready = 'yes'",
+  })
+
+  let result = await build({
+    ...config,
+    build: { write: false, rollupOptions: { input: path.join(root, "index.html") } },
+  })
+
+  assert.ok("output" in result)
+
+  let htmlFile = result.output.find(
+    (file) => file.type === "asset" && file.fileName.endsWith(".html"),
+  )
+
+  assert.ok(htmlFile?.type === "asset")
+  assert.doesNotMatch(String(htmlFile.source), /id="inline-svg-sprite"/)
+})
+
+test("built index html keeps a sprite that is already present", async (t) => {
+  let { root, config } = await createFixture(t, {
+    ...routeFiles,
+    "index.html":
+      '<!doctype html><body><svg id="inline-svg-sprite"></svg><script type="module" src="/home.js"></script></body>',
+  })
+
+  let result = await build({
+    ...config,
+    build: { write: false, rollupOptions: { input: path.join(root, "index.html") } },
+  })
+
+  assert.ok("output" in result)
+
+  let htmlFile = result.output.find(
+    (file) => file.type === "asset" && file.fileName.endsWith(".html"),
+  )
+
+  assert.ok(htmlFile?.type === "asset")
+  assert.equal([...String(htmlFile.source).matchAll(/id="inline-svg-sprite"/g)].length, 1)
+})
+
 test("duplicate symbol ids warn", async (t) => {
   let warnings: string[] = []
   let logger = createLogger("silent")

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { createHash } from "node:crypto"
 import { test } from "node:test"
 
 import * as css from "css-tree"
@@ -408,6 +409,30 @@ test("copyAttrs copies fill onto the symbol and leaves other attributes off it",
     }),
     { numRuns: 30 },
   )
+})
+
+test("isolateLocalIds skips a generated local id that another symbol already uses", () => {
+  let prefix = `s${createHash("sha256").update("beta").digest("hex").slice(0, 12)}_`
+  let reserved = `${prefix}svg0`
+
+  let icon = (color: string) =>
+    spriteIcon(
+      `<linearGradient id="paint"><stop stop-color="${color}"/></linearGradient><rect fill="url(#paint)" width="20" height="20"/>`,
+    )
+
+  let sprite = renderSprite(
+    [
+      ["beta", icon("blue")],
+      [reserved, icon("red")],
+    ],
+    { isolateLocalIds: true },
+  )
+
+  let beta = sprite.match(/<symbol id="beta"[\s\S]*?<\/symbol>/)?.[0]
+
+  assert.ok(beta)
+  assert.match(beta, new RegExp(`id="${prefix}svg1"`))
+  assert.doesNotMatch(beta, new RegExp(`id="${reserved}"`))
 })
 
 test("isolateLocalIds keeps an icon's local ids when another icon joins the sprite", () => {
