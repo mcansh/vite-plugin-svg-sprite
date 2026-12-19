@@ -265,6 +265,12 @@ test("routeSpriteUrl accepts file URLs, Windows paths, and query suffixes", () =
     "/assets/route-sprite-src.svg",
   )
   assert.equal(
+    routeSpriteUrlForManifest({ moduleUrls: { "src/home.js": "/assets/route-sprite-src.svg" } }, [
+      "/tmp/app/src/home.js?direct",
+    ]),
+    "",
+  )
+  assert.equal(
     routeSpriteUrlForManifest(
       {
         moduleUrls: {
@@ -297,6 +303,50 @@ test("a route can import a helper that reaches no icon", () => {
   assert.equal(scopeByModule.get("private.js"), "home.js")
   assert.deepEqual(iconsByScope.get("home.js"), ["a.svg", "extra.svg"])
   assert.deepEqual(iconsByScope.get("orphan.svg-owner"), ["c.svg"])
+})
+
+test("a child missing from the import map does not count as an icon branch", () => {
+  let { scopeByModule, iconsByScope } = graph(
+    {
+      "home.js": ["empty.js", "private.js"],
+      "private.js": [],
+    },
+    {
+      "home.js": ["a.svg"],
+      "private.js": ["extra.svg"],
+    },
+  )
+
+  assert.equal(scopeByModule.get("home.js"), "home.js")
+  assert.equal(scopeByModule.get("private.js"), "home.js")
+  assert.deepEqual(iconsByScope.get("home.js"), ["a.svg", "extra.svg"])
+})
+
+test("two roots revisit a cycle and ignore a root that reaches no icon", () => {
+  let { scopeByModule, iconsByScope } = graph(
+    {
+      "home.js": ["shared.js"],
+      "about.js": ["shared.js"],
+      "shared.js": ["loop.js"],
+      "loop.js": ["shared.js"],
+      "idle.js": [],
+    },
+    {
+      "home.js": ["a.svg"],
+      "about.js": ["b.svg"],
+      "shared.js": ["shared.svg"],
+      "loop.js": ["c.svg"],
+      "solo.js": ["d.svg"],
+    },
+  )
+
+  assert.equal(scopeByModule.get("home.js"), "home.js")
+  assert.equal(scopeByModule.get("about.js"), "about.js")
+  assert.equal(scopeByModule.get("loop.js"), "loop.js")
+  assert.equal(scopeByModule.get("solo.js"), "solo.js")
+  assert.deepEqual(iconsByScope.get("home.js"), ["a.svg"])
+  assert.deepEqual(iconsByScope.get("solo.js"), ["d.svg"])
+  assert.equal(iconsByScope.get("idle.js"), undefined)
 })
 
 test("a module imported by two parents stays on its own sheet", () => {

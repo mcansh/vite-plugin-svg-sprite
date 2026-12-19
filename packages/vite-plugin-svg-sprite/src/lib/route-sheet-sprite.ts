@@ -87,16 +87,20 @@ function parseIconId(id: string) {
   return iconQueries.get(id.slice(ICON_PREFIX.length))
 }
 
+function stripQuery(value: string) {
+  let end = value.search(/[?#]/)
+
+  return end === -1 ? value : value.slice(0, end)
+}
+
 function canWrap(importer: string | undefined): importer is string {
   if (!importer || importer.startsWith("\0")) return false
 
-  let file = importer.split(/[?#]/, 1)[0] ?? importer
-
-  return scriptImporter.test(file)
+  return scriptImporter.test(stripQuery(importer))
 }
 
 function svgImportPath(id: string) {
-  let file = id.split(/[?#]/, 1)[0] ?? id
+  let file = stripQuery(id)
 
   if (!file.endsWith(".svg") || id.includes("#")) return
 
@@ -274,7 +278,7 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
       let hash = scopeHash(scope)
 
       devScopeByHash.set(hash, scope)
-      moduleUrls[moduleId] = devSpritePath(hash).split("?")[0] ?? ""
+      moduleUrls[moduleId] = stripQuery(devSpritePath(hash))
     }
 
     return moduleUrls
@@ -329,8 +333,22 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
 
     for (let specifier of specifiers) {
       let resolved = await resolve(specifier, importer)
-      let parsed = resolved ? parseIconId(resolved.id) : undefined
-      let resolvedFile = parsed?.file ?? resolved?.id.split(/[?#]/, 1)[0]
+      let resolvedId = resolved?.id
+
+      if (resolvedId && !parseIconId(resolvedId) && canWrap(importer)) {
+        let file = stripQuery(resolvedId)
+
+        if (isPlainSvgModule(file)) {
+          resolvedId = iconVirtualId({
+            scope,
+            icon: relativePosixPath(config.root, file),
+            file: normalizePath(file),
+          })
+        }
+      }
+
+      let parsed = resolvedId ? parseIconId(resolvedId) : undefined
+      let resolvedFile = parsed?.file
 
       if (resolvedFile && normalizePath(resolvedFile) === file) return true
     }
@@ -425,7 +443,7 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
 
         if (!resolved || resolved.external) return
 
-        let file = resolved.id.split(/[?#]/, 1)[0] ?? resolved.id
+        let file = stripQuery(resolved.id)
 
         if (!isPlainSvgModule(file)) return
 
@@ -541,7 +559,7 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
       async transform(_code, id) {
         if (!isPlainSvgModule(id)) return
 
-        let file = normalizePath(id.split(/[?#]/, 1)[0] ?? id)
+        let file = normalizePath(stripQuery(id))
 
         if (config.command === "build") {
           let content = await fileOps.readFile(file, "utf8")

@@ -199,7 +199,8 @@ function matchModule(manifest: RouteSheetManifest, id: string) {
 
   if (!/^(?:[A-Za-z]:)?\//.test(id)) return
 
-  let pathname = id.split(/[?#]/, 1)[0] ?? id
+  let end = id.search(/[?#]/)
+  let pathname = end === -1 ? id : id.slice(0, end)
   let match: string | undefined
 
   for (let slash = pathname.indexOf("/"); slash !== -1; slash = pathname.indexOf("/", slash + 1)) {

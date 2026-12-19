@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { createHash } from "node:crypto"
 import * as fsp from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
@@ -8,7 +9,14 @@ import { pathToFileURL } from "node:url"
 
 import { symbolIdsInSprite } from "@mcansh/svg-sprite-assembler"
 import type { InlineConfig } from "vite"
-import { build, createBuilder, createLogger, createServer } from "vite"
+import {
+  build,
+  createBuilder,
+  createLogger,
+  createServer,
+  normalizePath,
+  resolveConfig,
+} from "vite"
 
 import { svgSprite } from "../index.ts"
 
@@ -1261,6 +1269,35 @@ test("dev serves route sheets under a non-root base and honors cache validators"
   assert.notEqual(other.status, 200)
 })
 
+test("a client build keeps a relative base on the emitted sheet URL", async (t) => {
+  let { root } = await createFixture(t, {
+    "icon.svg": icons["a.svg"],
+    "entry.js": `
+      import href from "./icon.svg";
+      export { href };
+      globalThis.__entry = href;
+    `,
+  })
+
+  await build({
+    root,
+    base: "./",
+    configFile: false,
+    logLevel: "error",
+    plugins: spritePlugins(),
+    build: {
+      outDir: "dist-client-relative",
+      minify: false,
+      rollupOptions: { input: path.join(root, "entry.js") },
+    },
+  })
+
+  let files = await readOutput(root, "dist-client-relative")
+  let entry = [...files.entries()].find(([name]) => name.endsWith(".js"))?.[1] ?? ""
+
+  assert.match(entry, /route-sprite-[a-f0-9]{16}\.svg#icon-icon/)
+})
+
 test("a relative base and a relative outDir still emit a hashed sheet", async (t) => {
   let { root } = await createFixture(t, {
     "icon.svg": icons["a.svg"],
@@ -1326,4 +1363,586 @@ test("dev drops a colliding icon that does not own the published symbol", async 
 
   assert.match(sheet, /M1 0h1v1z/)
   assert.doesNotMatch(sheet, /M0 0h1v1z/)
+})
+
+test("dev checks a dynamic icon beside a dynamic script import", async (t) => {
+  let { root, cleanup } = await createFixture(t, {
+    "c.svg": icons["c.svg"],
+    "lazy.js": "export const ready = true",
+    "entry.js": `
+      export function load() {
+        return Promise.all([import("./lazy.js"), import("./c.svg")]);
+      }
+      globalThis.__entry = load;
+    `,
+  })
+
+  let server = await createServer({
+    root,
+    configFile: false,
+    logLevel: "error",
+    plugins: spritePlugins(),
+    server: { host: "127.0.0.1", port: 0, hmr: false, watch: null },
+  })
+
+  cleanup(() => server.close())
+  await server.listen()
+  let entry = await server.ssrLoadModule("/entry.js")
+  let [, icon] = await entry.load()
+
+  assert.match(icon.default, /#icon-c$/)
+})
+
+test("an SVG import stays unwrapped when it resolves to a non-SVG file", async (t) => {
+  let { root } = await createFixture(t, {
+    "icon.svg": icons["a.svg"],
+    "icon.js": 'export default "plain"',
+    "entry.js": `
+      import href from "./icon.svg";
+      export { href };
+      globalThis.__entry = href;
+    `,
+  })
+
+  await build({
+    root,
+    configFile: false,
+    logLevel: "error",
+    plugins: [
+      ...spritePlugins(),
+      {
+        name: "resolve-svg-to-js",
+        enforce: "pre",
+        resolveId(id: string) {
+          if (id.endsWith("/icon.svg") || id.endsWith("icon.svg")) return path.join(root, "icon.js")
+        },
+      },
+    ],
+    build: {
+      ssr: true,
+      outDir: "dist-plain",
+      minify: false,
+      rollupOptions: { input: path.join(root, "entry.js") },
+    },
+  })
+
+  let entry = await import(await outputHref(root, "dist-plain", "entry"))
+
+  assert.equal(entry.href, "plain")
+})
+
+test("a second config resolve leaves an already patched asset plugin alone", async (t) => {
+  let { root } = await createFixture(t, {
+    "icon.svg": icons["a.svg"],
+    "entry.js": 'import href from "./icon.svg"; export { href }',
+  })
+
+  let plugins = spritePlugins()
+
+  let resolved = await resolveConfig(
+    {
+      root,
+      configFile: false,
+      logLevel: "error",
+      plugins,
+      build: { ssr: true, rollupOptions: { input: path.join(root, "entry.js") } },
+    },
+    "build",
+  )
+
+  let plugin = resolved.plugins.find(
+    (candidate) => candidate.name === "@mcansh/vite-plugin-route-sheet",
+  )
+
+  let hook = plugin?.configResolved
+
+  assert.ok(hook)
+
+  let handler = typeof hook === "function" ? hook : hook.handler
+  let asset = resolved.plugins.find((candidate) => candidate.name === "vite:asset")
+
+  assert.ok(asset)
+
+  let context = {
+    meta: {
+      rollupVersion: "4.0.0",
+      rolldownVersion: "1.3.4",
+      viteVersion: "8.4.1",
+      watchMode: false,
+    },
+    debug() {},
+    info() {},
+    warn() {},
+    error(message: string | { message?: string }): never {
+      throw new Error(typeof message === "string" ? message : (message.message ?? "plugin error"))
+    },
+  }
+
+  await handler.call(context, resolved)
+  let patched = asset.generateBundle
+  await handler.call(context, resolved)
+
+  assert.equal(asset.generateBundle, patched)
+})
+
+test("config resolve patches an asset hook stored as an object", async (t) => {
+  let { root } = await createFixture(t, {
+    "icon.svg": icons["a.svg"],
+    "entry.js": 'import href from "./icon.svg"; export { href }',
+  })
+
+  let resolved = await resolveConfig(
+    {
+      root,
+      configFile: false,
+      logLevel: "error",
+      plugins: spritePlugins(),
+      build: { ssr: true, rollupOptions: { input: path.join(root, "entry.js") } },
+    },
+    "build",
+  )
+
+  let asset = resolved.plugins.find((candidate) => candidate.name === "vite:asset")
+
+  assert.ok(asset)
+  assert.ok(asset.generateBundle)
+
+  let current = asset.generateBundle
+  let original = typeof current === "function" ? current : current.handler
+  asset.generateBundle = { handler: original }
+
+  let plugins = svgSprite({ mode: "route-sheet", symbolId: "icon-[name]" })
+  let plugin = plugins.find((candidate) => candidate.name === "@mcansh/vite-plugin-route-sheet")
+  let hook = plugin?.configResolved
+
+  assert.ok(hook)
+
+  let handler = typeof hook === "function" ? hook : hook.handler
+
+  let context = {
+    meta: {
+      rollupVersion: "4.0.0",
+      rolldownVersion: "1.3.4",
+      viteVersion: "8.4.1",
+      watchMode: false,
+    },
+    debug() {},
+    info() {},
+    warn() {},
+    error(message: string | { message?: string }): never {
+      throw new Error(typeof message === "string" ? message : (message.message ?? "plugin error"))
+    },
+  }
+
+  await handler.call(context, resolved)
+
+  assert.notEqual(asset.generateBundle, original)
+  assert.equal(typeof asset.generateBundle, "object")
+})
+
+test("route-sheet renderChunk ignores an output that never built a sheet", async (t) => {
+  let { root } = await createFixture(t, {
+    "icon.svg": icons["a.svg"],
+    "entry.js": `
+      import href from "./icon.svg";
+      export { href };
+      globalThis.__entry = href;
+    `,
+  })
+
+  let plugins = svgSprite({ mode: "route-sheet", symbolId: "icon-[name]" })
+  let plugin = plugins.find((candidate) => candidate.name === "@mcansh/vite-plugin-route-sheet")
+  let chunkHook = plugin?.renderChunk
+
+  assert.ok(chunkHook)
+
+  let handler = typeof chunkHook === "function" ? chunkHook : chunkHook.handler
+  let sawMissingState = false
+
+  await build({
+    root,
+    configFile: false,
+    logLevel: "error",
+    plugins: [
+      ...plugins,
+      {
+        name: "call-route-sheet-without-state",
+        renderChunk(code, chunk, output, meta) {
+          let result = handler.call(this, code, chunk, { ...output, dir: "missing-state" }, meta)
+          sawMissingState = result === undefined
+
+          handler.call(
+            this,
+            `${code}\nroute-sprite-probe.svg`,
+            { ...chunk, viteMetadata: undefined },
+            output,
+            meta,
+          )
+
+          return null
+        },
+      },
+    ],
+    build: {
+      ssr: true,
+      outDir: "dist-missing-state",
+      minify: false,
+      rollupOptions: { input: path.join(root, "entry.js") },
+    },
+  })
+
+  assert.equal(sawMissingState, true)
+})
+
+test("route-sheet closeBundle skips publishing when the client outDir is missing", async (t) => {
+  let { root } = await createFixture(t, {
+    "icon.svg": icons["a.svg"],
+    "entry.js": 'import href from "./icon.svg"; export { href }',
+  })
+
+  let plugins = svgSprite({ mode: "route-sheet", symbolId: "icon-[name]" })
+  let plugin = plugins.find((candidate) => candidate.name === "@mcansh/vite-plugin-route-sheet")
+  let closeHook = plugin?.closeBundle
+
+  assert.ok(closeHook)
+
+  let handler = typeof closeHook === "function" ? closeHook : closeHook.handler
+  let skipped = false
+
+  await build({
+    root,
+    configFile: false,
+    logLevel: "error",
+    plugins: [
+      ...plugins,
+      {
+        name: "call-route-sheet-without-client-out",
+        closeBundle() {
+          let top = this.environment.getTopLevelConfig()
+          let client = top.environments.client
+          delete top.environments.client
+
+          try {
+            handler.call(this)
+            skipped = true
+          } finally {
+            if (client) top.environments.client = client
+          }
+        },
+      },
+    ],
+    build: {
+      ssr: true,
+      outDir: "dist-no-client-out",
+      minify: false,
+      rollupOptions: { input: path.join(root, "entry.js") },
+    },
+  })
+
+  assert.equal(skipped, true)
+})
+
+test("route-sheet renderStart returns when the command is serve", async (t) => {
+  let { root, cleanup } = await createFixture(t, {
+    "icon.svg": icons["a.svg"],
+    "entry.js": 'import href from "./icon.svg"; export { href }',
+  })
+
+  let plugins = svgSprite({ mode: "route-sheet", symbolId: "icon-[name]" })
+  let plugin = plugins.find((candidate) => candidate.name === "@mcansh/vite-plugin-route-sheet")
+  let startHook = plugin?.renderStart
+
+  assert.ok(startHook)
+
+  let handler = typeof startHook === "function" ? startHook : startHook.handler
+  let started = false
+
+  await build({
+    root,
+    configFile: false,
+    logLevel: "error",
+    plugins: [
+      ...plugins,
+      {
+        name: "call-route-sheet-render-start-on-serve",
+        renderStart(output, input) {
+          let config = this.environment.getTopLevelConfig()
+          let command = config.command
+          Object.defineProperty(config, "command", { configurable: true, value: "serve" })
+
+          try {
+            handler.call(this, output, input)
+            started = true
+          } finally {
+            Object.defineProperty(config, "command", { configurable: true, value: command })
+          }
+        },
+      },
+    ],
+    build: {
+      ssr: true,
+      outDir: "dist-serve-render-start",
+      minify: false,
+      rollupOptions: { input: path.join(root, "entry.js") },
+    },
+  })
+
+  assert.equal(started, true)
+})
+
+test("route-sheet renderStart skips modules with no info and no dynamic import list", async (t) => {
+  let { root } = await createFixture(t, {
+    "icon.svg": icons["a.svg"],
+    "entry.js": `
+      import href from "./icon.svg";
+      export { href };
+      globalThis.__entry = href;
+    `,
+  })
+
+  let plugins = svgSprite({ mode: "route-sheet", symbolId: "icon-[name]" })
+  let plugin = plugins.find((candidate) => candidate.name === "@mcansh/vite-plugin-route-sheet")
+  let startHook = plugin?.renderStart
+
+  assert.ok(startHook)
+
+  let handler = typeof startHook === "function" ? startHook : startHook.handler
+
+  await build({
+    root,
+    configFile: false,
+    logLevel: "error",
+    plugins: [
+      ...plugins,
+      {
+        name: "call-route-sheet-with-sparse-module-info",
+        async renderStart(output, input) {
+          let missingInfo = Object.assign(Object.create(this), {
+            getModuleInfo() {
+              return null
+            },
+          })
+
+          await handler.call(missingInfo, { ...output, dir: "missing-info" }, input)
+
+          let withoutDynamic = Object.assign(Object.create(this), {
+            getModuleInfo: (id: string) => {
+              let info = this.getModuleInfo(id)
+
+              if (!info) return null
+
+              return {
+                id: info.id,
+                code: info.code,
+                meta: info.meta,
+                importedIds: info.importedIds,
+                dynamicallyImportedIds: undefined,
+              }
+            },
+          })
+
+          await handler.call(withoutDynamic, { ...output, dir: "no-dynamic" }, input)
+        },
+      },
+    ],
+    build: {
+      ssr: true,
+      outDir: "dist-sparse-info",
+      minify: false,
+      rollupOptions: { input: path.join(root, "entry.js") },
+    },
+  })
+})
+
+test("dev matches a dynamic icon when resolve returns the virtual module", async (t) => {
+  let { root, cleanup } = await createFixture(t, {
+    "c.svg": icons["c.svg"],
+    "entry.js": `
+      export function load() {
+        return import("./c.svg");
+      }
+      globalThis.__entry = load;
+    `,
+  })
+
+  let file = normalizePath(path.join(root, "c.svg"))
+
+  let key = createHash("sha256")
+    .update(JSON.stringify(["entry.js", "c.svg", file]))
+    .digest("hex")
+
+  let virtualId = `\0virtual:@mcansh/vite-plugin-svg-sprite/route-icon/${key}`
+
+  let server = await createServer({
+    root,
+    configFile: false,
+    logLevel: "error",
+    plugins: [
+      ...spritePlugins(),
+      {
+        name: "resolve-dynamic-icon-to-virtual",
+        enforce: "post",
+        resolveId(id: string) {
+          if (id === "./c.svg" || id.endsWith("/c.svg") || id.endsWith("c.svg")) return virtualId
+        },
+      },
+    ],
+    server: { host: "127.0.0.1", port: 0, hmr: false, watch: null },
+  })
+
+  cleanup(() => server.close())
+  await server.listen()
+
+  let entry = await server.ssrLoadModule("/entry.js")
+  let icon = await entry.load()
+
+  assert.match(icon.default, /#icon-c$/)
+})
+
+test("dev serves a stale sheet after its icons are gone", async (t) => {
+  let { root, cleanup } = await createFixture(t, {
+    "icon.svg": icons["a.svg"],
+    "entry.js": `
+      import href from "./icon.svg";
+      export { href };
+      globalThis.__entry = href;
+    `,
+  })
+
+  let server = await createServer({
+    root,
+    configFile: false,
+    logLevel: "error",
+    plugins: spritePlugins(),
+    server: { host: "127.0.0.1", port: 0, hmr: false, watch: null },
+  })
+
+  cleanup(() => server.close())
+  await server.listen()
+
+  let entry = await server.ssrLoadModule("/entry.js")
+  let origin = server.resolvedUrls?.local[0]
+
+  assert.ok(origin)
+
+  let sheetUrl = new URL(sheetPath(entry.href), origin)
+  let before = await fetch(sheetUrl)
+
+  assert.equal(before.status, 200)
+
+  await fsp.rm(path.join(root, "icon.svg"))
+  await fsp.writeFile(path.join(root, "entry.js"), "export const href = ''\n")
+  server.watcher.emit("unlink", path.join(root, "icon.svg"))
+  server.moduleGraph.invalidateAll()
+  await server.ssrLoadModule("/entry.js?reload")
+
+  let after = await fetch(sheetUrl)
+  let body = await after.text()
+
+  assert.equal(after.status, 200)
+  assert.doesNotMatch(body, /id="icon-icon"/)
+})
+
+test("dev middleware serves a sheet when the resolved base is relative", async (t) => {
+  let { root, cleanup } = await createFixture(t, {
+    "icon.svg": icons["a.svg"],
+    "entry.js": `
+      import href from "./icon.svg";
+      export { href };
+      globalThis.__entry = href;
+    `,
+  })
+
+  let server = await createServer({
+    root,
+    configFile: false,
+    logLevel: "error",
+    plugins: spritePlugins(),
+    server: { host: "127.0.0.1", port: 0, hmr: false, watch: null },
+  })
+
+  cleanup(() => server.close())
+  await server.listen()
+
+  let entry = await server.ssrLoadModule("/entry.js")
+  let origin = server.resolvedUrls?.local[0]
+
+  assert.ok(origin)
+
+  let sheet = await fetch(new URL(sheetPath(entry.href), origin))
+
+  assert.equal(sheet.status, 200)
+
+  let previousBase = server.config.base
+  Object.defineProperty(server.config, "base", { configurable: true, value: "./" })
+
+  try {
+    let relative = await fetch(new URL(sheetPath(entry.href), origin))
+
+    assert.equal(relative.status, 200)
+  } finally {
+    Object.defineProperty(server.config, "base", { configurable: true, value: previousBase })
+  }
+})
+
+test("route-sheet renderStart falls back when the environment is missing", async (t) => {
+  let { root } = await createFixture(t, {
+    "icon.svg": icons["a.svg"],
+    "entry.js": `
+      import href from "./icon.svg";
+      export { href };
+      globalThis.__entry = href;
+    `,
+  })
+
+  let plugins = svgSprite({ mode: "route-sheet", symbolId: "icon-[name]" })
+  let plugin = plugins.find((candidate) => candidate.name === "@mcansh/vite-plugin-route-sheet")
+  let startHook = plugin?.renderStart
+
+  assert.ok(startHook)
+
+  let handler = typeof startHook === "function" ? startHook : startHook.handler
+
+  await build({
+    root,
+    configFile: false,
+    logLevel: "error",
+    plugins: [
+      ...plugins,
+      {
+        name: "call-route-sheet-without-environment",
+        async renderStart(output, input) {
+          let withoutEnvironment = Object.assign(Object.create(this), {
+            environment: undefined,
+          })
+
+          await handler.call(withoutEnvironment, { ...output, dir: "no-environment" }, input)
+
+          let withoutIconMeta = Object.assign(Object.create(this), {
+            getModuleInfo: (id: string) => {
+              let info = this.getModuleInfo(id)
+
+              if (!info) return null
+
+              return {
+                id: info.id,
+                code: info.code,
+                meta: {},
+                importedIds: info.importedIds,
+                dynamicallyImportedIds: info.dynamicallyImportedIds,
+              }
+            },
+          })
+
+          await handler.call(withoutIconMeta, { ...output, dir: "no-icon-meta" }, input)
+        },
+      },
+    ],
+    build: {
+      ssr: true,
+      outDir: "dist-no-environment",
+      minify: false,
+      rollupOptions: { input: path.join(root, "entry.js") },
+    },
+  })
 })
