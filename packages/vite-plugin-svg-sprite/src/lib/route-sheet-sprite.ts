@@ -143,6 +143,12 @@ function siblingSpecifier(name: string) {
   return path.join(path.dirname(current), `${name}${path.extname(current)}`)
 }
 
+function isWorkerRequest(id: string) {
+  let query = id.includes("?") ? id.slice(id.indexOf("?") + 1) : ""
+
+  return /(?:^|&)(?:worker|worker_file|sharedworker|sharedworker_file)(?:&|=|$)/.test(query)
+}
+
 function browserManifestPublish(base: string) {
   let manifestUrl = publicUrl(base, `@id/__x00__${ROUTE_SHEET_MANIFEST_ID}`)
 
@@ -1137,13 +1143,18 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
         }
 
         let children: string[] = []
+        let importsIcon = false
 
         for (let specifier of specifiers) {
           let resolved = await this.resolve(specifier, id)
 
           if (!resolved || resolved.external === true) continue
 
-          if (resolved.id.startsWith(ICON_PREFIX) || isPlainSvgModule(resolved.id)) continue
+          if (resolved.id.startsWith(ICON_PREFIX) || isPlainSvgModule(resolved.id)) {
+            importsIcon = true
+            continue
+          }
+
           children.push(moduleKey(root, resolved.id))
         }
 
@@ -1154,7 +1165,9 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
 
         let file = stripQuery(id)
 
-        if (!file.startsWith(root) || !scriptImporter.test(file)) return
+        if (!importsIcon || !file.startsWith(root) || !scriptImporter.test(file)) return
+
+        if (isWorkerRequest(id)) return
 
         return `${code}\n${browserManifestPublish(config.base)}\n`
       },

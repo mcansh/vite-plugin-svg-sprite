@@ -2408,6 +2408,19 @@ test("a running browser helper sees the route sheet after a lazy import", async 
 test("a lazy route import publishes the sheet before the import resolves", async (t) => {
   let { root, cleanup } = await createFixture(t, {
     "a.svg": icons["a.svg"],
+    "plain.js": `export const n = 1;\n`,
+    "worker.js": `
+      import a from "./a.svg";
+      self.postMessage(a);
+    `,
+    "card.js": `
+      import a from "./a.svg";
+      export { a };
+    `,
+    "route.js": `
+      import { a } from "./card.js";
+      export { a };
+    `,
     "home.js": `
       import a from "./a.svg";
       export { a };
@@ -2496,6 +2509,26 @@ test("a lazy route import publishes the sheet before the import resolves", async
   let loaded = await import(pathToFileURL(homeFile).href)
 
   assert.equal(helper.routeSpriteUrl(["home.js"]), sheetPath(loaded.a).split("?")[0])
+
+  let plain = await server.transformRequest("/plain.js")
+
+  assert.ok(plain?.code)
+  assert.equal(plain.code.includes("route-sheet-manifest"), false)
+
+  let card = await server.transformRequest("/card.js")
+
+  assert.ok(card?.code)
+  assert.equal(card.code.includes("route-sheet-manifest"), true)
+
+  let route = await server.transformRequest("/route.js")
+
+  assert.ok(route?.code)
+  assert.equal(route.code.includes("route-sheet-manifest"), false)
+
+  let worker = await server.transformRequest("/worker.js?worker_file&type=classic")
+
+  assert.ok(worker?.code)
+  assert.equal(worker.code.includes("route-sheet-manifest"), false)
 })
 
 test("closing dev keeps the client build record for the next server build", async (t) => {
