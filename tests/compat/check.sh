@@ -58,7 +58,8 @@ if [[ -n "$vite_dir" ]]; then
   cat > "$fixture/types.ts" <<'EOF'
 import href, { symbolId } from "./icon.svg"
 import { renderInlineSprite } from "virtual:@mcansh/vite-plugin-svg-sprite/ssr"
-export const values: [string, string, string] = [href, symbolId, renderInlineSprite([])]
+import { routeSpriteUrl } from "virtual:@mcansh/vite-plugin-svg-sprite/route-sheet"
+export const values: [string, string, string, string] = [href, symbolId, renderInlineSprite([]), routeSpriteUrl([])]
 EOF
   cat > "$fixture/tsconfig.json" <<'EOF'
 {

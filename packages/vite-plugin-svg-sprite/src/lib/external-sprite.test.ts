@@ -867,6 +867,37 @@ test("SSR warns and emits a standalone sprite for invalid client build records",
     { numRuns: 18, examples: invalidRecords.map((record) => [record]) },
   )
 
+  await t.test("a cache record from another root falls back to a standalone sprite", async () => {
+    await fsp.writeFile(
+      recordPath,
+      JSON.stringify({
+        ...baseRecord,
+        root: path.join(config.root, "other"),
+        symbolIds: ["icon-kept"],
+      }),
+    )
+    warnings.length = 0
+
+    await build(ssrConfig)
+
+    assert.match(await readSprite(), /id="icon-kept"/)
+  })
+
+  await t.test(
+    "a cache record whose sprite file is missing falls back to a standalone sprite",
+    async () => {
+      await fsp.writeFile(
+        recordPath,
+        JSON.stringify({ ...baseRecord, spriteFileName: "missing.svg", symbolIds: ["icon-kept"] }),
+      )
+      warnings.length = 0
+
+      await build(ssrConfig)
+
+      assert.match(await readSprite(), /id="icon-kept"/)
+    },
+  )
+
   await t.test("a truncated cache record falls back to a standalone sprite", async () => {
     await fsp.writeFile(recordPath, '{"symbolIds":')
     warnings.length = 0

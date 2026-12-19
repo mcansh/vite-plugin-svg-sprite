@@ -245,6 +245,18 @@ test("animation names in local variables and fallbacks resolve to the icon's key
   assert.ok(sprite.includes(`animation-name:var(--other,${keyframes})`))
 })
 
+test("an animation name with no matching keyframes stays unchanged", () => {
+  let icon = spriteIcon(`<style>
+    @keyframes pulse { from,to { fill:red } }
+    rect { animation-name: missing }
+  </style><rect width="20" height="20"/>`)
+
+  let sprite = renderSprite([["icon", icon]])
+
+  assert.match(sprite, /animation-name:missing/)
+  assert.match(sprite, /@keyframes [\w-]+/)
+})
+
 test("quoted animation names still refer to their rewritten keyframes", () => {
   let icon = spriteIcon(`<style>
     @keyframes "pulse red" { from,to { fill:red } }
@@ -326,6 +338,102 @@ test("named CSS layers keep each icon's own cascade order", () => {
   for (let [first, second] of orders) {
     assert.ok(output.indexOf(`@layer ${first}{`) < output.indexOf(`@layer ${second}{`))
   }
+})
+
+test("invalid icons are skipped and unknown markup stays literal", () => {
+  let sprite = renderSprite(
+    [
+      ["broken", "<div></div>"],
+      [
+        "icon",
+        spriteIcon(
+          `<style>rect { fill: red }</style><rect aria-labelledby="missing" width="20" height="20"/>`,
+        ),
+      ],
+      ["also", spriteIcon('<rect width="20" height="20"/>')],
+    ],
+    {},
+  )
+
+  assert.match(sprite, /id="icon"/)
+  assert.match(sprite, /id="also"/)
+  assert.doesNotMatch(sprite, /id="broken"/)
+  assert.equal(renderSymbolMarkup("broken", "<div></div>"), "")
+})
+
+test("root ids, nested style markup, and unmatched layers stay local", () => {
+  let sprite = renderSprite(
+    [
+      [
+        "icon",
+        `<svg xmlns="http://www.w3.org/2000/svg" id="root" viewBox="0 0 20 20"><style><g></g>@layer low, high; @layer high { rect { fill: blue } } @layer other { rect { fill: red } } @layer { rect { fill: green } }</style><rect width="20" height="20"/></svg>`,
+      ],
+    ],
+    {},
+  )
+
+  assert.match(sprite, /id="icon"/)
+  assert.match(sprite, /data-vite-svg-id="root"/)
+})
+
+test("style comments and unknown aria references stay in the sprite", () => {
+  let sprite = renderSprite(
+    [
+      [
+        "icon",
+        spriteIcon(
+          `<!-- keep --><style>/* keep */ rect { fill: red }</style><rect aria-labelledby="missing" width="20" height="20"/>`,
+        ),
+      ],
+    ],
+    {},
+  )
+
+  assert.match(sprite, /aria-labelledby="missing"/)
+})
+
+test("an anonymous layer block stops cascade reordering", () => {
+  let sprite = renderSprite(
+    [
+      [
+        "icon",
+        spriteIcon(`<style>
+          @layer low, high;
+          @layer { rect { fill: green } }
+          @layer high { rect { fill: blue } }
+          @layer low { rect { fill: red } }
+        </style><rect width="20" height="20"/>`),
+      ],
+    ],
+    {},
+  )
+
+  assert.match(sprite, /@layer/)
+  assert.match(sprite, /fill:green|fill: green/)
+})
+
+test("incomplete layer rules and empty animation names stay unchanged", () => {
+  let sprite = renderSprite(
+    [
+      [
+        "icon",
+        spriteIcon(`<style>
+          @layer;
+          @layer low, high;
+          @layer high { rect { fill:blue } }
+          rect { fill: red }
+          @layer theme.base { rect { fill:red } }
+          @layer solo { rect { fill:blue } }
+          rect::before { fill: green }
+          rect { animation-name: }
+        </style><rect width="20" height="20"/>`),
+      ],
+    ],
+    {},
+  )
+
+  assert.match(sprite, /@layer/)
+  assert.match(sprite, /<symbol /)
 })
 
 test("unstyled icons keep their optimizations alongside styled icons", () => {

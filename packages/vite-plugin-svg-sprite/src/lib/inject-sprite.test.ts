@@ -33,6 +33,14 @@ test("referenced ids include href and xlink:href", () => {
   assert.deepEqual(ids, ["icon-sun", "icon-map"])
 })
 
+test("an html response with no body passes through", async () => {
+  let response = new Response(null, { headers: { "Content-Type": "text/html; charset=utf-8" } })
+  let next = await injectInlineSpriteResponse(response, manifest)
+
+  assert.equal(next, response)
+  assert.equal(response.body, null)
+})
+
 test("non-html responses pass through", async () => {
   let response = new Response("plain", { headers: { "Content-Type": "text/plain" } })
   let next = await injectInlineSpriteResponse(response, manifest)
@@ -146,6 +154,22 @@ test("a streamed response that already contains the sprite is left unchanged", a
 
   assert.equal(html, parts.join(""))
   assert.equal([...html.matchAll(/id="inline-svg-sprite"/g)].length, 1)
+})
+
+test("flush leaves a stream that never closed the body unchanged", async () => {
+  let encoder = new TextEncoder()
+  let body = "<body><p>hello</p>"
+
+  let stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(encoder.encode(body))
+      controller.close()
+    },
+  })
+
+  let html = await (await injectInlineSpriteResponse(htmlResponse(stream), manifest)).text()
+
+  assert.equal(html, body)
 })
 
 test("flush writes a trailing incomplete tag after the stream ends", async () => {

@@ -76,6 +76,21 @@ const lucide = [
   { name: "Wrench", href: lucideWrenchHref, source: "Static import" },
 ]
 
+export const galleryHrefs = [
+  archiveHref,
+  sunriseHref,
+  twilightHref,
+  importedStyleHref,
+  beakerHref,
+  boltHref,
+  sparklesHref,
+  heroWrenchHref,
+  eyeHref,
+  houseHref,
+  alarmClockHref,
+  lucideWrenchHref,
+]
+
 export function Gallery() {
   return () => (
     <>
@@ -84,9 +99,9 @@ export function Gallery() {
           <p class="package-name">vite-plugin-svg-sprite</p>
           <h1>SVG Sprite Gallery</h1>
           <p>Turn app artwork, Heroicons, and Lucide into SVG sprite symbols with Vite.</p>
-          <a class="sprite-link" href="#inline-svg-sprite">
+          <a class="sprite-link" href={eyeHref.split("#")[0]}>
             <Icon href={eyeHref} size={18} />
-            Open the inline sprite
+            Open the sprite for this route
           </a>
         </div>
         <section class="isolation" aria-labelledby="sprite-isolation">

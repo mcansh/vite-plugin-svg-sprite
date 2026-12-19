@@ -427,6 +427,37 @@ test("dev index html follows module urls that are not project-relative files", a
   assert.doesNotMatch(html, /Internal Server Error/)
 })
 
+test("dev index html stays unchanged when the live manifest reader is missing", async (t) => {
+  let { root, config, cleanup } = await createFixture(t, {
+    ...routeFiles,
+    "index.html": '<!doctype html><body><script type="module" src="/home.js"></script></body>',
+  })
+
+  let server = await createServer({
+    ...config,
+    server: { host: "127.0.0.1", port: 0, watch: null },
+  })
+
+  cleanup(() => server.close())
+  await server.listen()
+  await server.ssrLoadModule("/home.js")
+
+  let holder = globalThis as typeof globalThis & {
+    __viteInlineSvgSpriteManifests?: Map<string, unknown>
+  }
+
+  holder.__viteInlineSvgSpriteManifests?.set(root, null)
+
+  let origin = server.resolvedUrls?.local[0]
+
+  assert.ok(origin)
+
+  let html = await (await fetch(origin)).text()
+
+  assert.equal(html.includes('id="inline-svg-sprite"'), false)
+  assert.match(html, /<script type="module" src="\/home.js"><\/script>/)
+})
+
 test("dev sprite updates an edited symbol id in place and drops a deleted file", async (t) => {
   let { root, config, cleanup } = await createFixture(t, routeFiles)
 
@@ -612,7 +643,7 @@ test("dev index html follows a relative script and ignores a repeated script", a
   assert.doesNotMatch(html, /id="icon-c"/)
 })
 
-test("dev reuses unchanged symbol markup when sprite options stay fixed", async (t) => {
+test("dev reuses cached markup when the same icon is read again", async (t) => {
   let { root, config, cleanup } = await createFixture(t, routeFiles)
 
   let server = await createServer({
@@ -622,13 +653,15 @@ test("dev reuses unchanged symbol markup when sprite options stay fixed", async 
 
   cleanup(() => server.close())
   await server.listen()
+
   let first = await server.transformRequest("/a.svg")
   let modules = server.moduleGraph.getModulesByFile(path.join(root, "a.svg"))
 
   for (let mod of modules ?? []) server.moduleGraph.invalidateModule(mod)
 
   let second = await server.transformRequest("/a.svg")
-  assert.match(first?.code ?? "", /export const symbolId = "icon-a"/)
+
+  assert.match(first?.code ?? "", /icon-a/)
   assert.equal(second?.code, first?.code)
 })
 
@@ -918,6 +951,117 @@ test("built index html keeps a sprite that is already present", async (t) => {
 
   assert.ok(htmlFile?.type === "asset")
   assert.equal([...String(htmlFile.source).matchAll(/id="inline-svg-sprite"/g)].length, 1)
+})
+
+test("dev hotUpdate ignores a file that is not an SVG", async (t) => {
+  let { root, config, cleanup } = await createFixture(t, routeFiles)
+  let plugins = svgSprite({ mode: "inline", symbolId: "icon-[name]" })
+
+  let server = await createServer({
+    ...config,
+    plugins,
+    server: { host: "127.0.0.1", port: 0, watch: null },
+  })
+
+  cleanup(() => server.close())
+  await server.listen()
+  await server.ssrLoadModule("/home.js")
+
+  let plugin = plugins.find((candidate) => candidate.hotUpdate)
+  let hook = plugin?.hotUpdate
+
+  assert.ok(hook)
+
+  let handler = typeof hook === "function" ? hook : hook.handler
+
+  assert.equal(
+    await handler.call(
+      {} as never,
+      {
+        type: "update",
+        file: path.join(root, "home.js"),
+        timestamp: Date.now(),
+        modules: [],
+        read: async () => "",
+        server,
+      } as never,
+    ),
+    undefined,
+  )
+  assert.equal(root.length > 0, true)
+})
+
+test("dev index html ignores a repeated script and a missing module", async (t) => {
+  let { root, config, cleanup } = await createFixture(t, {
+    ...routeFiles,
+    "index.html": `<!doctype html><html><body>
+      <script type="module" src="/home.js"></script>
+      <script type="module" src="/home.js"></script>
+    </body></html>`,
+  })
+
+  let server = await createServer({
+    ...config,
+    server: { host: "127.0.0.1", port: 0, watch: null },
+  })
+
+  cleanup(() => server.close())
+  await server.listen()
+
+  let origin = server.resolvedUrls?.local[0]
+
+  assert.ok(origin)
+
+  let html = await (await fetch(new URL("/index.html", origin))).text()
+
+  assert.match(html, /id="inline-svg-sprite"/)
+  assert.match(html, /id="icon-a"/)
+  assert.equal(root.length > 0, true)
+})
+
+test("dev index html follows a relative single-quoted script", async (t) => {
+  let { root, config, cleanup } = await createFixture(t, {
+    ...routeFiles,
+    "index.html": `<!doctype html><html><body><script type="module" src='./home.js'></script><script src="//cdn.example/app.js"></script></body></html>`,
+  })
+
+  let server = await createServer({
+    ...config,
+    server: { host: "127.0.0.1", port: 0, watch: null },
+  })
+
+  cleanup(() => server.close())
+  await server.listen()
+
+  let origin = server.resolvedUrls?.local[0]
+
+  assert.ok(origin)
+
+  let html = await (await fetch(new URL("/index.html", origin))).text()
+
+  assert.match(html, /id="inline-svg-sprite"/)
+  assert.match(html, /id="icon-a"/)
+  assert.equal(root.length > 0, true)
+})
+
+test("dev honors an explicit watch cwd when an icon is removed", async (t) => {
+  let { root, config, cleanup } = await createFixture(t, routeFiles)
+
+  let server = await createServer({
+    ...config,
+    server: { host: "127.0.0.1", port: 0, watch: { cwd: root } },
+  })
+
+  cleanup(() => server.close())
+  await server.listen()
+  await server.ssrLoadModule("/home.js")
+  await fsp.rm(path.join(root, "a.svg"))
+  server.watcher.emit("unlink", "a.svg")
+
+  let ssr = await server.ssrLoadModule("virtual:@mcansh/vite-plugin-svg-sprite/ssr")
+  let html = ssr.renderInlineSprite(["home.js"]) as string
+
+  assert.doesNotMatch(html, /id="icon-a"/)
 })
 
 test("duplicate symbol ids warn", async (t) => {

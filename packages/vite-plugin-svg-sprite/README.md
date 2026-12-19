@@ -1,16 +1,18 @@
 # @mcansh/vite-plugin-svg-sprite
 
-Vite plugin with two sprite modes on one export, `svgSprite(options)`.
+Vite plugin with three sprite modes on one export, `svgSprite(options)`.
 
 `svgSprite()` writes one external sprite sheet. Each SVG import is that file's URL plus a `#<symbol-id>` fragment. This is the default, so existing `svgSprite()` setups keep the shared sheet.
 
 `svgSprite({ mode: "inline" })` injects the SVG symbols each page uses into one hidden inline sprite. Each SVG import default-exports `href` as `#<symbol-id>`, so `<use>` needs no extra request.
 
+`svgSprite({ mode: "route-sheet" })` writes one external sprite file per route. The file contains the icons that route uses, and its name is a content hash, so routes with the same icons share one cached file.
+
 Follow the [integration guide](https://github.com/mcansh/vite-plugin-svg-sprite/blob/dev/docs/content/integration.md) for setup and build checks. See the [documentation site source](https://github.com/mcansh/vite-plugin-svg-sprite/tree/dev/docs) for the Markdown and agent endpoints.
 
 ## How a route gets its symbols
 
-The plugin records the static import graph of each Vite environment. A production build reads Rollup's `importedIds`. The dev server records static specifiers while it transforms modules. A dynamic `import()` stays out of the parent route and becomes its own set when that module loads.
+In `mode: "inline"`, the plugin records the static import graph of each Vite environment. A production build reads Rollup's `importedIds`. The dev server records static specifiers while it transforms modules. A dynamic `import()` stays out of the parent route and becomes its own set when that module loads.
 
 One assembly pass builds every symbol that appears in the graph. Local definition ids are prefixed from the symbol id, so a symbol keeps the same internal ids when a later route inserts it into a sprite that already holds other symbols. The route helper then emits only the symbols reachable from the module ids you pass.
 
@@ -32,7 +34,9 @@ Use `mode: "inline"` when each document should contain only the symbols it rende
 
 Use the default sheet when every page should reference one cacheable sprite file. The sheet contains every statically imported icon, including symbols that share filters across icons.
 
-Both modes read the same SVG files, use `@mcansh/svg-sprite-assembler`, and ignore `?raw` and `?url` so those stay Vite asset imports.
+Use `mode: "route-sheet"` when each route should keep an external, cacheable sprite, but the file should contain only that route's icons. A private component's icons join its route. A route page that imports two components keeps those components on the route sheet when a router or another fan-out sits above that page. When the server entry imports the route modules directly, a route that itself imports two icon components splits those components onto separate sheets. A component imported by two routes keeps its own smaller sheet, so one route does not download the other's icons. A dynamic `import()` of an SVG stays on that chunk's sheet. A server bundle that imports every route still splits where those routes fan out, so each route keeps its own file. An icon-bearing layout beside the router does not collapse those route sheets. A nested layout under that same entry keeps a separate sheet for each route. Identical sprite bytes are emitted once. A client build with `base: "./"` writes each sheet URL relative to the chunk that imports it.
+
+All three modes read the same SVG files, use `@mcansh/svg-sprite-assembler`, and ignore `?raw` and `?url` so those stay Vite asset imports.
 
 ## Set up Vite
 
@@ -112,7 +116,7 @@ export function Icon() {
 }
 ```
 
-In `mode: "inline"`, the same module exports `symbolId` when you need the id without the `#`. The default sheet mode exports only the `href`.
+In `mode: "inline"` and `mode: "route-sheet"`, the same module exports `symbolId` when you need the id without the `#`. The default sheet mode exports only the `href`.
 
 Use Vite asset queries such as `?raw` or `?url` to import SVG source or a URL.
 
@@ -135,7 +139,7 @@ Omit `eager` to get loader functions. The loaded module calls `ensureSymbols`, w
 
 For the default sheet mode, add `@mcansh/vite-plugin-svg-sprite/client` to `compilerOptions.types`. That entry declares the sheet URL and leaves the SVG module on Vite's default `href` type. `@mcansh/vite-plugin-svg-sprite/sheet/client` declares the same sheet URL.
 
-For `mode: "inline"`, add `@mcansh/vite-plugin-svg-sprite/inline/client` instead. That entry declares the named `symbolId` export and the SSR helper.
+For `mode: "inline"` and `mode: "route-sheet"`, add `@mcansh/vite-plugin-svg-sprite/inline/client` instead. That entry declares the named `symbolId` export, the inline SSR helper, and `routeSpriteUrl`.
 
 ```json
 {
@@ -200,6 +204,37 @@ During development, editing an SVG keeps its symbol id and replaces the markup i
 
 A client navigation or lazy chunk evaluates its SVG modules. `ensureSymbols` inserts ids that are missing and leaves ids that are already present. The same id is never inserted twice.
 
+## Route sprite sheets
+
+`svgSprite({ mode: "route-sheet" })` emits `assets/route-sprite-<hash>.svg`. The hash is the first 16 characters of the SHA-256 digest of the assembled sprite, so the client build and the server build name the same file when the bytes match. `<use href>` is that public URL plus `#<symbol-id>`. A standalone client build records its output directory, and a later standalone server build copies every sheet into that directory, including a sheet only the server imports. A server build that runs first leaves the same sheets for the next client build to copy.
+
+The dev server serves the same sheets at `/__route_sheet/<importer-hash>.svg`. Editing an icon keeps its symbol id and changes the sheet body. Deleting the file removes the symbol.
+
+`routeSpriteUrl(moduleIds)` from `virtual:@mcansh/vite-plugin-svg-sprite/route-sheet` returns the sheet URL for those root-relative module ids. It returns an empty string when the ids point at different sheets. In dev, the server reads the live manifest. A client module publishes the current manifest when that module finishes loading if it imports an icon or its load changes the sheet mapping, so `routeSpriteUrl` can return the sheet as soon as a lazy `import()` resolves. The browser helper also reads the manifest module that later route and icon loads reload. Add `@mcansh/vite-plugin-svg-sprite/inline/client` to TypeScript `types` for that function, the default `href` export, and the named `symbolId` export.
+
+`symbolId` uses the same `[name]` and `[hash]` pattern as inline mode, including the fixed 16-character path digest. The plugin sets `isolateLocalIds`, because one icon can be copied into every sheet that uses it. `svgAttrs` are written on the sprite root. The plugin rejects `symbolAttrs.id`.
+
+```ts
+import { svgSprite } from "@mcansh/vite-plugin-svg-sprite"
+import { defineConfig } from "vite"
+
+export default defineConfig({
+  plugins: [svgSprite({ mode: "route-sheet" })],
+})
+```
+
+```tsx
+import iconHref from "./icon.svg"
+
+export function Icon() {
+  return (
+    <svg>
+      <use href={iconHref} />
+    </svg>
+  )
+}
+```
+
 ## External sprite sheet
 
 `svgSprite` is the file-backed mode. It emits `sprite.svg` by default (`spriteOutputName`), gives every symbol a hash long enough to stay unique, and reuses that sheet from the client build when the server build runs. Import the sheet URL from `virtual:@mcansh/vite-plugin-svg-sprite`. An SVG's default export is the sprite URL plus its fragment. Add `@mcansh/vite-plugin-svg-sprite/client` to TypeScript `types` for that virtual module. `@mcansh/vite-plugin-svg-sprite/inline/client` declares the named `symbolId` export and the SSR helper used by inline mode. Vite's `vite/client` types already declare the SVG default export as a string.
@@ -229,7 +264,7 @@ The default export is the sprite URL plus `#<symbol-id>`. Import `virtual:@mcans
 
 ## Examples
 
-`examples/remix-v3-pitlane` is a Node app on Remix 3.4.0, Vite 8, and Pitlane `1.0.0-alpha.4`. Nitro runs the Remix fetch handler and packages it for Vercel. `inlineSvgSpriteMiddleware()` injects the sprite. `/` renders the gallery symbols. `/marks`, `/weather`, and `/signals` each render a different set. `/stream` flushes one icon immediately, then a second icon about a second later, and the sprite before `</body>` contains both. Each page links to the others and lists the `<symbol>` ids currently inside `#inline-svg-sprite`. A lazy star is added on the gallery when that module loads. See `examples/remix-v3-pitlane/README.md`.
+`examples/remix-v3-pitlane` is a Node app on Remix 3.4.0, Vite 8, and Pitlane `1.0.0-alpha.4`. Nitro runs the Remix fetch handler and packages it for Vercel. It uses `svgSprite({ mode: "route-sheet" })`. `/` renders the gallery. `/marks`, `/tools`, `/weather`, and `/signals` each render a different icon set. `/stream` flushes one icon immediately, then a second icon about a second later. Each page links to the others and lists the external sprite URL and symbol ids for that route. A lazy star loads its own sheet when that module loads. See `examples/remix-v3-pitlane/README.md`.
 
 `examples/react-router` uses `svgSprite({ mode: "inline" })` and wraps the document stream with `injectInlineSprite` in `app/entry.server.tsx`. `/` renders the gallery. `/actions` renders play, pause, and stop. `/status` renders ready, info, and alert. A shared nav links the three pages, and a readout lists the symbols inside `#inline-svg-sprite`.
 

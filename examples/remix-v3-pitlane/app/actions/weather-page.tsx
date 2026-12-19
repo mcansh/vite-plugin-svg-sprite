@@ -26,13 +26,13 @@ const marks = [
 
 export function WeatherPage() {
   return () => (
-    <Document current="weather">
+    <Document current="weather" hrefs={marks.map((mark) => mark.href)}>
       <main class="gallery">
         <header class="gallery-header">
           <div class="gallery-intro">
             <p class="package-name">vite-plugin-svg-sprite</p>
             <h1>Weather</h1>
-            <p>Moon and cloud are the only symbols this route renders.</p>
+            <p>Moon and cloud are the only symbols on the external sprite for this route.</p>
           </div>
         </header>
         <section class="panel" aria-labelledby="weather-marks">
