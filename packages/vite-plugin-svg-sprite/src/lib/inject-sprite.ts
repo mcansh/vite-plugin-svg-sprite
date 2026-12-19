@@ -32,6 +32,12 @@ export function injectAfterBody(html: string, sprite: string) {
   return html.slice(0, index) + sprite + html.slice(index)
 }
 
+function bodyCloseIndex(html: string) {
+  let match = /<\/body>/i.exec(html)
+
+  return match ? match.index : -1
+}
+
 function spriteForIds(manifest: InlineSpriteManifest, ids: readonly string[]) {
   let symbols: SymbolRecord[] = []
 
@@ -130,10 +136,11 @@ function injectStreaming(response: Response, manifest: InlineSpriteManifest) {
       pending = split.rest
       let piece = split.ready
 
-      if (!injected && piece.toLowerCase().includes("</body>")) {
-        let index = piece.toLowerCase().indexOf("</body>")
-        ids.push(...referencedSymbolIds(piece.slice(0, index)))
-        piece = piece.slice(0, index) + spriteForIds(manifest, ids) + piece.slice(index)
+      let pieceClose = bodyCloseIndex(piece)
+
+      if (!injected && pieceClose !== -1) {
+        ids.push(...referencedSymbolIds(piece.slice(0, pieceClose)))
+        piece = piece.slice(0, pieceClose) + spriteForIds(manifest, ids) + piece.slice(pieceClose)
         injected = true
         passthrough = true
       } else {
@@ -152,12 +159,6 @@ function injectStreaming(response: Response, manifest: InlineSpriteManifest) {
         controller.enqueue(encoder.encode(rest))
 
         return
-      }
-
-      if (!injected && rest.toLowerCase().includes("</body>")) {
-        let index = rest.toLowerCase().indexOf("</body>")
-        ids.push(...referencedSymbolIds(rest.slice(0, index)))
-        rest = rest.slice(0, index) + spriteForIds(manifest, ids) + rest.slice(index)
       }
 
       controller.enqueue(encoder.encode(rest))
