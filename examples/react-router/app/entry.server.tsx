@@ -2,7 +2,7 @@ import { isbot } from "isbot"
 import { renderToReadableStream } from "react-dom/server"
 import type { EntryContext, RouterContextProvider } from "react-router"
 import { ServerRouter } from "react-router"
-import { injectInlineSprite } from "virtual:@mcansh/vite-plugin-inline-svg-sprite/ssr"
+import { injectInlineSprite } from "virtual:@mcansh/vite-plugin-svg-sprite/ssr"
 
 export const streamTimeout = 5_000
 

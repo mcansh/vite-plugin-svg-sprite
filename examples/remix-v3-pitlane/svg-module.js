@@ -1,11 +1,12 @@
 import { registerHooks } from "node:module"
 import { fileURLToPath } from "node:url"
 
-// Vite turns `*.svg` imports into named symbol ids. Node's test runner does not,
-// so this loader stands in for the plugin while `node --test` renders the page.
+// Vite turns `*.svg` imports into a default href and a named symbol id. Node's
+// test runner does not, so this loader stands in for the plugin while
+// `node --test` renders the page.
 registerHooks({
   resolve(specifier, context, nextResolve) {
-    if (specifier === "virtual:@mcansh/vite-plugin-inline-svg-sprite/ssr") {
+    if (specifier === "virtual:@mcansh/vite-plugin-svg-sprite/ssr") {
       return { url: new URL("./inline-sprite-mock.ts", import.meta.url).href, shortCircuit: true }
     }
 
@@ -25,7 +26,7 @@ registerHooks({
     return {
       format: "module",
       shortCircuit: true,
-      source: `export const symbolId = "icon-${name}";\nexport const href = "#icon-${name}";\n`,
+      source: `export const symbolId = "icon-${name}";\nexport default "#icon-${name}";\n`,
     }
   },
 })

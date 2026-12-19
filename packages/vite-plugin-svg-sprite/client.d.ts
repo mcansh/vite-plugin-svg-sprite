@@ -1,4 +1,4 @@
-declare module "virtual:@mcansh/vite-plugin-inline-svg-sprite/ssr" {
+declare module "virtual:@mcansh/vite-plugin-svg-sprite/ssr" {
   export function renderInlineSprite(moduleIds: readonly string[]): string
   export function injectInlineSprite(response: Response): Promise<Response> | Response
   export function inlineSvgSpriteMiddleware(): (
@@ -8,6 +8,7 @@ declare module "virtual:@mcansh/vite-plugin-inline-svg-sprite/ssr" {
 }
 
 declare module "*.svg" {
+  let href: string
+  export default href
   export let symbolId: string
-  export let href: string
 }

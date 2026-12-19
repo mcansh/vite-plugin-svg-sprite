@@ -1,4 +1,4 @@
-import { svgSprite } from "@mcansh/vite-plugin-inline-svg-sprite"
+import { svgSprite } from "@mcansh/vite-plugin-svg-sprite"
 import react from "@vitejs/plugin-react-swc"
 import { defineConfig } from "vite"
 import inspect from "vite-plugin-inspect"

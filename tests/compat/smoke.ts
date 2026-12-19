@@ -5,7 +5,7 @@ import { createRequire } from "node:module"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 
-import { DEFAULT_COPY_ATTRS, svgSprite } from "@mcansh/vite-plugin-inline-svg-sprite"
+import { DEFAULT_COPY_ATTRS, svgSprite } from "@mcansh/vite-plugin-svg-sprite"
 import { build, createServer, version } from "vite"
 
 const root = import.meta.dirname
@@ -19,7 +19,7 @@ await fsp.writeFile(
 
 await fsp.writeFile(
   entry,
-  'import { href, symbolId } from "./icon.svg"; console.log(href, symbolId);',
+  'import href, { symbolId } from "./icon.svg"; console.log(href, symbolId);',
 )
 
 const result = await build({
@@ -46,8 +46,8 @@ const ssrEntry = path.join(root, "server.js")
 await fsp.writeFile(
   ssrEntry,
   `
-    export { href } from "./icon.svg";
-    import { renderInlineSprite } from "virtual:@mcansh/vite-plugin-inline-svg-sprite/ssr";
+    export { default as href } from "./icon.svg";
+    import { renderInlineSprite } from "virtual:@mcansh/vite-plugin-svg-sprite/ssr";
     export function render() { return renderInlineSprite(["server.js"]); }
   `,
 )
@@ -77,9 +77,9 @@ const globEntry = path.join(root, "glob.js")
 await fsp.writeFile(
   globEntry,
   `
-    export const eager = import.meta.glob("./icon.svg", { eager: true, import: "href" });
-    export const lazy = import.meta.glob("./lazy.svg", { import: "href" });
-    import { renderInlineSprite } from "virtual:@mcansh/vite-plugin-inline-svg-sprite/ssr";
+    export const eager = import.meta.glob("./icon.svg", { eager: true, import: "default" });
+    export const lazy = import.meta.glob("./lazy.svg", { import: "default" });
+    import { renderInlineSprite } from "virtual:@mcansh/vite-plugin-svg-sprite/ssr";
     export function render() { return renderInlineSprite(["glob.js"]); }
   `,
 )
@@ -144,11 +144,11 @@ assert.doesNotMatch(sheetChunk.code, /inline-svg-sprite/)
 
 const require = createRequire(import.meta.url)
 
-assert.equal(require("@mcansh/vite-plugin-inline-svg-sprite").svgSprite, svgSprite)
+assert.equal(require("@mcansh/vite-plugin-svg-sprite").svgSprite, svgSprite)
 
-assert.equal("inlineSvgSprite" in require("@mcansh/vite-plugin-inline-svg-sprite"), false)
+assert.equal("inlineSvgSprite" in require("@mcansh/vite-plugin-svg-sprite"), false)
 
-assert.equal(require("@mcansh/vite-plugin-inline-svg-sprite/package.json").sideEffects, false)
+assert.equal(require("@mcansh/vite-plugin-svg-sprite/package.json").sideEffects, false)
 
 const viteMajor = version.split(".")[0]
 
@@ -187,7 +187,7 @@ if (viteMajor === "8") {
   )
 
   let partial = await buildClientCode(
-    'import { DEFAULT_COPY_ATTRS } from "@mcansh/vite-plugin-inline-svg-sprite"; console.log(DEFAULT_COPY_ATTRS);',
+    'import { DEFAULT_COPY_ATTRS } from "@mcansh/vite-plugin-svg-sprite"; console.log(DEFAULT_COPY_ATTRS);',
   )
 
   assert.equal(

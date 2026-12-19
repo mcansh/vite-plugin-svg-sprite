@@ -1,10 +1,10 @@
-# @mcansh/vite-plugin-inline-svg-sprite
+# @mcansh/vite-plugin-svg-sprite
 
 Vite plugin with two sprite modes on one export, `svgSprite(options)`.
 
 `svgSprite()` writes one external sprite sheet. Each SVG import is that file's URL plus a `#<symbol-id>` fragment. This is the default, so existing `svgSprite()` setups keep the shared sheet.
 
-`svgSprite({ mode: "inline" })` injects the SVG symbols each page uses into one hidden inline sprite. Each SVG import exports `href` as `#<symbol-id>`, so `<use>` needs no extra request.
+`svgSprite({ mode: "inline" })` injects the SVG symbols each page uses into one hidden inline sprite. Each SVG import default-exports `href` as `#<symbol-id>`, so `<use>` needs no extra request.
 
 Follow the [integration guide](https://github.com/mcansh/vite-plugin-inline-svg-sprite/blob/main/docs/content/integration.md) for setup and build checks. See the [documentation site source](https://github.com/mcansh/vite-plugin-inline-svg-sprite/tree/main/docs) for the Markdown and agent endpoints.
 
@@ -19,7 +19,7 @@ The hidden sprite is one `<svg id="inline-svg-sprite">` with `aria-hidden="true"
 ## Install
 
 ```sh
-npm i -D @mcansh/vite-plugin-inline-svg-sprite
+npm i -D @mcansh/vite-plugin-svg-sprite
 ```
 
 The plugin reads SVG files with Node's `node:fs/promises`. Its runtime dependencies include `svgo` and `css-tree`.
@@ -39,7 +39,7 @@ Both modes read the same SVG files, use `@mcansh/svg-sprite-assembler`, and igno
 Add `svgSprite` to the Vite `plugins` array.
 
 ```ts
-import { svgSprite } from "@mcansh/vite-plugin-inline-svg-sprite"
+import { svgSprite } from "@mcansh/vite-plugin-svg-sprite"
 import { defineConfig } from "vite"
 
 export default defineConfig({
@@ -52,7 +52,7 @@ export default defineConfig({
 Use `reactRouter` from `@react-router/dev/vite`.
 
 ```ts
-import { svgSprite } from "@mcansh/vite-plugin-inline-svg-sprite"
+import { svgSprite } from "@mcansh/vite-plugin-svg-sprite"
 import { reactRouter } from "@react-router/dev/vite"
 import { defineConfig } from "vite"
 
@@ -61,7 +61,7 @@ export default defineConfig({
 })
 ```
 
-Wrap the document response in `app/entry.server.tsx` with `injectInlineSprite` from `virtual:@mcansh/vite-plugin-inline-svg-sprite/ssr`. The helper reads `<use href>` and `xlink:href` in the HTML and inserts only those symbols.
+Wrap the document response in `app/entry.server.tsx` with `injectInlineSprite` from `virtual:@mcansh/vite-plugin-svg-sprite/ssr`. The helper reads `<use href>` and `xlink:href` in the HTML and inserts only those symbols.
 
 ## Set the options
 
@@ -83,7 +83,7 @@ Each symbol keeps its own definitions, styles, and animation names. References t
 Use `symbolAttrs` to set attributes such as `fill` on each symbol, and use `symbolId` to customize its id. The plugin rejects `svgAttrs` overrides because symbols must also work when loaded independently. It rejects `symbolAttrs.id` overrides so the markup always matches its exported fragment.
 
 ```ts
-import { DEFAULT_COPY_ATTRS, svgSprite } from "@mcansh/vite-plugin-inline-svg-sprite"
+import { DEFAULT_COPY_ATTRS, svgSprite } from "@mcansh/vite-plugin-svg-sprite"
 
 svgSprite({
   mode: "inline",
@@ -98,10 +98,10 @@ Use Vite's `logLevel` to control plugin logging.
 
 ## Use an icon
 
-Import the named `href`. Pass it to `<use href>`.
+Import the default export. It is the `href` for `<use>`.
 
 ```tsx
-import { href as iconHref } from "./icon.svg"
+import iconHref from "./icon.svg"
 
 export function Icon() {
   return (
@@ -118,12 +118,12 @@ Use Vite asset queries such as `?raw` or `?url` to import SVG source or a URL.
 
 ### Import icons with a glob
 
-Use `import.meta.glob` with `import: "href"`. Add `eager: true` to make the ids available immediately.
+Use `import.meta.glob` with `import: "default"`. Add `eager: true` to make the hrefs available immediately.
 
 ```ts
 const icons = import.meta.glob<string>("./icons/*.svg", {
   eager: true,
-  import: "href",
+  import: "default",
 })
 
 const checkHref = icons["./icons/check.svg"]
@@ -133,12 +133,12 @@ Omit `eager` to get loader functions. The loaded module calls `ensureSymbols`, w
 
 ## Add the client types
 
-Add `@mcansh/vite-plugin-inline-svg-sprite/client` to `compilerOptions.types`.
+Add `@mcansh/vite-plugin-svg-sprite/client` to `compilerOptions.types`.
 
 ```json
 {
   "compilerOptions": {
-    "types": ["vite/client", "@mcansh/vite-plugin-inline-svg-sprite/client"]
+    "types": ["vite/client", "@mcansh/vite-plugin-svg-sprite/client"]
   }
 }
 ```
@@ -146,7 +146,7 @@ Add `@mcansh/vite-plugin-inline-svg-sprite/client` to `compilerOptions.types`.
 You can also add a reference in a declaration file included by the app, such as `vite-env.d.ts`.
 
 ```ts
-/// <reference types="@mcansh/vite-plugin-inline-svg-sprite/client" />
+/// <reference types="@mcansh/vite-plugin-svg-sprite/client" />
 ```
 
 ## Node.js and Vite requirements
@@ -157,14 +157,14 @@ The plugin ships as an ES module. Node.js can load the same build with `import` 
 
 ## Server rendering
 
-Import `injectInlineSprite` from `virtual:@mcansh/vite-plugin-inline-svg-sprite/ssr`. Pass the HTML `Response`. Non-HTML responses, and HTML that already contains `id="inline-svg-sprite"`, are returned unchanged. Otherwise the helper scans `<use href="#id">` and `xlink:href` and inserts one sprite of the matching symbols.
+Import `injectInlineSprite` from `virtual:@mcansh/vite-plugin-svg-sprite/ssr`. Pass the HTML `Response`. Non-HTML responses, and HTML that already contains `id="inline-svg-sprite"`, are returned unchanged. Otherwise the helper scans `<use href="#id">` and `xlink:href` and inserts one sprite of the matching symbols.
 
 A response with `content-length` is buffered and the sprite is placed immediately after the opening `<body>` tag. A response without `content-length` is a stream: completed chunks flush immediately, an unfinished tag stays with the next chunk, and the sprite is written immediately before `</body>`. `content-length` is removed or replaced when the body changes.
 
 Remix 3 can use the middleware instead of calling the helper in a component:
 
 ```ts
-import { inlineSvgSpriteMiddleware } from "virtual:@mcansh/vite-plugin-inline-svg-sprite/ssr"
+import { inlineSvgSpriteMiddleware } from "virtual:@mcansh/vite-plugin-svg-sprite/ssr"
 
 createRouter({
   middleware: [inlineSvgSpriteMiddleware()],
@@ -174,7 +174,7 @@ createRouter({
 `renderInlineSprite(moduleIds)` remains a lower-level escape hatch. Pass root-relative POSIX module ids for the route modules that rendered. The returned string is empty when those modules import no symbols. Otherwise it is the hidden sprite for their static import closure. On the client, that helper returns an empty string.
 
 ```tsx
-import { renderInlineSprite } from "virtual:@mcansh/vite-plugin-inline-svg-sprite/ssr"
+import { renderInlineSprite } from "virtual:@mcansh/vite-plugin-svg-sprite/ssr"
 
 export function Layout({ children }: { children: React.ReactNode }) {
   let sprite = renderInlineSprite(["app/routes/home.tsx"])
@@ -200,10 +200,10 @@ A client navigation or lazy chunk evaluates its SVG modules. `ensureSymbols` ins
 
 ## External sprite sheet
 
-`svgSprite` is the file-backed mode. It emits `sprite.svg` by default (`spriteOutputName`), gives every symbol a hash long enough to stay unique, and reuses that sheet from the client build when the server build runs. Import the sheet URL from `virtual:@mcansh/vite-plugin-svg-sprite`. An SVG's default export is the sprite URL plus its fragment. Add `@mcansh/vite-plugin-inline-svg-sprite/sheet/client` to TypeScript `types` for that virtual module and the default SVG export. `@mcansh/vite-plugin-inline-svg-sprite/client` types the inline `href` and `symbolId` exports and the SSR helper.
+`svgSprite` is the file-backed mode. It emits `sprite.svg` by default (`spriteOutputName`), gives every symbol a hash long enough to stay unique, and reuses that sheet from the client build when the server build runs. Import the sheet URL from `virtual:@mcansh/vite-plugin-svg-sprite`. An SVG's default export is the sprite URL plus its fragment. Add `@mcansh/vite-plugin-svg-sprite/sheet/client` to TypeScript `types` for that virtual module and the default SVG export. `@mcansh/vite-plugin-svg-sprite/client` types the inline default `href` export, the named `symbolId` export, and the SSR helper.
 
 ```ts
-import { svgSprite } from "@mcansh/vite-plugin-inline-svg-sprite"
+import { svgSprite } from "@mcansh/vite-plugin-svg-sprite"
 import { defineConfig } from "vite"
 
 export default defineConfig({

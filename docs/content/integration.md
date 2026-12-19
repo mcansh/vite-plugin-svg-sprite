@@ -1,19 +1,19 @@
 # Import an SVG. Render a symbol.
 
-`@mcansh/vite-plugin-inline-svg-sprite` puts the SVG symbols a route imports into one hidden sprite in the document. Each import gives you `#<symbol-id>` for `<use href>`.
+`@mcansh/vite-plugin-svg-sprite` puts the SVG symbols a route imports into one hidden sprite in the document. Each import gives you `#<symbol-id>` for `<use href>`.
 
 ## Install and configure
 
 With Node.js 22.12.0 or newer and Vite 7 or 8, install the plugin as a development dependency.
 
 ```sh
-npm install -D @mcansh/vite-plugin-inline-svg-sprite
+npm install -D @mcansh/vite-plugin-svg-sprite
 ```
 
 Import the ES module in `vite.config.ts` and add `svgSprite({ mode: "inline" })` to the existing `plugins` array. Keep your framework plugin in the array.
 
 ```ts
-import { svgSprite } from "@mcansh/vite-plugin-inline-svg-sprite"
+import { svgSprite } from "@mcansh/vite-plugin-svg-sprite"
 import { defineConfig } from "vite"
 
 export default defineConfig({
@@ -27,10 +27,10 @@ export default defineConfig({
 
 ## Render an icon
 
-Save an SVG as `check.svg` next to a component and import its `href`.
+Save an SVG as `check.svg` next to a component and import its default export.
 
 ```tsx
-import { href as checkHref } from "./check.svg"
+import checkHref from "./check.svg"
 
 export function CheckIcon() {
   return (
@@ -57,4 +57,4 @@ If the icon is blank, confirm the symbol id in `<use>` matches a `<symbol>` insi
 - [React Router](https://github.com/mcansh/vite-plugin-inline-svg-sprite/tree/main/examples/react-router) shows server rendering and a lazy import.
 - [Remix 3 with Pitlane](https://github.com/mcansh/vite-plugin-inline-svg-sprite/tree/main/examples/remix-v3-pitlane) shows server rendering on `/`, `/marks`, `/weather`, and `/signals`, a streamed `/stream` response, navigation, and a live list of symbol ids.
 - [React Router](https://github.com/mcansh/vite-plugin-inline-svg-sprite/tree/main/examples/react-router) wraps the document stream with `injectInlineSprite`. `/` is the gallery, `/actions` renders play, pause, and stop, and `/status` renders ready, info, and alert.
-- [Plugin reference](https://github.com/mcansh/vite-plugin-inline-svg-sprite/blob/main/packages/vite-plugin-svg-sprite/README.md) covers options, glob imports, and the SSR helper. Add `@mcansh/vite-plugin-inline-svg-sprite/client` to your TypeScript types when you import an SVG or the virtual module.
+- [Plugin reference](https://github.com/mcansh/vite-plugin-inline-svg-sprite/blob/main/packages/vite-plugin-svg-sprite/README.md) covers options, glob imports, and the SSR helper. Add `@mcansh/vite-plugin-svg-sprite/client` to your TypeScript types when you import an SVG or the virtual module.

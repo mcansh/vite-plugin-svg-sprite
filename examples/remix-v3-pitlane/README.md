@@ -1,6 +1,6 @@
 # Remix 3 + Pitlane
 
-An example of `@mcansh/vite-plugin-inline-svg-sprite` with Remix 3, Vite 8, [Pitlane](https://github.com/pitlane-tools/pitlane), and Nitro.
+An example of `@mcansh/vite-plugin-svg-sprite` with Remix 3, Vite 8, [Pitlane](https://github.com/pitlane-tools/pitlane), and Nitro.
 
 ## What it shows
 
@@ -18,7 +18,7 @@ Install and build from the repository root, then enter the example.
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm --filter '@mcansh/vite-plugin-inline-svg-sprite...' run build
+pnpm --filter '@mcansh/vite-plugin-svg-sprite...' run build
 cd examples/remix-v3-pitlane
 ```
 

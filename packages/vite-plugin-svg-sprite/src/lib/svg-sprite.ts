@@ -19,9 +19,9 @@ import { isPlainSvgModule } from "./svg-module.ts"
 import { relativePosixPath, symbolDigest } from "./symbol-id.ts"
 import { duplicateSymbolWarning, escapeStringContent, fillSymbolId } from "./symbol-pattern.ts"
 
-const PLUGIN_NAME = "@mcansh/vite-plugin-inline-svg-sprite"
-const RUNTIME_ID = "virtual:@mcansh/vite-plugin-inline-svg-sprite/runtime"
-const SSR_ID = "virtual:@mcansh/vite-plugin-inline-svg-sprite/ssr"
+const PLUGIN_NAME = "@mcansh/vite-plugin-svg-sprite"
+const RUNTIME_ID = "virtual:@mcansh/vite-plugin-svg-sprite/runtime"
+const SSR_ID = "virtual:@mcansh/vite-plugin-svg-sprite/ssr"
 const RESOLVED_RUNTIME = `\0${RUNTIME_ID}`
 const RESOLVED_SSR = `\0${SSR_ID}`
 const MANIFEST_KEY = "__viteInlineSvgSpriteManifests"
@@ -88,7 +88,7 @@ function iconModule(symbolId: string, href: string, markup: string) {
   return [
     `import { ensureSymbols, replaceSymbol } from ${JSON.stringify(RUNTIME_ID)};`,
     `export const symbolId = ${JSON.stringify(symbolId)};`,
-    `export const href = ${JSON.stringify(href)};`,
+    `export default ${JSON.stringify(href)};`,
     `const markup = ${JSON.stringify(markup)};`,
     `if (import.meta.hot) {`,
     `  if (import.meta.hot.data.seen) replaceSymbol(symbolId, markup);`,

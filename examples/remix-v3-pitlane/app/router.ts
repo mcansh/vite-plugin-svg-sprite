@@ -2,7 +2,7 @@ import { asyncContext } from "remix/middleware/async-context"
 import { render } from "remix/middleware/render"
 import type { MiddlewareContext } from "remix/router"
 import { createRouter } from "remix/router"
-import { inlineSvgSpriteMiddleware } from "virtual:@mcansh/vite-plugin-inline-svg-sprite/ssr"
+import { inlineSvgSpriteMiddleware } from "virtual:@mcansh/vite-plugin-svg-sprite/ssr"
 
 import controller from "#app/actions/controller.tsx"
 import { assets } from "#app/assets.ts"

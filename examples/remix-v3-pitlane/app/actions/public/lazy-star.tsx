@@ -11,7 +11,7 @@ export const LazyStar = clientEntry(import.meta.url, function LazyStar(handle: H
     handle.update()
 
     try {
-      let { href } = await import("../icons/lazy/star.svg")
+      let { default: href } = await import("../icons/lazy/star.svg")
       star = { status: "loaded", href }
     } catch {
       star = { status: "error" }

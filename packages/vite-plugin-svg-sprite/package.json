@@ -1,5 +1,5 @@
 {
-  "name": "@mcansh/vite-plugin-inline-svg-sprite",
+  "name": "@mcansh/vite-plugin-svg-sprite",
   "version": "0.9.1",
   "description": "Vite plugin for an external SVG sprite sheet or a route-scoped inline sprite.",
   "keywords": [

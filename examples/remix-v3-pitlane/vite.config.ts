@@ -1,4 +1,4 @@
-import { svgSprite } from "@mcansh/vite-plugin-inline-svg-sprite"
+import { svgSprite } from "@mcansh/vite-plugin-svg-sprite"
 import { nitro } from "nitro/vite"
 import { remix } from "pitlane/vite-plugin-remix"
 import { defineConfig } from "vite"

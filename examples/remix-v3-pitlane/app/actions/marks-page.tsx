@@ -1,10 +1,10 @@
-import { href as cameraHref } from "heroicons/24/outline/camera.svg"
-import { href as bookmarkHref } from "lucide-static/icons/bookmark.svg"
-import { href as compassHref } from "lucide-static/icons/compass.svg"
+import cameraHref from "heroicons/24/outline/camera.svg"
+import bookmarkHref from "lucide-static/icons/bookmark.svg"
+import compassHref from "lucide-static/icons/compass.svg"
 import type { Handle } from "remix/component"
 
 import { Document } from "./document.tsx"
-import { href as flagHref } from "./icons/flag.svg"
+import flagHref from "./icons/flag.svg"
 
 function Mark(handle: Handle<{ name: string; href: string }>) {
   return () => {
@@ -34,7 +34,7 @@ export function MarksPage() {
       <main class="gallery">
         <header class="gallery-header">
           <div class="gallery-intro">
-            <p class="package-name">vite-plugin-inline-svg-sprite</p>
+            <p class="package-name">vite-plugin-svg-sprite</p>
             <h1>Field marks</h1>
             <p>This route imports a different set of symbols from the gallery.</p>
           </div>

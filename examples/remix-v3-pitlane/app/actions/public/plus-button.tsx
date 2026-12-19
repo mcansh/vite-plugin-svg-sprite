@@ -1,8 +1,8 @@
 import type { Handle } from "remix/component"
 import { clientEntry, on } from "remix/component"
 
-import { href as plusHref } from "../icons/plus.svg"
-import { href as starHref } from "../icons/star.svg"
+import plusHref from "../icons/plus.svg"
+import starHref from "../icons/star.svg"
 
 function randomHex() {
   let randomColor = Math.floor(Math.random() * 16777215).toString(16)

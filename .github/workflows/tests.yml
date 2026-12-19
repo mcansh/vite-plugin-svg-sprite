@@ -94,7 +94,7 @@ jobs:
         run: pnpm --dir tests/compat exec tsc --project tsconfig.json
 
       - name: Build the plugin
-        run: pnpm --filter @mcansh/vite-plugin-inline-svg-sprite build
+        run: pnpm --filter @mcansh/vite-plugin-svg-sprite build
 
       - name: Test the packed plugin
         env:

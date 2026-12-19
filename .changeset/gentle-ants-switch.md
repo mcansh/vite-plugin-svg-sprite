@@ -1,5 +1,5 @@
 ---
-"@mcansh/vite-plugin-inline-svg-sprite": patch
+"@mcansh/vite-plugin-svg-sprite": patch
 ---
 
 Fix packed SSR rendering, keep lazy symbols out of initial client chunks, and include eager glob imports in dev SSR. Preserve Vite asset query behavior and complete symbol markup, and reuse unchanged dev symbols.

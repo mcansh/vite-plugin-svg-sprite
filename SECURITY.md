@@ -4,17 +4,17 @@
 
 Security fixes ship for these versions.
 
-| Package                                 | Version | Supported          |
-| --------------------------------------- | ------- | ------------------ |
-| `@mcansh/vite-plugin-inline-svg-sprite` | 0.9.x   | :white_check_mark: |
-| `@mcansh/vite-plugin-inline-svg-sprite` | < 0.9   | :x:                |
-| `@mcansh/svg-sprite-assembler`          | 0.1.x   | :white_check_mark: |
+| Package                          | Version | Supported          |
+| -------------------------------- | ------- | ------------------ |
+| `@mcansh/vite-plugin-svg-sprite` | 0.9.x   | :white_check_mark: |
+| `@mcansh/vite-plugin-svg-sprite` | < 0.9   | :x:                |
+| `@mcansh/svg-sprite-assembler`   | 0.1.x   | :white_check_mark: |
 
 ## Reporting a Vulnerability
 
 Report a vulnerability in private through GitHub's [Report a vulnerability](https://github.com/mcansh/vite-plugin-inline-svg-sprite/security/advisories/new) form. Private reporting is enabled. Do not report it in a public issue.
 
-The report covers the published packages `@mcansh/vite-plugin-inline-svg-sprite` and `@mcansh/svg-sprite-assembler`. The apps under `examples/` are out of scope. Report a vulnerability in a dependency to that project.
+The report covers the published packages `@mcansh/vite-plugin-svg-sprite` and `@mcansh/svg-sprite-assembler`. The apps under `examples/` are out of scope. Report a vulnerability in a dependency to that project.
 
 You will get an acknowledgement and progress updates on the advisory. Those updates are best effort. There is no fixed response time.
 

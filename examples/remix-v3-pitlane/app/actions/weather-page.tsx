@@ -1,5 +1,5 @@
-import { href as cloudHref } from "lucide-static/icons/cloud.svg"
-import { href as moonHref } from "lucide-static/icons/moon.svg"
+import cloudHref from "lucide-static/icons/cloud.svg"
+import moonHref from "lucide-static/icons/moon.svg"
 import type { Handle } from "remix/component"
 
 import { Document } from "./document.tsx"
@@ -30,7 +30,7 @@ export function WeatherPage() {
       <main class="gallery">
         <header class="gallery-header">
           <div class="gallery-intro">
-            <p class="package-name">vite-plugin-inline-svg-sprite</p>
+            <p class="package-name">vite-plugin-svg-sprite</p>
             <h1>Weather</h1>
             <p>Moon and cloud are the only symbols this route renders.</p>
           </div>

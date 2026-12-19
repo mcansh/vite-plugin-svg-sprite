@@ -1,24 +1,24 @@
-import { href as beakerIconHref } from "heroicons/24/outline/beaker.svg"
-import { href as boltIconHref } from "heroicons/24/outline/bolt.svg"
-import { href as sparklesIconHref } from "heroicons/24/outline/sparkles.svg"
-import { href as wrenchHeroiconHref } from "heroicons/24/solid/wrench.svg"
-import { href as alarmClockIconHref } from "lucide-static/icons/alarm-clock.svg"
-import { href as eyeIconHref } from "lucide-static/icons/eye.svg"
-import { href as houseIconHref } from "lucide-static/icons/house.svg"
-import { href as wrenchIconHref } from "lucide-static/icons/wrench.svg"
+import beakerIconHref from "heroicons/24/outline/beaker.svg"
+import boltIconHref from "heroicons/24/outline/bolt.svg"
+import sparklesIconHref from "heroicons/24/outline/sparkles.svg"
+import wrenchHeroiconHref from "heroicons/24/solid/wrench.svg"
+import alarmClockIconHref from "lucide-static/icons/alarm-clock.svg"
+import eyeIconHref from "lucide-static/icons/eye.svg"
+import houseIconHref from "lucide-static/icons/house.svg"
+import wrenchIconHref from "lucide-static/icons/wrench.svg"
 import * as React from "react"
 
-import { href as archiveIconHref } from "~/assets/archive-box-arrow-down.svg"
+import archiveIconHref from "~/assets/archive-box-arrow-down.svg"
 import { Icon } from "~/icon.tsx"
 
 import type { Route } from "./+types/home"
 
 const localIcons = import.meta.glob<string>("../assets/sprite-*.svg", {
   eager: true,
-  import: "href",
+  import: "default",
 })
 
-const lazyIcons = import.meta.glob<string>("../assets/lazy/*.svg", { import: "href" })
+const lazyIcons = import.meta.glob<string>("../assets/lazy/*.svg", { import: "default" })
 
 const localPreviews = [
   { name: "Sunrise", href: localIcons["../assets/sprite-sunrise.svg"] },
@@ -181,7 +181,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       <div className="mx-auto max-w-6xl space-y-8 px-4 py-6 sm:px-8 sm:py-10">
         <header className="grid gap-px overflow-hidden rounded-2xl bg-slate-700 text-white lg:grid-cols-[1.1fr_1fr]">
           <div className="bg-slate-950 p-6 sm:p-9">
-            <p className="font-mono text-sm text-sky-300">vite-plugin-inline-svg-sprite</p>
+            <p className="font-mono text-sm text-sky-300">vite-plugin-svg-sprite</p>
             <h1 className="mt-3 text-4xl leading-none font-semibold tracking-tight sm:text-5xl">
               SVG Sprite Gallery
             </h1>

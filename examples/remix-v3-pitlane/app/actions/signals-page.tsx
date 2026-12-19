@@ -1,5 +1,5 @@
-import { href as bellHref } from "lucide-static/icons/bell.svg"
-import { href as zapHref } from "lucide-static/icons/zap.svg"
+import bellHref from "lucide-static/icons/bell.svg"
+import zapHref from "lucide-static/icons/zap.svg"
 import type { Handle } from "remix/component"
 
 import { Document } from "./document.tsx"
@@ -30,7 +30,7 @@ export function SignalsPage() {
       <main class="gallery">
         <header class="gallery-header">
           <div class="gallery-intro">
-            <p class="package-name">vite-plugin-inline-svg-sprite</p>
+            <p class="package-name">vite-plugin-svg-sprite</p>
             <h1>Signals</h1>
             <p>Bell and zap are the only symbols this route renders.</p>
           </div>

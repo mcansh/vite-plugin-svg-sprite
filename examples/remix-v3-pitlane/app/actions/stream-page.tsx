@@ -1,5 +1,5 @@
-import { href as mapHref } from "heroicons/24/outline/map.svg"
-import { href as sunHref } from "lucide-static/icons/sun.svg"
+import mapHref from "heroicons/24/outline/map.svg"
+import sunHref from "lucide-static/icons/sun.svg"
 
 import { stylesheetHref } from "#app/assets.ts"
 
@@ -72,7 +72,7 @@ function firstChunk() {
   <main class="gallery">
     <header class="gallery-header">
       <div class="gallery-intro">
-        <p class="package-name">vite-plugin-inline-svg-sprite</p>
+        <p class="package-name">vite-plugin-svg-sprite</p>
         <h1>Streamed marks</h1>
         <p id="stream-first">The first chunk is already on the wire.</p>
       </div>

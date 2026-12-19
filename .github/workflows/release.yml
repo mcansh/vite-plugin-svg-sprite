@@ -73,4 +73,4 @@ jobs:
         uses: remix-run/release-comment-action@a30a8b833fbed247f079f065c093f48b47f16c03 # v0.5.1
         with:
           DIRECTORY_TO_CHECK: "./packages"
-          PACKAGE_NAME: "@mcansh/vite-plugin-inline-svg-sprite"
+          PACKAGE_NAME: "@mcansh/vite-plugin-svg-sprite"

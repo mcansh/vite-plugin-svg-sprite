@@ -344,7 +344,7 @@ catalogs:
       version: 7.3.8
 
 overrides:
-  '@mcansh/vite-plugin-inline-svg-sprite': 'workspace:'
+  '@mcansh/vite-plugin-svg-sprite': 'workspace:'
   svgo>css-what: ^8.1.0
   css-select>css-what: ^8.1.0
 
@@ -453,7 +453,7 @@ importers:
         specifier: 'catalog:'
         version: 3.7.3
     devDependencies:
-      '@mcansh/vite-plugin-inline-svg-sprite':
+      '@mcansh/vite-plugin-svg-sprite':
         specifier: 'workspace:'
         version: link:../../packages/vite-plugin-svg-sprite
       '@react-router/dev':
@@ -499,7 +499,7 @@ importers:
         specifier: 'catalog:'
         version: 3.4.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)
     devDependencies:
-      '@mcansh/vite-plugin-inline-svg-sprite':
+      '@mcansh/vite-plugin-svg-sprite':
         specifier: 'workspace:'
         version: link:../../packages/vite-plugin-svg-sprite
       '@types/node':
@@ -533,7 +533,7 @@ importers:
         specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
     devDependencies:
-      '@mcansh/vite-plugin-inline-svg-sprite':
+      '@mcansh/vite-plugin-svg-sprite':
         specifier: 'workspace:'
         version: link:../../packages/vite-plugin-svg-sprite
       '@types/react':
@@ -646,7 +646,7 @@ importers:
       '@mcansh/svg-sprite-assembler':
         specifier: workspace:*
         version: link:../../packages/svg-sprite-assembler
-      '@mcansh/vite-plugin-inline-svg-sprite':
+      '@mcansh/vite-plugin-svg-sprite':
         specifier: 'workspace:'
         version: link:../../packages/vite-plugin-svg-sprite
       '@types/node':

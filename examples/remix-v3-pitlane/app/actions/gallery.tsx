@@ -1,17 +1,17 @@
-import { href as beakerHref } from "heroicons/24/outline/beaker.svg"
-import { href as boltHref } from "heroicons/24/outline/bolt.svg"
-import { href as sparklesHref } from "heroicons/24/outline/sparkles.svg"
-import { href as heroWrenchHref } from "heroicons/24/solid/wrench.svg"
-import { href as alarmClockHref } from "lucide-static/icons/alarm-clock.svg"
-import { href as eyeHref } from "lucide-static/icons/eye.svg"
-import { href as houseHref } from "lucide-static/icons/house.svg"
-import { href as lucideWrenchHref } from "lucide-static/icons/wrench.svg"
+import beakerHref from "heroicons/24/outline/beaker.svg"
+import boltHref from "heroicons/24/outline/bolt.svg"
+import sparklesHref from "heroicons/24/outline/sparkles.svg"
+import heroWrenchHref from "heroicons/24/solid/wrench.svg"
+import alarmClockHref from "lucide-static/icons/alarm-clock.svg"
+import eyeHref from "lucide-static/icons/eye.svg"
+import houseHref from "lucide-static/icons/house.svg"
+import lucideWrenchHref from "lucide-static/icons/wrench.svg"
 import type { Handle } from "remix/component"
 
-import { href as archiveHref } from "./icons/archive-box-arrow-down.svg"
-import { href as importedStyleHref } from "./icons/sprite-imported-style.svg"
-import { href as sunriseHref } from "./icons/sprite-sunrise.svg"
-import { href as twilightHref } from "./icons/sprite-twilight.svg"
+import archiveHref from "./icons/archive-box-arrow-down.svg"
+import importedStyleHref from "./icons/sprite-imported-style.svg"
+import sunriseHref from "./icons/sprite-sunrise.svg"
+import twilightHref from "./icons/sprite-twilight.svg"
 
 type GalleryIcon = {
   name: string
@@ -81,7 +81,7 @@ export function Gallery() {
     <>
       <header class="gallery-header">
         <div class="gallery-intro">
-          <p class="package-name">vite-plugin-inline-svg-sprite</p>
+          <p class="package-name">vite-plugin-svg-sprite</p>
           <h1>SVG Sprite Gallery</h1>
           <p>Turn app artwork, Heroicons, and Lucide into SVG sprite symbols with Vite.</p>
           <a class="sprite-link" href="#inline-svg-sprite">

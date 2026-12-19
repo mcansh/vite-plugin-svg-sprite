@@ -81,21 +81,21 @@ const routeFiles = {
   "c.svg": svg("M3 0h1v1z"),
   "shared.svg": svg("M4 0h1v1z"),
   "home.js": `
-    import { href as a } from "./a.svg";
-    import { href as shared } from "./shared.svg";
+    import a from "./a.svg";
+    import shared from "./shared.svg";
     export { a, shared };
-    export { renderInlineSprite } from "virtual:@mcansh/vite-plugin-inline-svg-sprite/ssr";
+    export { renderInlineSprite } from "virtual:@mcansh/vite-plugin-svg-sprite/ssr";
     export function loadLazy() { return import("./lazy.js"); }
     globalThis.__inlineSpriteKeep = { a, shared, loadLazy };
   `,
   "about.js": `
-    import { href as b } from "./b.svg";
-    import { href as shared } from "./shared.svg";
+    import b from "./b.svg";
+    import shared from "./shared.svg";
     export { b, shared };
-    export { renderInlineSprite } from "virtual:@mcansh/vite-plugin-inline-svg-sprite/ssr";
+    export { renderInlineSprite } from "virtual:@mcansh/vite-plugin-svg-sprite/ssr";
   `,
   "lazy.js": `
-    import { href as c } from "./c.svg";
+    import c from "./c.svg";
     export { c };
   `,
 }
@@ -151,7 +151,7 @@ test("a client layout calling renderInlineSprite keeps lazy markup out of initia
     "index.html": '<!doctype html><script type="module" src="/layout.js"></script>',
     "layout.js": `
       import "./home.js";
-      import { renderInlineSprite } from "virtual:@mcansh/vite-plugin-inline-svg-sprite/ssr";
+      import { renderInlineSprite } from "virtual:@mcansh/vite-plugin-svg-sprite/ssr";
       globalThis.__renderedSprite = renderInlineSprite(["home.js"]);
     `,
   })
@@ -239,8 +239,8 @@ test("dev index html follows module urls that are not project-relative files", a
     ...routeFiles,
     "home.js": `
       import "outside-refresh";
-      import { href as a } from "./a.svg";
-      import { href as shared } from "./shared.svg";
+      import a from "./a.svg";
+      import shared from "./shared.svg";
       export { a, shared };
       export function loadLazy() { return import("./lazy.js"); }
       globalThis.__inlineSpriteKeep = { a, shared, loadLazy };
@@ -287,7 +287,7 @@ test("dev sprite updates an edited symbol id in place and drops a deleted file",
   await server.listen()
 
   await server.ssrLoadModule("/home.js")
-  let ssr = await server.ssrLoadModule("virtual:@mcansh/vite-plugin-inline-svg-sprite/ssr")
+  let ssr = await server.ssrLoadModule("virtual:@mcansh/vite-plugin-svg-sprite/ssr")
   let html = ssr.renderInlineSprite(["home.js"]) as string
 
   assert.match(html, /id="icon-a"/)
@@ -326,7 +326,7 @@ test("explicit SVG asset queries stay distinct in dev and build SSR", async (t) 
     "assets.js": `
       export { default as raw } from "./a.svg?raw";
       export { default as url } from "./a.svg?url";
-      export { renderInlineSprite } from "virtual:@mcansh/vite-plugin-inline-svg-sprite/ssr";
+      export { renderInlineSprite } from "virtual:@mcansh/vite-plugin-svg-sprite/ssr";
     `,
   })
 
@@ -368,9 +368,9 @@ test("SSR keeps empty and nested symbols intact", async (t) => {
       <use href="#nested"/>
     </svg>`,
     "entry.js": `
-      export { href as empty } from "./empty.svg";
-      export { href as nested } from "./nested.svg";
-      export { renderInlineSprite } from "virtual:@mcansh/vite-plugin-inline-svg-sprite/ssr";
+      export { default as empty } from "./empty.svg";
+      export { default as nested } from "./nested.svg";
+      export { renderInlineSprite } from "virtual:@mcansh/vite-plugin-svg-sprite/ssr";
     `,
   })
 
@@ -407,7 +407,7 @@ test("a dollar replacement in a file name stays literal in the symbol id", async
   let { root } = await createFixture(t, {
     "$&.svg": svg("M0 0h1v1z"),
     "entry.js": `
-      import { href, symbolId } from "./$&.svg";
+      import href, { symbolId } from "./$&.svg";
       export { href, symbolId };
     `,
   })
@@ -443,8 +443,8 @@ test("duplicate symbol ids warn", async (t) => {
     "x/arrow.svg": svg("M0 0h1v1z"),
     "y/arrow.svg": svg("M1 0h1v1z"),
     "entry.js": `
-      import { href as x } from "./x/arrow.svg";
-      import { href as y } from "./y/arrow.svg";
+      import x from "./x/arrow.svg";
+      import y from "./y/arrow.svg";
       export { x, y };
     `,
   })
@@ -470,7 +470,7 @@ test("copyAttrs puts fill on the symbol", async (t) => {
     "filled.svg":
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1" fill="#123"><path d="M0 0h1v1z"/></svg>',
     "entry.js": `
-      export { renderInlineSprite } from "virtual:@mcansh/vite-plugin-inline-svg-sprite/ssr";
+      export { renderInlineSprite } from "virtual:@mcansh/vite-plugin-svg-sprite/ssr";
       import "./filled.svg";
     `,
   })
@@ -590,7 +590,7 @@ test("publishable packages declare sideEffects: false and emit no top-level side
   let repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..")
 
   let pkg = {
-    name: "@mcansh/vite-plugin-inline-svg-sprite",
+    name: "@mcansh/vite-plugin-svg-sprite",
     dir: path.join(repoRoot, "packages/vite-plugin-svg-sprite"),
   }
 

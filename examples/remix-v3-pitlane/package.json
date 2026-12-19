@@ -20,7 +20,7 @@
     "remix": "catalog:"
   },
   "devDependencies": {
-    "@mcansh/vite-plugin-inline-svg-sprite": "workspace:*",
+    "@mcansh/vite-plugin-svg-sprite": "workspace:*",
     "@types/node": "catalog:",
     "heroicons": "catalog:",
     "lucide-static": "catalog:",

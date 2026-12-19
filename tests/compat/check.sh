@@ -6,7 +6,7 @@ compat_dir="$PWD/tests/compat"
 node_version="${1:?Expected a Node version}"
 target="${2:?Expected a Vite major or assembler}"
 package="vite-plugin-svg-sprite"
-npm_name="vite-plugin-inline-svg-sprite"
+npm_name="vite-plugin-svg-sprite"
 smoke_test="smoke.ts"
 vite_dir=""
 

@@ -1,6 +1,6 @@
-import { href as pauseHref } from "heroicons/24/outline/pause.svg"
-import { href as playHref } from "heroicons/24/outline/play.svg"
-import { href as stopHref } from "heroicons/24/outline/stop.svg"
+import pauseHref from "heroicons/24/outline/pause.svg"
+import playHref from "heroicons/24/outline/play.svg"
+import stopHref from "heroicons/24/outline/stop.svg"
 
 import { Icon } from "~/icon.tsx"
 
@@ -22,9 +22,7 @@ export default function Actions() {
     <main>
       <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-8 sm:py-10">
         <header>
-          <p className="font-mono text-sm text-sky-700 dark:text-sky-300">
-            vite-plugin-inline-svg-sprite
-          </p>
+          <p className="font-mono text-sm text-sky-700 dark:text-sky-300">vite-plugin-svg-sprite</p>
           <h1 className="mt-2 text-4xl font-semibold tracking-tight">Actions</h1>
           <p className="mt-3 max-w-lg text-sm leading-6 text-slate-600 dark:text-slate-300">
             This route renders play, pause, and stop. A full load of this page injects only those

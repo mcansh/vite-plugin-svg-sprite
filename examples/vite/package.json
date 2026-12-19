@@ -16,7 +16,7 @@
     "react-dom": "catalog:"
   },
   "devDependencies": {
-    "@mcansh/vite-plugin-inline-svg-sprite": "workspace:*",
+    "@mcansh/vite-plugin-svg-sprite": "workspace:*",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react-swc": "catalog:",

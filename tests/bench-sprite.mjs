@@ -68,7 +68,7 @@ async function measure(plugin) {
 
     if (!revalidate) return Math.round(performance.now() - started)
 
-    let ssr = await server.ssrLoadModule("virtual:@mcansh/vite-plugin-inline-svg-sprite/ssr")
+    let ssr = await server.ssrLoadModule("virtual:@mcansh/vite-plugin-svg-sprite/ssr")
     let html = ssr.renderInlineSprite(fixtures.map(({ file }) => file))
     assert.equal(html.match(/<symbol\b/g)?.length, count)
 

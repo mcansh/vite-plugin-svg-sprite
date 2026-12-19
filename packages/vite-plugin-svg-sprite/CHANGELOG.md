@@ -1,4 +1,4 @@
-# @mcansh/vite-plugin-inline-svg-sprite
+# @mcansh/vite-plugin-svg-sprite
 
 ## 0.9.1
 
