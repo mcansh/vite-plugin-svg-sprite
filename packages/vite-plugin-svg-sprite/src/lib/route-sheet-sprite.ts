@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs"
+import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs"
 import * as fsp from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
@@ -138,11 +138,9 @@ function publicUrl(base: string, fileName: string) {
 }
 
 function siblingSpecifier(name: string) {
-  let source = fileURLToPath(new URL(`./${name}.ts`, import.meta.url))
+  let extension = path.extname(fileURLToPath(import.meta.url))
 
-  if (existsSync(source)) return source
-
-  return fileURLToPath(new URL(`./${name}.js`, import.meta.url))
+  return fileURLToPath(new URL(`./${name}${extension}`, import.meta.url))
 }
 
 function routeSheetModule(

@@ -1492,7 +1492,8 @@ test("a client build keeps a relative base on the emitted sheet URL", async (t) 
     "icon.svg": icons["a.svg"],
     "entry.js": `
       import href from "./icon.svg";
-      export { href };
+      import { routeSpriteUrl } from "virtual:@mcansh/vite-plugin-svg-sprite/route-sheet";
+      export { href, routeSpriteUrl };
       globalThis.__entry = href;
     `,
   })
@@ -1525,6 +1526,8 @@ test("a client build keeps a relative base on the emitted sheet URL", async (t) 
   let resolved = new URL(path.posix.basename(sheet), moduleUrl)
 
   assert.equal(resolved.pathname.endsWith(`/${sheet}`), true)
+  assert.match(entry, new RegExp(`\\\\"entry\\.js\\\\":\\\\"${path.posix.basename(sheet)}\\\\"`))
+  assert.doesNotMatch(entry, /\/assets\/route-sprite-/)
 })
 
 test("a relative base and a relative outDir still emit a hashed sheet", async (t) => {
@@ -1532,7 +1535,8 @@ test("a relative base and a relative outDir still emit a hashed sheet", async (t
     "icon.svg": icons["a.svg"],
     "entry.js": `
       import href from "./icon.svg";
-      export { href };
+      import { routeSpriteUrl } from "virtual:@mcansh/vite-plugin-svg-sprite/route-sheet";
+      export { href, routeSpriteUrl };
       globalThis.__entry = href;
     `,
   })
