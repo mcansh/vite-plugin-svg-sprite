@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import { existsSync, mkdirSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs"
 import * as fsp from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
@@ -142,7 +142,7 @@ function siblingSpecifier(name: string) {
   return fileURLToPath(new URL(`./${name}.js`, import.meta.url))
 }
 
-function routeSheetModule(root: string, bake: boolean) {
+function routeSheetModule(root: string, bake: boolean, manifest?: RouteSheetManifest) {
   let read = bake
     ? "  return baked;"
     : [
@@ -151,9 +151,14 @@ function routeSheetModule(root: string, bake: boolean) {
         '  return typeof live === "function" ? live() : { moduleUrls: {} };',
       ].join("\n")
 
+  let baked = "const baked = null;"
+
+  if (bake && manifest) baked = `const baked = ${JSON.stringify(manifest)};`
+  else if (bake) baked = `const baked = ${MANIFEST_TOKEN};`
+
   return [
     `import { routeSpriteUrlForManifest } from ${JSON.stringify(siblingSpecifier("route-sheet-manifest"))};`,
-    bake ? `const baked = ${MANIFEST_TOKEN};` : "const baked = null;",
+    baked,
     `const spriteRoot = ${JSON.stringify(root)};`,
     "function currentManifest() {",
     read,
@@ -175,8 +180,8 @@ function iconModule(file: string, href: string, accept: boolean) {
     .join("\n")
 }
 
-function publishSprites(root: string, outDir: string) {
-  let bin = spritesByRoot.get(root)
+function publishSprites(root: string, outDir: string, sprites?: ReadonlyMap<string, string>) {
+  let bin = sprites ?? spritesByRoot.get(root)
 
   if (!bin) return
 
@@ -188,6 +193,63 @@ function publishSprites(root: string, outDir: string) {
     mkdirSync(path.dirname(file), { recursive: true })
     writeFileSync(file, source)
   }
+}
+
+function recordPath(cacheDir: string, name: string) {
+  return path.join(cacheDir, PLUGIN_NAME, name)
+}
+
+function readRecord(file: string) {
+  let parsed: unknown
+
+  try {
+    parsed = JSON.parse(readFileSync(file, "utf8"))
+  } catch {
+    return
+  }
+
+  if (!parsed || typeof parsed !== "object") return
+
+  return parsed
+}
+
+function clientOutDirFromRecord(root: string, cacheDir: string) {
+  let record = readRecord(recordPath(cacheDir, "route-sheet-client.json"))
+
+  if (!record) return
+
+  let outDir = "outDir" in record ? record.outDir : undefined
+  let recordedRoot = "root" in record ? record.root : undefined
+
+  if (recordedRoot !== root || typeof outDir !== "string" || outDir.length === 0) return
+
+  return outDir
+}
+
+function spritesFromRecord(root: string, cacheDir: string) {
+  let record = readRecord(recordPath(cacheDir, "route-sheet-server.json"))
+
+  if (!record) return
+
+  let recordedRoot = "root" in record ? record.root : undefined
+  let sprites = "sprites" in record ? record.sprites : undefined
+
+  if (recordedRoot !== root || !sprites || typeof sprites !== "object") return
+
+  let bin = new Map<string, string>()
+
+  for (let [fileName, source] of Object.entries(sprites)) {
+    if (typeof source === "string") bin.set(fileName, source)
+  }
+
+  return bin
+}
+
+function writeRecord(cacheDir: string, name: string, value: unknown) {
+  let file = recordPath(cacheDir, name)
+
+  mkdirSync(path.dirname(file), { recursive: true })
+  writeFileSync(file, `${JSON.stringify(value)}\n`)
 }
 
 function rememberSprite(root: string, fileName: string, source: string) {
@@ -456,8 +518,14 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
       },
 
       async load(id) {
-        if (id === RESOLVED_ROUTE_SHEET)
-          return routeSheetModule(config.root, config.command === "build")
+        if (id === RESOLVED_ROUTE_SHEET) {
+          if (config.command === "build") return routeSheetModule(config.root, true)
+
+          if (this.environment.config.consumer === "client")
+            return routeSheetModule(config.root, true, { moduleUrls: devModuleUrls() })
+
+          return routeSheetModule(config.root, false)
+        }
 
         let query = parseIconId(id)
 
@@ -478,6 +546,21 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
         recordIconImport(scope, query.icon)
 
         return iconModule(query.file, JSON.stringify(href), true)
+      },
+
+      buildStart() {
+        if (config.command !== "build" || !config.build.write) return
+
+        let name =
+          this.environment.config.consumer === "server"
+            ? "route-sheet-server.json"
+            : "route-sheet-client.json"
+
+        try {
+          unlinkSync(recordPath(config.cacheDir, name))
+        } catch {
+          return
+        }
       },
 
       configResolved(resolved) {
@@ -832,11 +915,39 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
       },
 
       closeBundle() {
+        let root = this.environment.config.root
+        let cacheDir = config.cacheDir
+        let outDir = this.environment.config.build.outDir
+        let server = this.environment.config.consumer === "server"
+
+        if (server) {
+          let sprites = spritesByRoot.get(root)
+
+          if (sprites)
+            writeRecord(cacheDir, "route-sheet-server.json", {
+              root,
+              sprites: Object.fromEntries(sprites),
+            })
+
+          let recordedClient = clientOutDirFromRecord(root, cacheDir)
+
+          if (recordedClient) publishSprites(root, recordedClient)
+        } else if (config.build.write) {
+          writeRecord(cacheDir, "route-sheet-client.json", {
+            root,
+            outDir: path.isAbsolute(outDir) ? outDir : path.resolve(root, outDir),
+          })
+
+          let recordedSprites = spritesFromRecord(root, cacheDir)
+
+          if (recordedSprites) publishSprites(root, outDir, recordedSprites)
+        }
+
         let clientOut = this.environment.getTopLevelConfig().environments.client?.build.outDir
 
         if (!clientOut) return
 
-        publishSprites(this.environment.config.root, clientOut)
+        publishSprites(root, clientOut)
       },
     },
     {

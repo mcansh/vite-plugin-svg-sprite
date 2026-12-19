@@ -100,6 +100,41 @@ async function createFixture(t: TestContext, files: Record<string, string>) {
   }
 }
 
+async function loadClientRouteSheet(server: {
+  transformRequest: (url: string) => Promise<{ code: string } | null>
+}) {
+  let helper = await server.transformRequest("virtual:@mcansh/vite-plugin-svg-sprite/route-sheet")
+  let manifestSpecifier = helper?.code.match(/from "([^"]+)"/)?.[1]
+
+  assert.ok(helper?.code)
+  assert.ok(manifestSpecifier)
+
+  let manifest = await server.transformRequest(manifestSpecifier)
+
+  assert.ok(manifest?.code)
+
+  let dir = await fsp.mkdtemp(path.join(os.tmpdir(), "route-sheet-helper-"))
+
+  try {
+    let manifestFile = path.join(dir, "manifest.mjs")
+    let helperFile = path.join(dir, "helper.mjs")
+
+    await fsp.writeFile(manifestFile, manifest.code)
+    await fsp.writeFile(
+      helperFile,
+      helper.code.replace(manifestSpecifier, pathToFileURL(manifestFile).href),
+    )
+
+    let loaded = await import(pathToFileURL(helperFile).href)
+
+    assert.equal(typeof loaded.routeSpriteUrl, "function")
+
+    return loaded
+  } finally {
+    await fsp.rm(dir, { recursive: true, force: true })
+  }
+}
+
 function sheetPath(href: string) {
   let [file] = href.split("#")
 
@@ -301,6 +336,11 @@ test("the dev server serves a route sheet and updates it when an icon changes", 
 
   assert.match(home.a, /^\/__route_sheet\/[a-f0-9]{64}\.svg\?v=\d+#icon-a$/)
   assert.equal(home.routeSpriteUrl(["home.js"]), sheetPath(home.a).split("?")[0])
+
+  let clientHelper = await loadClientRouteSheet(server)
+
+  assert.equal(clientHelper.routeSpriteUrl(["home.js"]), sheetPath(home.a).split("?")[0])
+  assert.equal(clientHelper.routeSpriteUrl(["missing.js"]), "")
   assert.deepEqual(symbolSet(homeSheet), ["icon-a", "icon-extra"])
   assert.deepEqual(symbolSet(sharedSheet), ["icon-shared"])
   assert.deepEqual(symbolSet(aboutSheet), ["icon-b"])
@@ -1119,6 +1159,169 @@ test("a server build with emitAssets false still publishes route sheets to the c
 
   assert.ok(client.get(fileName), fileName)
   assert.match(client.get(fileName) ?? "", /id="icon-a"/)
+})
+
+test("separate client and server builds publish an SSR-only sheet into the client outDir", async (t) => {
+  let { root } = await createFixture(t, {
+    ...icons,
+    "client.js": "export const ready = true;\n",
+    "server.js": `
+      import a from "./a.svg";
+      export { a };
+      globalThis.__server = a;
+    `,
+  })
+
+  let shared = {
+    root,
+    configFile: false as const,
+    logLevel: "error" as const,
+    plugins: spritePlugins(),
+  }
+
+  await build({
+    ...shared,
+    build: {
+      outDir: path.join(root, "dist/client"),
+      minify: false,
+      emptyOutDir: true,
+      rollupOptions: { input: path.join(root, "client.js") },
+    },
+  })
+  await build({
+    ...shared,
+    build: {
+      ssr: path.join(root, "server.js"),
+      outDir: "dist/server",
+      minify: false,
+      emptyOutDir: true,
+    },
+  })
+
+  let server = await import(await outputHref(root, "dist/server", "server"))
+  let client = await readOutput(root, "dist/client")
+  let fileName = sheetPath(server.a).replace(/^\//, "")
+
+  assert.ok(client.get(fileName), fileName)
+  assert.match(client.get(fileName) ?? "", /id="icon-a"/)
+
+  await fsp.rm(path.join(root, "dist"), { recursive: true, force: true })
+
+  await build({
+    ...shared,
+    build: {
+      ssr: path.join(root, "server.js"),
+      outDir: "dist/server",
+      minify: false,
+      emptyOutDir: true,
+    },
+  })
+  await build({
+    ...shared,
+    build: {
+      outDir: "dist/client",
+      minify: false,
+      emptyOutDir: true,
+      rollupOptions: { input: path.join(root, "client.js") },
+    },
+  })
+
+  server = await import(await outputHref(root, "dist/server", "server"))
+  client = await readOutput(root, "dist/client")
+  fileName = sheetPath(server.a).replace(/^\//, "")
+
+  assert.ok(client.get(fileName), fileName)
+  assert.match(client.get(fileName) ?? "", /id="icon-a"/)
+})
+
+test("route-sheet ignores invalid client and server build records", async (t) => {
+  let { root } = await createFixture(t, {
+    ...icons,
+    "client.js": "export const ready = true;\n",
+    "server.js": `
+      import a from "./a.svg";
+      export { a };
+      globalThis.__server = a;
+    `,
+  })
+
+  let cache = path.join(root, "node_modules/.vite/@mcansh/vite-plugin-route-sheet")
+
+  let shared = {
+    root,
+    configFile: false as const,
+    logLevel: "error" as const,
+    plugins: spritePlugins(),
+  }
+
+  await fsp.mkdir(cache, { recursive: true })
+
+  for (let body of [
+    "{",
+    "null",
+    "[]",
+    JSON.stringify({ root: path.join(root, "other"), outDir: path.join(root, "dist/client") }),
+    JSON.stringify({ root, outDir: "" }),
+    JSON.stringify({ root }),
+  ]) {
+    await fsp.writeFile(path.join(cache, "route-sheet-client.json"), body)
+    await build({
+      ...shared,
+      build: {
+        ssr: path.join(root, "server.js"),
+        outDir: "dist/server",
+        minify: false,
+        emptyOutDir: true,
+      },
+    })
+  }
+
+  for (let body of [
+    "{",
+    "null",
+    JSON.stringify({ root: path.join(root, "other"), sprites: {} }),
+    JSON.stringify({ root, sprites: "nope" }),
+    JSON.stringify({ root }),
+  ]) {
+    await fsp.writeFile(path.join(cache, "route-sheet-server.json"), body)
+    await build({
+      ...shared,
+      build: {
+        outDir: "dist/client",
+        minify: false,
+        emptyOutDir: true,
+        rollupOptions: { input: path.join(root, "client.js") },
+      },
+    })
+  }
+
+  await fsp.writeFile(
+    path.join(cache, "route-sheet-server.json"),
+    JSON.stringify({
+      root,
+      sprites: {
+        "assets/route-sprite-kept.svg": '<svg xmlns="http://www.w3.org/2000/svg"/>',
+        "assets/route-sprite-skipped.svg": 1,
+      },
+    }),
+  )
+  await build({
+    ...shared,
+    build: {
+      outDir: "dist/client",
+      minify: false,
+      emptyOutDir: true,
+      rollupOptions: { input: path.join(root, "client.js") },
+    },
+  })
+
+  let client = await readOutput(root, "dist/client")
+
+  assert.equal(
+    client.get("assets/route-sprite-kept.svg"),
+    '<svg xmlns="http://www.w3.org/2000/svg"/>',
+  )
+  assert.equal(client.has("assets/route-sprite-skipped.svg"), false)
 })
 
 test("dev records an empty import list when a module cannot be parsed", async (t) => {
