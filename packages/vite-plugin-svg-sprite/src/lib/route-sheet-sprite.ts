@@ -25,6 +25,7 @@ const RESOLVED_ROUTE_SHEET_MANIFEST = `\0${ROUTE_SHEET_MANIFEST_ID}`
 const ICON_PREFIX = "\0virtual:@mcansh/vite-plugin-svg-sprite/route-icon/"
 const iconQueries = new Map<string, IconQuery>()
 const MANIFEST_KEY = "__viteRouteSheetManifests"
+const BROWSER_MANIFEST_KEY = "__viteRouteSheetBrowserManifest"
 const MANIFEST_TOKEN = "__ROUTE_SHEET_MANIFEST__"
 const DYNAMIC_PREFIX = "\0route-sheet-dynamic:"
 const HASH_LENGTH = 16
@@ -154,7 +155,8 @@ function routeSheetModule(
       `import { routeSpriteUrlForManifest } from ${JSON.stringify(siblingSpecifier("route-sheet-manifest"))};`,
       `import { routeSheetManifest } from ${JSON.stringify(ROUTE_SHEET_MANIFEST_ID)};`,
       "export function routeSpriteUrl(moduleIds) {",
-      "  return routeSpriteUrlForManifest(routeSheetManifest, moduleIds || []);",
+      `  let manifest = globalThis[${JSON.stringify(BROWSER_MANIFEST_KEY)}] ?? routeSheetManifest;`,
+      "  return routeSpriteUrlForManifest(manifest, moduleIds || []);",
       "}",
     ].join("\n")
   }
@@ -327,11 +329,25 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
 
   let devServer: ViteDevServer | undefined
 
-  function refreshClientManifest() {
-    let graph = devServer?.environments.client?.moduleGraph
-    let mod = graph?.getModuleById(RESOLVED_ROUTE_SHEET_MANIFEST)
+  let publishedManifest = ""
+  let manifestReload = Promise.resolve()
 
-    if (graph && mod) graph.invalidateModule(mod)
+  function refreshClientManifest() {
+    let client = devServer?.environments.client
+    let mod = client?.moduleGraph.getModuleById(RESOLVED_ROUTE_SHEET_MANIFEST)
+
+    if (!client || !mod) return
+
+    let next = JSON.stringify(devModuleUrls())
+
+    if (next === publishedManifest) return
+
+    publishedManifest = next
+    client.moduleGraph.invalidateModule(mod)
+
+    if (devServer?.config.server.hmr === false) return
+
+    manifestReload = manifestReload.then(() => client.reloadModule(mod)).catch(() => {})
   }
 
   function symbolIdFor(relativePath: string) {
@@ -551,9 +567,21 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
 
       async load(id) {
         if (id === RESOLVED_ROUTE_SHEET_MANIFEST) {
+          let moduleUrls = devModuleUrls()
+
+          publishedManifest = JSON.stringify(moduleUrls)
+
           return [
-            `export let routeSheetManifest = ${JSON.stringify({ moduleUrls: devModuleUrls() })};`,
-            "if (import.meta.hot) import.meta.hot.accept();",
+            `let routeSheetManifest = ${JSON.stringify({ moduleUrls })};`,
+            `globalThis[${JSON.stringify(BROWSER_MANIFEST_KEY)}] = routeSheetManifest;`,
+            "export { routeSheetManifest };",
+            "if (import.meta.hot) {",
+            "  import.meta.hot.accept((next) => {",
+            "    if (!next) return;",
+            "    routeSheetManifest = next.routeSheetManifest;",
+            `    globalThis[${JSON.stringify(BROWSER_MANIFEST_KEY)}] = routeSheetManifest;`,
+            "  });",
+            "}",
           ].join("\n")
         }
 
@@ -578,7 +606,7 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
           let relative = config.base === "./" && this.environment.config.consumer !== "server"
 
           let href = relative
-            ? `new URL(${JSON.stringify(urlToken(id))}, import.meta.url).href + "#" + symbolId`
+            ? `new URL(/* @vite-ignore */ ${JSON.stringify(urlToken(id))}, import.meta.url).href + "#" + symbolId`
             : `${JSON.stringify(`${urlToken(id)}#`)} + symbolId`
 
           return iconModule(query.file, href, false)

@@ -132,6 +132,7 @@ async function loadClientRouteSheet(server: {
       let code = transformed.code
         .replace(/import\s*\{[^}]*\}\s*from\s*["']\/@vite\/client["'];?/g, "")
         .replace(/import\.meta\.hot\s*=\s*[^;]+;/g, "")
+        .replace(/if\s*\(import\.meta\.hot\)\s*\{[\s\S]*?\n\}/g, "")
         .replace(/if\s*\(import\.meta\.hot\)\s*import\.meta\.hot\.accept\(\);?/g, "")
 
       await fsp.writeFile(file, code)
@@ -1498,11 +1499,21 @@ test("a client build keeps a relative base on the emitted sheet URL", async (t) 
     `,
   })
 
+  let warnings: string[] = []
+  let logger = createLogger("silent")
+  let originalWarn = logger.warn.bind(logger)
+
+  logger.warn = (message, options) => {
+    warnings.push(String(message))
+    originalWarn(message, options)
+  }
+
   await build({
     root,
     base: "./",
     configFile: false,
-    logLevel: "error",
+    logLevel: "warn",
+    customLogger: logger,
     plugins: spritePlugins(),
     build: {
       outDir: "dist-client-relative",
@@ -1510,6 +1521,11 @@ test("a client build keeps a relative base on the emitted sheet URL", async (t) 
       rollupOptions: { input: path.join(root, "entry.js") },
     },
   })
+
+  assert.equal(
+    warnings.some((message) => message.includes("__RS_URL_")),
+    false,
+  )
 
   let files = await readOutput(root, "dist-client-relative")
   let entryName = [...files.keys()].find((name) => name.endsWith(".js"))
@@ -2317,6 +2333,74 @@ test("a browser helper loaded before a route still resolves that route sheet", a
   await server.transformRequest("virtual:@mcansh/vite-plugin-svg-sprite/route-sheet")
   let home = await server.ssrLoadModule("/home.js")
   let helper = await loadClientRouteSheet(server)
+
+  assert.equal(helper.routeSpriteUrl(["home.js"]), sheetPath(home.a).split("?")[0])
+})
+
+test("a running browser helper sees the route sheet after a lazy import", async (t) => {
+  let { root, cleanup } = await createFixture(t, {
+    "a.svg": icons["a.svg"],
+    "home.js": `
+      import a from "./a.svg";
+      export { a };
+      globalThis.__home = a;
+    `,
+  })
+
+  let server = await createServer({
+    root,
+    configFile: false,
+    logLevel: "error",
+    plugins: spritePlugins(),
+    server: { host: "127.0.0.1", port: 0 },
+  })
+
+  cleanup(() => server.close())
+  await server.listen()
+
+  let address = server.httpServer?.address()
+  let port = typeof address === "object" && address ? address.port : 0
+
+  let resolveUpdated = () => {}
+
+  let updated = new Promise<void>((resolve) => {
+    resolveUpdated = resolve
+  })
+
+  let socket = new WebSocket(`ws://127.0.0.1:${port}/`, "vite-hmr")
+
+  socket.addEventListener("message", (event) => {
+    if (String(event.data).includes("route-sheet-manifest")) resolveUpdated()
+  })
+  cleanup(() => socket.close())
+  await new Promise<void>((resolve, reject) => {
+    socket.addEventListener("open", () => resolve())
+    socket.addEventListener("error", () => reject(new Error("Vite HMR socket failed")))
+  })
+
+  let helper = await loadClientRouteSheet(server)
+
+  assert.equal(helper.routeSpriteUrl(["home.js"]), "")
+
+  let home = await server.ssrLoadModule("/home.js")
+
+  await updated
+
+  let manifest = await server.transformRequest(
+    "virtual:@mcansh/vite-plugin-svg-sprite/route-sheet-manifest",
+  )
+
+  assert.ok(manifest?.code)
+
+  let manifestFile = path.join(root, "route-sheet-manifest-update.mjs")
+
+  let manifestCode = manifest.code
+    .replace(/import\s*\{[^}]*\}\s*from\s*["']\/@vite\/client["'];?/g, "")
+    .replace(/import\.meta\.hot\s*=\s*[^;]+;/g, "")
+    .replace(/if\s*\(import\.meta\.hot\)\s*\{[\s\S]*?\n\}/g, "")
+
+  await fsp.writeFile(manifestFile, manifestCode)
+  await import(`${pathToFileURL(manifestFile).href}?update=1`)
 
   assert.equal(helper.routeSpriteUrl(["home.js"]), sheetPath(home.a).split("?")[0])
 })
