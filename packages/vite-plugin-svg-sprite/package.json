@@ -26,6 +26,7 @@
   "files": [
     "client.d.ts",
     "dist",
+    "LICENSE",
     "package.json",
     "README.md"
   ],
