@@ -816,7 +816,6 @@ export function svgSprite(configOptions?: Config): Array<Plugin> {
     },
     {
       name: `${PLUGIN_NAME}:dev-server`,
-      sharedDuringBuild: true,
       apply(config, env) {
         return env.command === "serve"
       },
