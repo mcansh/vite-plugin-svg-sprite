@@ -16,8 +16,7 @@
     }
   ],
   "files": [
-    "dist",
-    "LICENSE"
+    "dist"
   ],
   "type": "module",
   "sideEffects": false,
