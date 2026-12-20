@@ -207,9 +207,6 @@ catalogs:
     '@react-router/dev':
       specifier: ^8.5.3
       version: 8.5.3
-    '@react-router/node':
-      specifier: ^8.5.3
-      version: 8.5.3
     '@react-router/serve':
       specifier: ^8.5.3
       version: 8.5.3
@@ -428,9 +425,6 @@ importers:
 
   examples/react-router:
     dependencies:
-      '@react-router/node':
-        specifier: 'catalog:'
-        version: 8.5.3(react-router@8.5.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.0.2)
       '@react-router/serve':
         specifier: 'catalog:'
         version: 8.5.3(react-router@8.5.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@7.2.0)(typescript@7.0.2)
@@ -580,7 +574,7 @@ importers:
         specifier: 'catalog:'
         version: 24.19.4
       fast-check:
-        specifier: ^4.11.0
+        specifier: 'catalog:'
         version: 4.11.0
       publint:
         specifier: 'catalog:'
