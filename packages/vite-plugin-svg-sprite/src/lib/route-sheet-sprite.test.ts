@@ -461,6 +461,113 @@ test("a lazy icon module leaves the eager route sheets separate", async (t) => {
   )
 })
 
+test("a lazy route keeps its private component icons", async (t) => {
+  let { root, cleanup } = await createFixture(t, {
+    "button.svg": svg("M6 0h1v1z"),
+    "card.svg": svg("M7 0h1v1z"),
+    "about.svg": icons["b.svg"],
+    "button.js": `
+      import button from "./button.svg";
+      export { button };
+    `,
+    "card.js": `
+      import card from "./card.svg";
+      export { card };
+    `,
+    "home.js": `
+      import { button } from "./button.js";
+      import { card } from "./card.js";
+      export { button, card };
+      export { routeSpriteUrl } from "virtual:@mcansh/vite-plugin-svg-sprite/route-sheet";
+    `,
+    "about.js": `
+      import about from "./about.svg";
+      export { about };
+      export { routeSpriteUrl } from "virtual:@mcansh/vite-plugin-svg-sprite/route-sheet";
+    `,
+    "entry.js": `
+      export function loadHome() { return import("./home.js"); }
+      export function loadAbout() { return import("./about.js"); }
+    `,
+  })
+
+  await build({
+    root,
+    configFile: false,
+    logLevel: "error",
+    plugins: spritePlugins(),
+    build: {
+      ssr: true,
+      outDir: "dist-lazy-page",
+      minify: false,
+      rollupOptions: { input: path.join(root, "entry.js") },
+    },
+  })
+
+  let files = await readOutput(root, "dist-lazy-page")
+
+  let homeName = [...files.keys()].find(
+    (name) => /(^|\/)home[-.]/.test(name) && /\.m?js$/.test(name),
+  )
+
+  let aboutName = [...files.keys()].find(
+    (name) => /(^|\/)about[-.]/.test(name) && /\.m?js$/.test(name),
+  )
+
+  assert.ok(homeName)
+  assert.ok(aboutName)
+
+  let home = await import(pathToFileURL(path.join(root, "dist-lazy-page", homeName)).href)
+  let about = await import(pathToFileURL(path.join(root, "dist-lazy-page", aboutName)).href)
+  let homeSheet = files.get(sheetPath(home.button).replace(/^\//, ""))
+
+  assert.equal(sheetPath(home.button), sheetPath(home.card))
+  assert.equal(home.routeSpriteUrl(["home.js"]), sheetPath(home.button))
+  assert.notEqual(sheetPath(home.button), sheetPath(about.about))
+  assert.ok(homeSheet)
+  assert.deepEqual(symbolSet(homeSheet), ["icon-button", "icon-card"])
+  assert.doesNotMatch(homeSheet, /id="icon-about"/)
+
+  let server = await createServer({
+    root,
+    configFile: false,
+    logLevel: "error",
+    plugins: spritePlugins(),
+    server: { host: "127.0.0.1", port: 0, hmr: false, watch: null },
+  })
+
+  cleanup(() => server.close())
+  await server.listen()
+  let origin = server.resolvedUrls?.local[0]
+
+  assert.ok(origin)
+  await server.ssrLoadModule("/entry.js")
+  let devHome = await server.ssrLoadModule("/home.js")
+  let devAbout = await server.ssrLoadModule("/about.js")
+  let homeUrl = devHome.routeSpriteUrl(["home.js"])
+
+  assert.notEqual(homeUrl, "")
+
+  async function fetchSheet(href: string) {
+    let response = await fetch(new URL(sheetPath(href), origin))
+
+    assert.equal(response.status, 200, href)
+
+    return response.text()
+  }
+
+  let devButtonSheet = await fetchSheet(devHome.button)
+  let devCardSheet = await fetchSheet(devHome.card)
+  let devHomeSheet = await fetchSheet(homeUrl)
+  let devAboutSheet = await fetchSheet(devAbout.about)
+
+  assert.deepEqual(symbolSet(devButtonSheet), ["icon-button", "icon-card"])
+  assert.deepEqual(symbolSet(devCardSheet), ["icon-button", "icon-card"])
+  assert.deepEqual(symbolSet(devHomeSheet), ["icon-button", "icon-card"])
+  assert.deepEqual(symbolSet(devAboutSheet), ["icon-about"])
+  assert.doesNotMatch(devHomeSheet, /id="icon-about"/)
+})
+
 test("a client build with emitAssets false keeps route sheets and drops source icons", async (t) => {
   let { root } = await createFixture(t, {
     "icon.svg": icons["a.svg"],
@@ -579,6 +686,9 @@ test("dev loads a dynamic icon beside an unresolved dynamic import", async (t) =
       export function loadLazy() { return import("./lazy.js"); }
       export function loadIcon() { return import("./icon.svg"); }
       export function loadOther() { return import("./other.svg"); }
+      export function loadHelper() {
+        return import("virtual:@mcansh/vite-plugin-svg-sprite/route-sheet");
+      }
     `,
   })
 
@@ -599,6 +709,7 @@ test("dev loads a dynamic icon beside an unresolved dynamic import", async (t) =
 
   assert.match(icon.default, /#icon-icon$/)
   assert.match(other.default, /#icon-other$/)
+  assert.equal(typeof (await entry.loadHelper()).routeSpriteUrl, "function")
   await assert.rejects(() => entry.loadMissing())
 })
 
@@ -2055,6 +2166,54 @@ test("route-sheet renderStart skips modules with no info and no dynamic import l
           })
 
           await handler.call(withoutDynamic, { ...output, dir: "no-dynamic" }, input)
+
+          let mixedDynamic = Object.assign(Object.create(this), {
+            getModuleInfo: (id: string) => {
+              let info = this.getModuleInfo(id)
+
+              if (id.endsWith("missing-dynamic.js")) return null
+
+              if (id.endsWith("empty-dynamic.js")) {
+                return {
+                  id,
+                  code: null,
+                  meta: {},
+                  importedIds: [],
+                  dynamicallyImportedIds: [],
+                }
+              }
+
+              if (id.endsWith("lazy.js")) {
+                return {
+                  id,
+                  code: "export const ready = true",
+                  meta: {},
+                  importedIds: [],
+                  dynamicallyImportedIds: [],
+                }
+              }
+
+              if (!info) return null
+
+              if (!id.endsWith("entry.js")) return info
+
+              return {
+                id: info.id,
+                code: info.code,
+                meta: info.meta,
+                importedIds: info.importedIds,
+                dynamicallyImportedIds: [
+                  path.join(root, "icon.svg"),
+                  "\0virtual:route-sheet-other",
+                  path.join(root, "missing-dynamic.js"),
+                  path.join(root, "empty-dynamic.js"),
+                  path.join(root, "lazy.js"),
+                ],
+              }
+            },
+          })
+
+          await handler.call(mixedDynamic, { ...output, dir: "mixed-dynamic" }, input)
         },
       },
     ],

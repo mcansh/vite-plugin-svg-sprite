@@ -108,6 +108,7 @@ function splitsBelowRoot(
 export function sheetsFromGraph(
   imports: ReadonlyMap<string, readonly string[]>,
   iconsByModule: ReadonlyMap<string, readonly string[]>,
+  dynamicRoots: ReadonlySet<string> = new Set(),
 ) {
   let parents = new Map<string, string[]>()
 
@@ -199,7 +200,9 @@ export function sheetsFromGraph(
     for (let moduleId of owned) {
       scopeByModule.set(
         moduleId,
-        branchScope(moduleId, root, exclusiveParents, exclusiveImports, reaches),
+        dynamicRoots.has(root)
+          ? root
+          : branchScope(moduleId, root, exclusiveParents, exclusiveImports, reaches),
       )
     }
   }
