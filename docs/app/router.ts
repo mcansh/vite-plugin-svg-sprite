@@ -15,6 +15,6 @@ declare module "remix" {
   }
 }
 
-export const router = createRouter({ middleware: [render()] })
+export const router = createRouter({ middleware: [renderMiddleware] })
 
 router.map(routes, controller)
