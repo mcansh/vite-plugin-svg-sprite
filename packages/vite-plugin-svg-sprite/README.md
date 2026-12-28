@@ -165,7 +165,7 @@ The plugin ships as an ES module. Node.js can load the same build with `import` 
 
 Import `injectInlineSprite` from `virtual:@mcansh/vite-plugin-svg-sprite/ssr`. Pass the HTML `Response`. Non-HTML responses, and HTML that already contains `id="inline-svg-sprite"`, are returned unchanged. Otherwise the helper scans `<use href="#id">` and `xlink:href` and inserts one sprite of the matching symbols.
 
-A response with `content-length` is buffered and the sprite is placed immediately after the opening `<body>` tag. A response without `content-length` is a stream: completed chunks flush immediately, an unfinished tag stays with the next chunk, and the sprite is written immediately before `</body>`. `content-length` is removed or replaced when the body changes.
+A response with `content-length` is buffered and the sprite is placed immediately after the opening `<body>` tag. A response without `content-length` is a stream: completed chunks flush immediately, an unfinished tag stays with the next chunk, and the sprite is written immediately before `</body>`. The stream finds that closing tag in the original HTML, so a character such as `İ` before it does not move the insertion. `content-length` is removed or replaced when the body changes.
 
 Remix 3 can use the middleware instead of calling the helper in a component:
 
