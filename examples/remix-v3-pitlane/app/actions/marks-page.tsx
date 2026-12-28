@@ -30,7 +30,7 @@ const marks = [
 
 export function MarksPage() {
   return () => (
-    <Document current="marks">
+    <Document current="marks" hrefs={marks.map((mark) => mark.href)}>
       <main class="gallery">
         <header class="gallery-header">
           <div class="gallery-intro">

@@ -10,7 +10,7 @@ export default defineConfig({
     nitro(),
     remix({ serverHandler: false }),
     devtoolsJson(),
-    svgSprite({ mode: "inline" }),
+    svgSprite({ mode: "route-sheet" }),
   ],
   server: { port: 44100 },
   css: { transformer: "lightningcss" },

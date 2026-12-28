@@ -47,7 +47,7 @@ export const pages = [
 
 export const agentIndex = `# @mcansh/vite-plugin-svg-sprite
 
-> A Vite plugin. \`svgSprite()\` writes one external sprite sheet. \`svgSprite({ mode: "inline" })\` puts each page's symbols in the document. Inline SVG imports default-export \`href\` as \`#<symbol-id>\` for \`<use>\`.
+> A Vite plugin. \`svgSprite()\` writes one external sprite sheet. \`svgSprite({ mode: "inline" })\` puts each page's symbols in the document. \`svgSprite({ mode: "route-sheet" })\` writes one cached external sprite per route. SVG imports default-export \`href\` for \`<use>\`.
 
 ## Docs
 
@@ -56,7 +56,7 @@ ${pages.map((doc) => `- [${doc.title}](${doc.markdownPath.slice(1)}): ${doc.summ
 ## Optional
 
 - [Full documentation](llms-full.txt): All three documents in one file.
-- [Runnable examples](${repository}/tree/dev/examples): Vite, React Router, and Remix 3 with Pitlane.
+- [Runnable examples](${repository}/tree/dev/examples): Vite, React Router, and Remix 3 with Pitlane. The Pitlane app uses per-route external sprites.
 `
 
 export const fullDocs = pages.map((doc) => doc.source.trimEnd()).join("\n\n---\n\n") + "\n"

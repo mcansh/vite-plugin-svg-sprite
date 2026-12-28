@@ -5,6 +5,7 @@ export default defineConfig({
     index: "./src/index.ts",
     "lib/sprite-html": "./src/lib/sprite-html.ts",
     "lib/inject-sprite": "./src/lib/inject-sprite.ts",
+    "lib/route-sheet-manifest": "./src/lib/route-sheet-manifest.ts",
   },
   format: "esm",
   unbundle: true,
@@ -22,7 +23,7 @@ export default defineConfig({
   publint: true,
   exports: {
     devExports: true,
-    exclude: ["lib/sprite-html", "lib/inject-sprite"],
+    exclude: ["lib/sprite-html", "lib/inject-sprite", "lib/route-sheet-manifest"],
     customExports(exports) {
       return {
         ...exports,

@@ -37,18 +37,43 @@ test("the Vercel build serves the route sprite in the initial HTML", async () =>
   assert.match(html, /<h1>SVG Sprite Gallery<\/h1>/)
   assert.match(html, /Load star icon/)
   assert.match(html, /href="\/marks"/)
+  assert.match(html, /href="\/tools"/)
+  assert.match(html, /href="\/signals"/)
   assert.match(html, /href="\/stream"/)
   assert.match(html, /href="\/weather"/)
   assert.match(html, /href="\/signals"/)
   assert.match(html, /id="sprite-readout"/)
-  assert.match(html, /id="inline-svg-sprite"/)
+  assert.match(html, /id="sprite-sheet-urls"/)
+  assert.doesNotMatch(html, /id="inline-svg-sprite"/)
   assert.doesNotMatch(html, /display:\s*none/)
 
-  let sprite = html.match(/<svg id="inline-svg-sprite"[\s\S]*?<\/svg>/)?.[0]
-  assert.ok(sprite)
+  let staticDir = new URL("static/", output)
+
+  function iconHrefs(page: string) {
+    return [...page.matchAll(/<use href="([^"]+)"/g)].map((match) => {
+      let href = match[1] ?? ""
+      assert.match(href, /^\/assets\/route-sprite-[a-f0-9]{16}\.svg#icon-/)
+
+      return href
+    })
+  }
+
+  async function sheetSource(href: string) {
+    let file = href.split("#")[0]?.replace(/^\//, "")
+    assert.ok(file)
+
+    return fsp.readFile(new URL(file, staticDir), "utf8")
+  }
+
+  let homeHrefs = iconHrefs(html)
+  let homeSheet = homeHrefs[0]?.split("#")[0]
+  assert.ok(homeSheet)
+  assert.ok(homeHrefs.every((href) => href.startsWith(`${homeSheet}#`)))
+  let sprite = await sheetSource(homeHrefs[0] ?? "")
 
   for (let icon of ["sprite-sunrise", "sprite-twilight", "beaker", "eye", "alarm-clock", "plus"]) {
-    assert.match(sprite, new RegExp(`id="icon-${icon}-`), `inline sprite is missing ${icon}`)
+    assert.match(sprite, new RegExp(`id="icon-${icon}-`), `route sheet is missing ${icon}`)
+    assert.match(html, new RegExp(`href="${homeSheet}#icon-${icon}-`))
   }
 
   let lazyStar = `icon-star-${createHash("sha512")
@@ -62,11 +87,10 @@ test("the Vercel build serves the route sprite in the initial HTML", async () =>
     .slice(0, 16)}`
 
   assert.doesNotMatch(sprite, new RegExp(`id="${lazyStar}"`))
-  assert.doesNotMatch(sprite, new RegExp(`id="${staticStar}"`))
-  assert.equal([...html.matchAll(/<use href="#icon-wrench-/g)].length, 2)
+  assert.match(sprite, new RegExp(`id="${staticStar}"`))
+  assert.equal([...html.matchAll(/<use href="[^"]*#icon-wrench-/g)].length, 2)
   assert.equal([...sprite.matchAll(/id="icon-alarm-clock-/g)].length, 1)
 
-  let staticDir = new URL("static/", output)
   let assetFiles = await fsp.readdir(new URL("assets/", staticDir))
   let lazySource = ""
 
@@ -93,23 +117,35 @@ test("the Vercel build serves the route sprite in the initial HTML", async () =>
   await fsp.readFile(new URL(entry, staticDir))
   await fsp.readFile(new URL("favicon.ico", staticDir))
 
-  let marksResponse = await handler.fetch(new Request("https://example.test/marks"), {})
-  assert.equal(marksResponse.status, 200)
-  let marksHtml = await marksResponse.text()
-  assert.match(marksHtml, /<h1>Field marks<\/h1>/)
-  assert.match(marksHtml, /id="sprite-symbol-ids"/)
-  assert.match(marksHtml, /href="\/"/)
-  let marksSprite = marksHtml.match(/<svg id="inline-svg-sprite"[\s\S]*?<\/svg>/)?.[0]
-  assert.ok(marksSprite)
-  assert.match(marksSprite, /id="icon-compass-/)
+  async function routeSheet(path: string, heading: string, icon: string) {
+    let pageResponse = await handler.fetch(new Request(`https://example.test${path}`), {})
+    assert.equal(pageResponse.status, 200, path)
+    let page = await pageResponse.text()
+    assert.match(page, new RegExp(heading))
+    assert.match(page, /id="sprite-sheet-urls"/)
+    assert.match(page, /href="\/"/)
+    let hrefs = iconHrefs(page)
+    let sheet = hrefs[0]?.split("#")[0]
+    assert.ok(sheet)
+    assert.notEqual(sheet, homeSheet)
+    assert.ok(hrefs.every((href) => href.startsWith(`${sheet}#`)))
+    let source = await sheetSource(hrefs[0] ?? "")
+    assert.match(source, new RegExp(`id="icon-${icon}-`))
+    assert.doesNotMatch(source, /id="icon-beaker-/)
+    assert.doesNotMatch(sprite, new RegExp(`id="icon-${icon}-`))
+
+    return source
+  }
+
+  let marksSprite = await routeSheet("/marks", "<h1>Field marks</h1>", "compass")
   assert.match(marksSprite, /id="icon-bookmark-/)
   assert.match(marksSprite, /id="icon-camera-/)
   assert.match(marksSprite, /id="icon-flag-/)
-  assert.doesNotMatch(marksSprite, /id="icon-beaker-/)
-  assert.doesNotMatch(sprite, /id="icon-compass-/)
-  assert.doesNotMatch(sprite, /id="icon-flag-/)
-  assert.doesNotMatch(sprite, /id="icon-moon-/)
-  assert.doesNotMatch(sprite, /id="icon-bell-/)
+  await routeSheet("/tools", "<h1>Bench tools</h1>", "hammer")
+  let weatherSprite = await routeSheet("/weather", "<h1>Weather</h1>", "moon")
+  assert.match(weatherSprite, /id="icon-cloud-/)
+  let signalsSprite = await routeSheet("/signals", "<h1>Signals</h1>", "bell")
+  assert.match(signalsSprite, /id="icon-zap-/)
 
   let streamStarted = Date.now()
   let streamResponse = await handler.fetch(new Request("https://example.test/stream"), {})
@@ -121,9 +157,12 @@ test("the Vercel build serves the route sprite in the initial HTML", async () =>
   let streamElapsed = Date.now() - streamStarted
   let streamText = streamDecoder.decode(streamFirst.value)
   assert.ok(streamElapsed < 700, `first stream chunk waited ${streamElapsed}ms`)
-  assert.match(streamText, /href="#icon-sun-/)
-  assert.doesNotMatch(streamText, /href="#icon-map-/)
+  assert.equal(streamResponse.headers.get("Content-Length"), null)
+  assert.match(streamText, /href="\/assets\/route-sprite-[a-f0-9]{16}\.svg#icon-sun-/)
+  assert.match(streamText, /id="sprite-sheet-url"/)
+  assert.doesNotMatch(streamText, /icon-map-/)
   assert.doesNotMatch(streamText, /<\/body>/)
+  assert.doesNotMatch(streamText, /id="inline-svg-sprite"/)
   let streamRest = ""
 
   while (true) {
@@ -134,39 +173,18 @@ test("the Vercel build serves the route sprite in the initial HTML", async () =>
   }
 
   let streamHtml = streamText + streamRest
-  assert.match(streamHtml, /href="#icon-map-/)
+  let streamHrefs = iconHrefs(streamHtml)
+  let streamSheet = streamHrefs[0]?.split("#")[0]
+  assert.ok(streamSheet)
+  assert.notEqual(streamSheet, homeSheet)
+  assert.ok(streamHrefs.every((href) => href.startsWith(`${streamSheet}#`)))
+  assert.match(streamHtml, /#icon-map-/)
   assert.match(streamHtml, /id="sprite-readout"/)
-  let streamSprite = streamHtml.match(/<svg id="inline-svg-sprite"[\s\S]*?<\/svg>/)?.[0]
-  assert.ok(streamSprite)
+  let streamSprite = await sheetSource(streamHrefs[0] ?? "")
   assert.match(streamSprite, /id="icon-sun-/)
   assert.match(streamSprite, /id="icon-map-/)
   assert.doesNotMatch(streamSprite, /id="icon-beaker-/)
-  assert.match(streamHtml, /<svg id="inline-svg-sprite"[\s\S]*?<\/svg>\s*<\/body>/)
-
-  let weatherResponse = await handler.fetch(new Request("https://example.test/weather"), {})
-  assert.equal(weatherResponse.status, 200)
-  let weatherHtml = await weatherResponse.text()
-  assert.match(weatherHtml, /<h1>Weather<\/h1>/)
-  assert.match(weatherHtml, /href="#icon-moon-/)
-  assert.match(weatherHtml, /href="#icon-cloud-/)
-  let weatherSprite = weatherHtml.match(/<svg id="inline-svg-sprite"[\s\S]*?<\/svg>/)?.[0]
-  assert.ok(weatherSprite)
-  assert.match(weatherSprite, /id="icon-moon-/)
-  assert.match(weatherSprite, /id="icon-cloud-/)
-  assert.doesNotMatch(weatherSprite, /id="icon-beaker-/)
-  assert.doesNotMatch(weatherSprite, /id="icon-bell-/)
-
-  let signalsResponse = await handler.fetch(new Request("https://example.test/signals"), {})
-  assert.equal(signalsResponse.status, 200)
-  let signalsHtml = await signalsResponse.text()
-  assert.match(signalsHtml, /<h1>Signals<\/h1>/)
-  assert.match(signalsHtml, /href="#icon-bell-/)
-  assert.match(signalsHtml, /href="#icon-zap-/)
-  let signalsSprite = signalsHtml.match(/<svg id="inline-svg-sprite"[\s\S]*?<\/svg>/)?.[0]
-  assert.ok(signalsSprite)
-  assert.match(signalsSprite, /id="icon-bell-/)
-  assert.match(signalsSprite, /id="icon-zap-/)
-  assert.doesNotMatch(signalsSprite, /id="icon-moon-/)
+  assert.doesNotMatch(streamHtml, /id="inline-svg-sprite"/)
 
   let missing = await handler.fetch(new Request("https://example.test/missing"), {})
   assert.equal(missing.status, 404)

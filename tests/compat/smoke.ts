@@ -142,6 +142,64 @@ assert.match(sheetChunk.code, /#icon-icon/)
 
 assert.doesNotMatch(sheetChunk.code, /inline-svg-sprite/)
 
+const routeHome = path.join(root, "route-home.js")
+const routeAbout = path.join(root, "route-about.js")
+
+await fsp.writeFile(
+  path.join(root, "route-b.svg"),
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><path d="M2 0h1v1z"/></svg>',
+)
+
+await fsp.writeFile(routeHome, 'import href from "./icon.svg"; console.log(href);')
+
+await fsp.writeFile(routeAbout, 'import href from "./route-b.svg"; console.log(href);')
+
+const routeResult = await build({
+  root,
+  configFile: false,
+  logLevel: "silent",
+  plugins: [svgSprite({ mode: "route-sheet", symbolId: "icon-[name]" })],
+  build: {
+    write: false,
+    rollupOptions: { input: { home: routeHome, about: routeAbout } },
+  },
+})
+
+assert.ok("output" in routeResult)
+
+const routeSheets = routeResult.output.filter(
+  (file) => file.type === "asset" && file.fileName.endsWith(".svg"),
+)
+
+assert.equal(routeSheets.length, 2)
+
+const homeSheet = routeSheets.find(
+  (file) => file.type === "asset" && String(file.source).includes("icon-icon"),
+)
+
+const aboutSheet = routeSheets.find(
+  (file) => file.type === "asset" && String(file.source).includes("icon-route-b"),
+)
+
+assert.ok(homeSheet?.type === "asset")
+
+assert.ok(aboutSheet?.type === "asset")
+
+assert.notEqual(homeSheet.fileName, aboutSheet.fileName)
+
+assert.match(String(homeSheet.source), /M0 0h1v1z/)
+
+assert.doesNotMatch(String(homeSheet.source), /M2 0h1v1z/)
+
+assert.match(String(aboutSheet.source), /M2 0h1v1z/)
+
+for (let file of routeResult.output) {
+  if (file.type !== "chunk" || !file.isEntry) continue
+
+  assert.match(file.code, /\/assets\/route-sprite-[a-f0-9]{16}\.svg/)
+  assert.match(file.code, /icon-/)
+}
+
 const require = createRequire(import.meta.url)
 
 assert.equal(require("@mcansh/vite-plugin-svg-sprite").svgSprite, svgSprite)

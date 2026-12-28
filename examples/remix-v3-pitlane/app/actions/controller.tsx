@@ -6,6 +6,7 @@ import { HomePage } from "./home-page.tsx"
 import { MarksPage } from "./marks-page.tsx"
 import { SignalsPage } from "./signals-page.tsx"
 import { streamResponse } from "./stream-page.tsx"
+import { ToolsPage } from "./tools-page.tsx"
 import { WeatherPage } from "./weather-page.tsx"
 
 export default createController(routes, {
@@ -16,14 +17,17 @@ export default createController(routes, {
     marks(context) {
       return context.render(<MarksPage />)
     },
-    stream() {
-      return streamResponse()
+    tools(context) {
+      return context.render(<ToolsPage />)
     },
     weather(context) {
       return context.render(<WeatherPage />)
     },
     signals(context) {
       return context.render(<SignalsPage />)
+    },
+    stream() {
+      return streamResponse()
     },
   },
 })

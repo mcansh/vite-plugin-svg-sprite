@@ -2,17 +2,16 @@ import type { Handle, RemixNode } from "remix/component"
 import { ImportMap } from "remix/component/server"
 
 import { scriptEntry, stylesheetHref } from "#app/assets.ts"
+import type { PageId } from "#app/routes.ts"
+import { pages } from "#app/routes.ts"
 
 import { SpriteReadout } from "./public/sprite-readout.tsx"
 
 export function Document(
-  handle: Handle<{
-    children?: RemixNode
-    current: "home" | "marks" | "stream" | "weather" | "signals"
-  }>,
+  handle: Handle<{ children?: RemixNode; current: PageId; hrefs: readonly string[] }>,
 ) {
   return () => {
-    let { children, current } = handle.props
+    let { children, current, hrefs } = handle.props
 
     return (
       <html lang="en">
@@ -22,7 +21,7 @@ export function Document(
           <title>SVG Sprite Gallery</title>
           <meta
             name="description"
-            content="A Remix 3 demo of SVG sprites, style isolation, and lazy imports in Vite."
+            content="A Remix 3 demo of per-route external SVG sprites in Vite."
           />
           <link rel="icon" href="/favicon.ico" />
           <link rel="stylesheet" href={stylesheetHref} />
@@ -33,24 +32,18 @@ export function Document(
         </head>
         <body>
           <nav class="route-nav" aria-label="Pages">
-            <a href="/" aria-current={current === "home" ? "page" : undefined}>
-              Gallery
-            </a>
-            <a href="/marks" aria-current={current === "marks" ? "page" : undefined}>
-              Field marks
-            </a>
-            <a href="/stream" aria-current={current === "stream" ? "page" : undefined}>
-              Stream
-            </a>
-            <a href="/weather" aria-current={current === "weather" ? "page" : undefined}>
-              Weather
-            </a>
-            <a href="/signals" aria-current={current === "signals" ? "page" : undefined}>
-              Signals
-            </a>
+            {pages.map((page) => (
+              <a
+                key={page.id}
+                href={page.href}
+                aria-current={current === page.id ? "page" : undefined}
+              >
+                {page.label}
+              </a>
+            ))}
           </nav>
           {children}
-          <SpriteReadout />
+          <SpriteReadout hrefs={hrefs} />
           <script type="module" src={scriptEntry.href} />
         </body>
       </html>

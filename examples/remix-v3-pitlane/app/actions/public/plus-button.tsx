@@ -4,6 +4,8 @@ import { clientEntry, on } from "remix/component"
 import plusHref from "../icons/plus.svg"
 import starHref from "../icons/star.svg"
 
+export { plusHref, starHref }
+
 function randomHex() {
   let randomColor = Math.floor(Math.random() * 16777215).toString(16)
   let hex = randomColor.padStart(6, "0").toLowerCase()

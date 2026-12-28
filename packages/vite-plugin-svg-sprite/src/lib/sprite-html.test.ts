@@ -107,3 +107,45 @@ test("relative routes match exactly and ambiguous absolute paths select no route
   )
   assert.deepEqual(symbolsForModules(nested, ["file:///app/admin/home.js"]), [])
 })
+
+test("sprite html sorts symbol ids in both directions", () => {
+  let sprite: InlineSpriteManifest = {
+    symbols: {
+      "icon-z": '<symbol id="icon-z"/>',
+      "icon-a": '<symbol id="icon-a"/>',
+    },
+    moduleSymbols: {
+      "z.svg": "icon-z",
+      "a.svg": "icon-a",
+    },
+    staticImports: {
+      "home.js": ["z.svg", "a.svg"],
+    },
+  }
+
+  let html = renderInlineSpriteFromManifest(sprite, ["home.js"])
+
+  assert.ok(html.indexOf('id="icon-a"') < html.indexOf('id="icon-z"'))
+})
+
+test("a cyclic import graph still collects each reachable symbol once", () => {
+  let sprite: InlineSpriteManifest = {
+    symbols: {
+      "icon-a": '<symbol id="icon-a"/>',
+      "icon-b": '<symbol id="icon-b"/>',
+    },
+    moduleSymbols: {
+      "a.svg": "icon-a",
+      "b.svg": "icon-b",
+    },
+    staticImports: {
+      "home.js": ["loop.js", "a.svg"],
+      "loop.js": ["home.js", "b.svg"],
+    },
+  }
+
+  assert.deepEqual(
+    symbolsForModules(sprite, ["home.js", "home.js"]).map((symbol) => symbol.id),
+    ["icon-a", "icon-b"],
+  )
+})

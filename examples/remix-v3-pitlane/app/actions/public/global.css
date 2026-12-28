@@ -70,6 +70,7 @@ button {
 
 .route-nav {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   max-width: 72rem;
   margin: 1rem auto 0;
@@ -87,12 +88,23 @@ button {
   font-size: 0.875rem;
   font-weight: 650;
   text-decoration: none;
+
+  @media (prefers-color-scheme: dark) {
+    color: #cbd5e1;
+    border-color: #0f172a;
+  }
 }
 
 .route-nav a[aria-current="page"] {
   background: #0f172a;
   border-color: #0f172a;
   color: #fff;
+
+  @media (prefers-color-scheme: dark) {
+    background: #fff;
+    border-color: #fff;
+    color: #0f172a;
+  }
 }
 
 .gallery {
@@ -135,12 +147,14 @@ button {
   list-style: none;
 }
 
-.sprite-readout li code {
+.sprite-readout li code,
+.sprite-readout a {
   display: inline-block;
   padding: 0.2rem 0.45rem;
   border-radius: 0.375rem;
   background: #f1f5f9;
   font-size: 0.75rem;
+  overflow-wrap: anywhere;
 }
 
 .gallery-header {

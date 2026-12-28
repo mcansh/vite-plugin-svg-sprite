@@ -2,52 +2,88 @@ import mapHref from "heroicons/24/outline/map.svg"
 import sunHref from "lucide-static/icons/sun.svg"
 
 import { stylesheetHref } from "#app/assets.ts"
+import { pages } from "#app/routes.ts"
 
 const encoder = new TextEncoder()
 
 export const STREAM_CHUNK_DELAY_MS = 950
 
+const sheetUrl = sunHref.slice(0, sunHref.indexOf("#"))
+
+const navLinks = pages
+  .map(
+    (page) =>
+      `<a href="${page.href}"${page.id === "stream" ? ' aria-current="page"' : ""}>${page.label}</a>`,
+  )
+  .join("\n    ")
+
 const readoutScript = `
 const count = document.getElementById("sprite-symbol-count");
 const list = document.getElementById("sprite-symbol-ids");
+const files = document.getElementById("sprite-file-symbols");
 
-function symbolIds() {
-  const root = document.getElementById("inline-svg-sprite");
-  if (!root) return [];
+function referenced() {
   const ids = [];
-  for (const symbol of root.querySelectorAll("symbol")) {
-    if (symbol.id) ids.push(symbol.id);
+  for (const use of document.querySelectorAll("use")) {
+    const href = use.getAttribute("href") || "";
+    const hash = href.indexOf("#");
+    if (hash > 0) ids.push(href.slice(hash + 1));
   }
   ids.sort();
   return ids;
 }
 
-let published = "";
-
-function publish() {
-  const ids = symbolIds();
-  const next = ids.join("\\n");
-  if (next === published) return;
-  published = next;
-  if (count) count.textContent = String(ids.length);
-  if (!list) return;
-  list.replaceChildren();
+function renderList(node, ids) {
+  if (!node) return;
+  node.replaceChildren();
   for (const id of ids) {
     const item = document.createElement("li");
     const code = document.createElement("code");
     code.textContent = id;
     item.append(code);
-    list.append(item);
+    node.append(item);
+  }
+}
+
+let seenIds = "";
+let seenFiles = "";
+
+async function publish() {
+  const ids = referenced();
+  const idKey = ids.join("\\n");
+  if (idKey !== seenIds) {
+    seenIds = idKey;
+    if (count) count.textContent = String(ids.length);
+    renderList(list, ids);
+  }
+  const sheet = document.getElementById("sprite-sheet-url");
+  const url = sheet && sheet.getAttribute("href");
+  if (!url || !files) return;
+  try {
+    const response = await fetch(url);
+    if (!response.ok) return;
+    const text = await response.text();
+    const loaded = [];
+    for (const match of text.matchAll(/<symbol\\b[^>]*\\bid="([^"]+)"/g)) {
+      if (match[1]) loaded.push(match[1]);
+    }
+    loaded.sort();
+    const fileKey = loaded.join("\\n");
+    if (fileKey === seenFiles) return;
+    seenFiles = fileKey;
+    renderList(files, loaded);
+  } catch {
+    return;
   }
 }
 
 publish();
 if (typeof MutationObserver !== "undefined") {
-  new MutationObserver(publish).observe(document.documentElement, {
+  new MutationObserver(() => { publish(); }).observe(document.documentElement, {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: ["id"],
+    attributeFilter: ["href"],
   });
 }
 `
@@ -63,11 +99,7 @@ function firstChunk() {
 </head>
 <body>
   <nav class="route-nav" aria-label="Pages">
-    <a href="/">Gallery</a>
-    <a href="/marks">Field marks</a>
-    <a href="/stream" aria-current="page">Stream</a>
-    <a href="/weather">Weather</a>
-    <a href="/signals">Signals</a>
+    ${navLinks}
   </nav>
   <main class="gallery">
     <header class="gallery-header">
@@ -88,9 +120,13 @@ function firstChunk() {
     </section>
   </main>
   <section class="panel sprite-readout" aria-labelledby="sprite-readout">
-    <h2 id="sprite-readout">Symbols in the sprite</h2>
-    <p><output id="sprite-symbol-count">0</output> symbols in <code>#inline-svg-sprite</code></p>
-    <ul id="sprite-symbol-ids"></ul>
+    <h2 id="sprite-readout">Route sprite sheets</h2>
+    <p><output id="sprite-sheet-count">1</output> external sprite sheet on this page, referencing <output id="sprite-symbol-count">1</output> symbol.</p>
+    <ul id="sprite-sheet-urls"><li><a id="sprite-sheet-url" href="${sheetUrl}">${sheetUrl}</a></li></ul>
+    <h3>Referenced on this page</h3>
+    <ul id="sprite-symbol-ids"><li><code>${sunHref.slice(sunHref.indexOf("#") + 1)}</code></li></ul>
+    <h3>Symbols in the fetched file</h3>
+    <ul id="sprite-file-symbols"></ul>
   </section>
   <script>${readoutScript}</script>
 `
