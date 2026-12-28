@@ -42,7 +42,7 @@ catalog:
   "@types/react": "^19.3.3"
   "@types/react-dom": "^19.3.0"
   "@vitejs/plugin-react-swc": "^4.3.3"
-  "cf": "1.0.0-rc.8"
+  "cf": "1.4.0"
   "clsx": "^2.1.1"
   "css-tree": "^3.2.1"
   "fast-check": "^4.11.0"
