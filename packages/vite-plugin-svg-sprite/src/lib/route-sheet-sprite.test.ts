@@ -397,6 +397,70 @@ test("the dev server serves a route sheet and updates it when an icon changes", 
   assert.match(removed, /id="icon-extra"/)
 })
 
+test("a lazy icon module leaves the eager route sheets separate", async (t) => {
+  let { root } = await createFixture(t, {
+    "a.svg": icons["a.svg"],
+    "b.svg": icons["b.svg"],
+    "c.svg": icons["c.svg"],
+    "home.js": `
+      import a from "./a.svg";
+      export { a };
+      globalThis.__home = a;
+    `,
+    "about.js": `
+      import b from "./b.svg";
+      export { b };
+      globalThis.__about = b;
+    `,
+    "lazy.js": `
+      import c from "./c.svg";
+      export { c };
+      globalThis.__lazy = c;
+    `,
+    "entry.js": `
+      import { a } from "./home.js";
+      import { b } from "./about.js";
+      export { a, b };
+      export function loadLazy() { return import("./lazy.js"); }
+      globalThis.__entry = { a, b };
+    `,
+  })
+
+  await build({
+    root,
+    configFile: false,
+    logLevel: "error",
+    plugins: spritePlugins(),
+    build: {
+      ssr: true,
+      outDir: "dist-lazy-routes",
+      minify: false,
+      rollupOptions: { input: path.join(root, "entry.js") },
+    },
+  })
+
+  let entry = await import(await outputHref(root, "dist-lazy-routes", "entry"))
+  let files = await readOutput(root, "dist-lazy-routes")
+  let sheets = [...files.entries()].filter(([name]) => name.endsWith(".svg"))
+
+  assert.notEqual(sheetPath(entry.a), sheetPath(entry.b))
+  assert.equal(sheets.length, 3)
+
+  let homeSheet = files.get(sheetPath(entry.a).replace(/^\//, ""))
+  let aboutSheet = files.get(sheetPath(entry.b).replace(/^\//, ""))
+
+  assert.ok(homeSheet)
+  assert.ok(aboutSheet)
+  assert.deepEqual(symbolSet(homeSheet), ["icon-a"])
+  assert.deepEqual(symbolSet(aboutSheet), ["icon-b"])
+  assert.doesNotMatch(homeSheet, /id="icon-b"|id="icon-c"/)
+  assert.doesNotMatch(aboutSheet, /id="icon-a"|id="icon-c"/)
+  assert.equal(
+    sheets.some(([, source]) => symbolSet(source).join() === "icon-c"),
+    true,
+  )
+})
+
 test("a client build with emitAssets false keeps route sheets and drops source icons", async (t) => {
   let { root } = await createFixture(t, {
     "icon.svg": icons["a.svg"],

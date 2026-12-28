@@ -130,37 +130,77 @@ export function sheetsFromGraph(
 
   let scopeByModule = new Map<string, string>()
   let modules = new Set<string>([...imports.keys(), ...parents.keys(), ...iconsByModule.keys()])
-  let graphIds = new Set<string>([...imports.keys(), ...parents.keys()])
   let reachesIcon = iconReach(imports, iconsByModule)
+  let ownedByRoot = new Map<string, Set<string>>()
 
-  let graphRoots = [...graphIds].filter(
-    (moduleId) => (parents.get(moduleId) ?? []).length === 0 && reachesIcon(moduleId),
-  )
+  for (let moduleId of modules) {
+    let roots: string[] = []
+    let seen = new Set<string>()
+    let stack = [moduleId]
 
-  if (graphRoots.length === 1) {
-    let root = graphRoots[0] ?? ""
+    while (stack.length > 0) {
+      let current = stack.pop()
 
-    for (let moduleId of modules) {
-      scopeByModule.set(moduleId, branchScope(moduleId, root, parents, imports, reachesIcon))
-    }
-  } else {
-    for (let moduleId of modules) {
-      let roots: string[] = []
-      let seen = new Set<string>()
-      let stack = [moduleId]
+      if (current === undefined || seen.has(current)) continue
+      seen.add(current)
+      let owners = parents.get(current) ?? []
 
-      while (stack.length > 0) {
-        let current = stack.pop()
-
-        if (current === undefined || seen.has(current)) continue
-        seen.add(current)
-        let owners = parents.get(current) ?? []
-
-        if (owners.length === 0) roots.push(current)
-        else stack.push(...owners)
+      if (owners.length === 0) {
+        if (reachesIcon(current)) roots.push(current)
+      } else {
+        stack.push(...owners)
       }
+    }
 
-      scopeByModule.set(moduleId, roots.length === 1 ? (roots[0] ?? moduleId) : moduleId)
+    if (roots.length !== 1) {
+      scopeByModule.set(moduleId, moduleId)
+      continue
+    }
+
+    let root = roots[0] ?? moduleId
+    let owned = ownedByRoot.get(root)
+
+    if (!owned) {
+      owned = new Set()
+      ownedByRoot.set(root, owned)
+    }
+
+    owned.add(moduleId)
+  }
+
+  for (let [root, owned] of ownedByRoot) {
+    let exclusiveImports = new Map<string, string[]>()
+    let exclusiveParents = new Map<string, string[]>()
+    let exclusiveIcons = new Map<string, readonly string[]>()
+
+    for (let moduleId of owned) {
+      let children = (imports.get(moduleId) ?? []).filter((child) => owned.has(child))
+
+      exclusiveImports.set(moduleId, children)
+
+      let icons = iconsByModule.get(moduleId)
+
+      if (icons) exclusiveIcons.set(moduleId, icons)
+
+      for (let child of children) {
+        let owners = exclusiveParents.get(child)
+
+        if (!owners) {
+          owners = []
+          exclusiveParents.set(child, owners)
+        }
+
+        owners.push(moduleId)
+      }
+    }
+
+    let reaches = iconReach(exclusiveImports, exclusiveIcons)
+
+    for (let moduleId of owned) {
+      scopeByModule.set(
+        moduleId,
+        branchScope(moduleId, root, exclusiveParents, exclusiveImports, reaches),
+      )
     }
   }
 
