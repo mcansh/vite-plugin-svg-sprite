@@ -77,6 +77,85 @@ test("one server entry that imports every route keeps a sheet per route", () => 
   assert.equal(iconsByScope.get("server.js"), undefined)
 })
 
+test("a lazy icon module leaves the eager route sheets separate", () => {
+  let { scopeByModule, iconsByScope } = graph(
+    {
+      "server.js": ["home.js", "about.js"],
+      "home.js": [],
+      "about.js": [],
+      "lazy.js": [],
+    },
+    {
+      "home.js": ["a.svg"],
+      "about.js": ["b.svg"],
+      "lazy.js": ["c.svg"],
+    },
+  )
+
+  assert.equal(scopeByModule.get("home.js"), "home.js")
+  assert.equal(scopeByModule.get("about.js"), "about.js")
+  assert.equal(scopeByModule.get("lazy.js"), "lazy.js")
+  assert.deepEqual(iconsByScope.get("home.js"), ["a.svg"])
+  assert.deepEqual(iconsByScope.get("about.js"), ["b.svg"])
+  assert.deepEqual(iconsByScope.get("lazy.js"), ["c.svg"])
+  assert.equal(iconsByScope.get("server.js"), undefined)
+})
+
+test("two routes under one entry share a component sheet", () => {
+  let { scopeByModule, iconsByScope } = graph(
+    {
+      "server.js": ["home.js", "about.js"],
+      "home.js": ["widget.js"],
+      "about.js": ["widget.js"],
+      "widget.js": [],
+    },
+    {
+      "home.js": ["a.svg"],
+      "about.js": ["b.svg"],
+      "widget.js": ["shared.svg"],
+    },
+  )
+
+  assert.equal(scopeByModule.get("home.js"), "home.js")
+  assert.equal(scopeByModule.get("about.js"), "about.js")
+  assert.equal(scopeByModule.get("widget.js"), "widget.js")
+  assert.deepEqual(iconsByScope.get("home.js"), ["a.svg"])
+  assert.deepEqual(iconsByScope.get("about.js"), ["b.svg"])
+  assert.deepEqual(iconsByScope.get("widget.js"), ["shared.svg"])
+})
+
+test("a module that imports itself still assigns a sheet", () => {
+  let { scopeByModule, iconsByScope } = graph(
+    {
+      "home.js": ["home.js"],
+    },
+    {
+      "home.js": ["a.svg"],
+    },
+  )
+
+  assert.equal(scopeByModule.get("home.js"), "home.js")
+  assert.deepEqual(iconsByScope.get("home.js"), ["a.svg"])
+})
+
+test("a parent cycle under one entry still assigns a sheet", () => {
+  let { scopeByModule, iconsByScope } = graph(
+    {
+      "server.js": ["home.js"],
+      "home.js": ["loop.js"],
+      "loop.js": ["home.js"],
+    },
+    {
+      "home.js": ["a.svg"],
+      "loop.js": ["b.svg"],
+    },
+  )
+
+  assert.equal(scopeByModule.get("home.js"), "home.js")
+  assert.equal(scopeByModule.get("loop.js"), "home.js")
+  assert.deepEqual(iconsByScope.get("home.js"), ["a.svg", "b.svg"])
+})
+
 test("a dynamic import stays out of the parent sheet", () => {
   let { iconsByScope } = graph(
     {
