@@ -42,7 +42,7 @@ catalog:
   "@types/react": "^19.3.3"
   "@types/react-dom": "^19.3.0"
   "@vitejs/plugin-react-swc": "^4.3.3"
-  "cf": "1.0.0-rc.7"
+  "cf": "1.0.0-rc.8"
   "clsx": "^2.1.1"
   "css-tree": "^3.2.1"
   "fast-check": "^4.11.0"
@@ -87,6 +87,11 @@ overrides:
   # pnpm parses one parent per selector, so the nested edge is named on css-select.
   "svgo>css-what": "^8.1.0"
   "css-select>css-what": "^8.1.0"
+  # css-select 6.0.0 still depends on domutils ^3.2.2. The patched release is 4.1.0.
+  # Do not override css-select to 7; svgo 4.1.0 still declares css-select ^6.
+  "css-select>domutils": "^4.1.0"
+  # @remix-run/test 1.2.2 is the latest release and still depends on esbuild ^0.27.1.
+  "@remix-run/test>esbuild": "^0.28.1"
 
 update:
   changeset: true
