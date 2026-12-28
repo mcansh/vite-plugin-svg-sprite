@@ -34,7 +34,7 @@ export const pages = [
   page(
     "/reference",
     "Plugin reference",
-    "Plugin options, Vite compatibility, preloading, and server rendering.",
+    "Plugin options, Vite compatibility, icon imports, and server rendering.",
     pluginReadme,
   ),
   page(
@@ -47,7 +47,7 @@ export const pages = [
 
 export const agentIndex = `# @mcansh/vite-plugin-svg-sprite
 
-> A Vite plugin that combines imported SVGs into a sprite. Each default SVG import is a URL for an SVG \`<use href>\`.
+> A Vite plugin. \`svgSprite()\` writes one external sprite sheet. \`svgSprite({ mode: "inline" })\` puts each page's symbols in the document. Inline SVG imports default-export \`href\` as \`#<symbol-id>\` for \`<use>\`.
 
 ## Docs
 

@@ -112,7 +112,10 @@ export default defineConfig({
       rules: { "typescript/no-misused-promises": "off" },
     },
     {
-      files: ["packages/vite-plugin-svg-sprite/src/lib/svg-sprite.test.ts"],
+      files: [
+        "packages/vite-plugin-svg-sprite/src/lib/svg-sprite.test.ts",
+        "packages/vite-plugin-svg-sprite/src/lib/external-sprite.test.ts",
+      ],
       rules: {
         "no-promise-executor-return": "off",
         "promise/no-return-in-finally": "off",

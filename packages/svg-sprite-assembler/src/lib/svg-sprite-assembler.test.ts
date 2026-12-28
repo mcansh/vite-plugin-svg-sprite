@@ -1,11 +1,12 @@
 import assert from "node:assert/strict"
+import { createHash } from "node:crypto"
 import { test } from "node:test"
 
 import * as css from "css-tree"
 import fc from "fast-check"
 import { optimize, querySelectorAll } from "svgo"
 
-import { renderSprite, SpriteRenderCache, symbolIdsInSprite } from "../index.ts"
+import { renderSprite, renderSymbolMarkup, SpriteRenderCache, symbolIdsInSprite } from "../index.ts"
 
 function spriteIcon(content: string) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">${content}</svg>`
@@ -17,6 +18,21 @@ test("symbol inspection returns decoded IDs from symbol elements", () => {
   )
 
   assert.deepEqual(symbolIdsInSprite(sprite), new Set(["a&b"]))
+})
+
+test("one symbol keeps its id when it is prepared on its own", () => {
+  let markup = renderSymbolMarkup(
+    "flag",
+    spriteIcon(
+      '<defs><symbol id="inner"><path d="M0 0h2v2z"/></symbol></defs><use href="#inner"/>',
+    ),
+    { isolateLocalIds: true },
+  )
+
+  assert.match(markup, /^<symbol\b/)
+  assert.match(markup, /id="flag"/)
+  assert.doesNotMatch(markup, /^<svg\b/)
+  assert.match(markup, /<use href="#[^"]+"/)
 })
 
 test("symbol inspection returns an empty set for malformed SVG", () => {
@@ -393,4 +409,52 @@ test("copyAttrs copies fill onto the symbol and leaves other attributes off it",
     }),
     { numRuns: 30 },
   )
+})
+
+test("isolateLocalIds skips a generated local id that another symbol already uses", () => {
+  let prefix = `s${createHash("sha256").update("beta").digest("hex").slice(0, 12)}_`
+  let reserved = `${prefix}svg0`
+
+  let icon = (color: string) =>
+    spriteIcon(
+      `<linearGradient id="paint"><stop stop-color="${color}"/></linearGradient><rect fill="url(#paint)" width="20" height="20"/>`,
+    )
+
+  let sprite = renderSprite(
+    [
+      ["beta", icon("blue")],
+      [reserved, icon("red")],
+    ],
+    { isolateLocalIds: true },
+  )
+
+  let beta = sprite.match(/<symbol id="beta"[\s\S]*?<\/symbol>/)?.[0]
+
+  assert.ok(beta)
+  assert.match(beta, new RegExp(`id="${prefix}svg1"`))
+  assert.doesNotMatch(beta, new RegExp(`id="${reserved}"`))
+})
+
+test("isolateLocalIds keeps an icon's local ids when another icon joins the sprite", () => {
+  let icon = (color: string) =>
+    spriteIcon(
+      `<linearGradient id="paint"><stop stop-color="${color}"/></linearGradient><rect fill="url(#paint)" width="20" height="20"/>`,
+    )
+
+  let alone = renderSprite([["beta", icon("blue")]], { isolateLocalIds: true })
+
+  let together = renderSprite(
+    [
+      ["alpha", icon("red")],
+      ["beta", icon("blue")],
+    ],
+    { isolateLocalIds: true },
+  )
+
+  let localId = alone.match(/linearGradient id="([^"]+)"/)?.[1]
+  let beta = together.match(/<symbol id="beta"[\s\S]*?<\/symbol>/)?.[0]
+
+  assert.ok(localId)
+  assert.ok(beta?.includes(`id="${localId}"`))
+  assert.equal(together.split(`id="${localId}"`).length - 1, 1)
 })

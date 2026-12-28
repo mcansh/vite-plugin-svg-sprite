@@ -11,6 +11,11 @@ const pluginPath = new URL("../packages/vite-plugin-svg-sprite/src/index.ts", im
 const require = createRequire(pluginPath)
 const { createServer } = await import(pathToFileURL(require.resolve("vite")))
 const { svgSprite } = await import(pluginPath)
+
+function inlinePlugin() {
+  return svgSprite({ mode: "inline" })
+}
+
 const baselinePath = process.argv[3]
 
 const baseline =
@@ -26,9 +31,9 @@ assert.ok(Number.isSafeInteger(count) && count > 0)
 let fixtures = Array.from({ length: count }, (_, index) => {
   let name = `icon-${index}`
   let file = `${name}.svg`
-  let digest = createHash("sha512").update(file).digest("hex").slice(0, 8)
+  let digest = createHash("sha512").update(file).digest("hex").slice(0, 16)
 
-  return { file, digest, url: `/assets/sprite.svg#icon-${name}-${digest}` }
+  return { file, digest, href: `#icon-${name}-${digest}` }
 })
 
 assert.equal(new Set(fixtures.map(({ digest }) => digest)).size, count)
@@ -56,31 +61,23 @@ async function measure(plugin) {
     if (revalidate) await server.listen()
     let started = performance.now()
 
-    for (let { file, url } of fixtures) {
+    for (let { file, href } of fixtures) {
       let result = await server.transformRequest(`/${file}`)
-      assert.ok(result?.code.includes(JSON.stringify(url)), file)
+      assert.ok(result?.code.includes(JSON.stringify(href)), file)
     }
 
     if (!revalidate) return Math.round(performance.now() - started)
 
-    let localUrl = server.resolvedUrls?.local[0]
-    assert.ok(localUrl)
-    let spriteUrl = new URL("/assets/sprite.svg", localUrl)
-    let first = await fetch(spriteUrl)
-    assert.equal(first.status, 200)
-    assert.equal((await first.text()).match(/<symbol\b/g)?.length, count)
-    let etag = first.headers.get("ETag")
-    assert.ok(etag)
+    let ssr = await server.ssrLoadModule("virtual:@mcansh/vite-plugin-svg-sprite/ssr")
+    let html = ssr.renderInlineSprite(fixtures.map(({ file }) => file))
+    assert.equal(html.match(/<symbol\b/g)?.length, count)
 
     let module = await server.moduleGraph.getModuleByUrl("/icon-0.svg")
     assert.ok(module)
     server.moduleGraph.invalidateModule(module)
-    let result = await server.transformRequest("/icon-0.svg")
-    assert.ok(result?.code.includes(fixtures[0].url))
     started = performance.now()
-    let response = await fetch(spriteUrl, { headers: { "If-None-Match": etag } })
-    assert.equal(response.status, 304)
-    assert.equal(response.headers.get("ETag"), etag)
+    let result = await server.transformRequest("/icon-0.svg")
+    assert.ok(result?.code.includes(fixtures[0].href))
 
     return Number((performance.now() - started).toFixed(2))
   } finally {
@@ -94,10 +91,15 @@ try {
   }
 
   for (let index = 0; index < 5; index++) {
-    let before = baseline && index % 2 === 0 ? await measure(baseline.svgSprite) : undefined
-    let after = await measure(svgSprite)
+    let baselinePlugin = baseline?.svgSprite
+      ? () => baseline.svgSprite({ mode: "inline" })
+      : baseline?.inlineSvgSprite
 
-    if (baseline && index % 2 !== 0) before = await measure(baseline.svgSprite)
+    let before = baselinePlugin && index % 2 === 0 ? await measure(baselinePlugin) : undefined
+
+    let after = await measure(inlinePlugin)
+
+    if (baselinePlugin && index % 2 !== 0) before = await measure(baselinePlugin)
     console.log(JSON.stringify({ icons: count, revalidate, beforeMs: before, afterMs: after }))
   }
 } finally {

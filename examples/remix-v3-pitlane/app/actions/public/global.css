@@ -68,12 +68,79 @@ button {
   font: inherit;
 }
 
+.route-nav {
+  display: flex;
+  gap: 0.5rem;
+  max-width: 72rem;
+  margin: 1rem auto 0;
+  padding-inline: 1rem;
+}
+
+.route-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 0.875rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  color: #0f172a;
+  font-size: 0.875rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.route-nav a[aria-current="page"] {
+  background: #0f172a;
+  border-color: #0f172a;
+  color: #fff;
+}
+
 .gallery {
   display: grid;
   gap: 2rem;
   max-width: 72rem;
   margin-inline: auto;
   padding: 1.5rem 1rem 3rem;
+}
+
+.mark-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mark-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.75rem;
+}
+
+.sprite-readout {
+  max-width: 72rem;
+  margin: 0 auto 3rem;
+}
+
+.sprite-readout ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sprite-readout li code {
+  display: inline-block;
+  padding: 0.2rem 0.45rem;
+  border-radius: 0.375rem;
+  background: #f1f5f9;
+  font-size: 0.75rem;
 }
 
 .gallery-header {
