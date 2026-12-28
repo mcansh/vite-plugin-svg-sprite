@@ -9,7 +9,6 @@
     "typecheck": "react-router typegen && tsc"
   },
   "dependencies": {
-    "@react-router/node": "catalog:",
     "@react-router/serve": "catalog:",
     "clsx": "catalog:",
     "isbot": "catalog:",

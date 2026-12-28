@@ -28,7 +28,6 @@ catalog:
   "@npmcli/package-json": "^8.0.1"
   "@oxlint/plugins": "^1.96.0"
   "@react-router/dev": "^8.5.3"
-  "@react-router/node": "^8.5.3"
   "@react-router/serve": "^8.5.3"
   "@sdxc/markdown": "2026.12.4"
   "@sdxc/result": "2026.10.13"
