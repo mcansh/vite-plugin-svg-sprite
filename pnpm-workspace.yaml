@@ -30,7 +30,7 @@ catalog:
   "@react-router/dev": "^8.5.5"
   "@react-router/node": "^8.5.5"
   "@react-router/serve": "^8.5.5"
-  "@sdxc/markdown": "2026.12.4"
+  "@sdxc/markdown": "2026.12.25"
   "@sdxc/result": "2026.10.13"
   "@sdxc/seo": "2026.11.29"
   "@tailwindcss/vite": "^4.3.5"

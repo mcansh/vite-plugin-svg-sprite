@@ -214,8 +214,8 @@ catalogs:
       specifier: ^8.5.5
       version: 8.5.5
     '@sdxc/markdown':
-      specifier: 2026.12.4
-      version: 2026.12.4
+      specifier: 2026.12.25
+      version: 2026.12.25
     '@sdxc/result':
       specifier: 2026.10.13
       version: 2026.10.13
@@ -398,7 +398,7 @@ importers:
     dependencies:
       '@sdxc/markdown':
         specifier: 'catalog:'
-        version: 2026.12.4(remix@3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))
+        version: 2026.12.25(@remix-run/component@1.5.0)(@remix-run/data-schema@1.0.2)
       '@sdxc/result':
         specifier: 'catalog:'
         version: 2026.10.13
@@ -2252,6 +2252,9 @@ packages:
   '@remix-run/component@1.4.0':
     resolution: {integrity: sha512-zpE8fmZCn++76sew391ALTh7KHdAGjJBjnb8yzxAFF4w79iJu0U1C8UXhhxd6cJnTRg2gY768fjJ55E7dsec5Q==}
 
+  '@remix-run/component@1.5.0':
+    resolution: {integrity: sha512-WYQv5Val5KQ+rWP/XlnAQjpSWAjMyI68n/bYzep/pyrMFX3LVaMgf9Qv2KrWGk9js11a2tXXAAp8luQTJnjBbA==}
+
   '@remix-run/compression-middleware@1.0.4':
     resolution: {integrity: sha512-sO38ktftQOrny3HIAOfGQAj4QJLx2nmCphmY1YEoFb0DybRD3AuK6qzCYiVxqMRTQfla8e6Y4Kewg/DrmPtXPg==}
 
@@ -2683,10 +2686,14 @@ packages:
       remix:
         optional: true
 
-  '@sdxc/markdown@2026.12.4':
-    resolution: {integrity: sha512-MwCfYW+sw8uWvtpKhS763FX5QrmRJFxoYbR4lfDTkXwCX778IyOfnJYjNVB2Ask7l549C18XGCeKuAs9zdst7w==}
+  '@sdxc/markdown@2026.12.25':
+    resolution: {integrity: sha512-EzNXWPG2Pu0SH2TNzhoggiqzciQGTi7v6AcbbFN5yfGC3QjdW004gXFf0DjBxJrUp/+mFs2Bg7MZIgufZAvCWg==}
     peerDependencies:
-      remix: 3.2.0
+      '@remix-run/component': ^1.5.0
+      '@remix-run/data-schema': ^1.0.2
+    peerDependenciesMeta:
+      '@remix-run/data-schema':
+        optional: true
 
   '@sdxc/random@2026.11.10':
     resolution: {integrity: sha512-yU/5uta/tkuRey65NzDriqr1OEAGz2TxaHXpwIqw43eDAlKmHZayJzApEeggQ7IZ5mdk/1EKQCphWXD1fJuF3w==}
@@ -2698,6 +2705,9 @@ packages:
 
   '@sdxc/result@2026.10.13':
     resolution: {integrity: sha512-aX/mBXFIYiSCeFedO5aymHRRg4ivP21+qUs6eXH4JH0QjiOwTowl2Mi6NgN+nhbCd+0i6xO0qN45+7Hq69JfTA==}
+
+  '@sdxc/result@2026.12.22':
+    resolution: {integrity: sha512-/QF8HTE243JwjZVWSWVp6ew9e+J0uaMMTPkU+oelQ2UmQQUJf7oXidwOCJhBJZCy77zgLVGmokYzfwIH4AORhA==}
 
   '@sdxc/robots@2026.11.10':
     resolution: {integrity: sha512-I58gfehBf2kJPnKg7bOyk3gHbDDllM+RGUQhLfR1/PaAYici5KpQj38QaxbVJ6ITgFfcOA2rNh3pUOmlTNDxog==}
@@ -2727,8 +2737,8 @@ packages:
   '@sdxc/validate@2026.11.29':
     resolution: {integrity: sha512-qRFaiO++SBQFZ8kP/t1JbMKBhwFQ+eAK8lFFFMbJVHtKBQgwIgJoIGNISbkI/9OFkV++ez3rNgiQupaZxz9ARw==}
 
-  '@sdxc/yaml@2026.10.13':
-    resolution: {integrity: sha512-jf66iXQjL8Fw2PE6ers1BzJ5FDnWHxsz6279GZmKhxatSXvmampoWWirIszZrr9FI9v2Jk42ZWF+r1R3eflaDg==}
+  '@sdxc/yaml@2026.12.22':
+    resolution: {integrity: sha512-H37/nPegvgn1qjurmFDR6PMbElfbDOkkQT4CIIqUtwJb7IA6ztQTdtx8KdxWqwgy6YUFvuCgdsZqTBosZapNRg==}
 
   '@sindresorhus/is@4.6.0':
     resolution: {integrity: sha512-t09vSN3MdfsyCHoFcTRCH/iUtG7OJ0CsjzB8cjAmKc/va/kIgeDI/TxsigdncE/4be734m0cvIYwNaV4i2XqAw==}
@@ -6137,6 +6147,10 @@ snapshots:
     dependencies:
       '@types/dom-navigation': 1.0.7
 
+  '@remix-run/component@1.5.0':
+    dependencies:
+      '@types/dom-navigation': 1.0.7
+
   '@remix-run/compression-middleware@1.0.4':
     dependencies:
       '@remix-run/fetch-router': 1.1.0
@@ -6510,19 +6524,25 @@ snapshots:
       '@sdxc/cli': 2026.11.10(remix@3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))
       remix: 3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)
 
-  '@sdxc/markdown@2026.12.4(remix@3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))':
+  '@sdxc/markdown@2026.12.25(@remix-run/component@1.5.0)(@remix-run/data-schema@1.0.2)':
     dependencies:
+      '@remix-run/component': 1.5.0
       '@sdxc/iife': 2026.10.23
-      '@sdxc/result': 2026.10.13
-      '@sdxc/yaml': 2026.10.13
+      '@sdxc/result': 2026.12.22
+      '@sdxc/yaml': 2026.12.22
       '@standard-schema/spec': 1.1.0
-      remix: 3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)
+    optionalDependencies:
+      '@remix-run/data-schema': 1.0.2
 
   '@sdxc/random@2026.11.10(remix@3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3))':
     optionalDependencies:
       remix: 3.2.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)
 
   '@sdxc/result@2026.10.13':
+    dependencies:
+      '@sdxc/types': 2026.10.13
+
+  '@sdxc/result@2026.12.22':
     dependencies:
       '@sdxc/types': 2026.10.13
 
@@ -6560,9 +6580,9 @@ snapshots:
       '@sdxc/types': 2026.10.13
       '@standard-schema/spec': 1.1.0
 
-  '@sdxc/yaml@2026.10.13':
+  '@sdxc/yaml@2026.12.22':
     dependencies:
-      '@sdxc/result': 2026.10.13
+      '@sdxc/result': 2026.12.22
 
   '@sindresorhus/is@4.6.0': {}
 
