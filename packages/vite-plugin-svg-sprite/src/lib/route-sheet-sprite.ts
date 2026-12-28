@@ -336,6 +336,7 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
   let devSymbolOwners = new Map<string, string>()
   let devIconsByModule = new Map<string, Set<string>>()
   let devImports = new Map<string, string[]>()
+  let devDynamicImports = new Map<string, string[]>()
   let devScopeByHash = new Map<string, string>()
   let devVersion = 0
   let pendingDevReads = new Map<string, { active: number; started: number; published: number }>()
@@ -378,12 +379,22 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
     return `${publicUrl(config.base, `__route_sheet/${hash}.svg`)}`
   }
 
+  function devDynamicRoots() {
+    let roots = new Set<string>()
+
+    for (let children of devDynamicImports.values()) {
+      for (let child of children) roots.add(child)
+    }
+
+    return roots
+  }
+
   function currentSheets() {
     let iconsByModule = new Map<string, string[]>()
 
     for (let [moduleId, icons] of devIconsByModule) iconsByModule.set(moduleId, [...icons])
 
-    return sheetsFromGraph(devImports, iconsByModule)
+    return sheetsFromGraph(devImports, iconsByModule, devDynamicRoots())
   }
 
   function devModuleUrls() {
@@ -777,6 +788,7 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
         let icons = new Map<string, SpriteIcon>()
         let imports = new Map<string, string[]>()
         let iconsByModule = new Map<string, string[]>()
+        let dynamicRoots = new Set<string>()
         let urlOwnerByVirtualId = new Map<string, string>()
 
         function addIcon(scope: string, icon: string) {
@@ -807,6 +819,7 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
           let key = moduleKey(root, moduleId)
           let jsChildren: string[] = []
           let iconChildren: string[] = []
+          let dynamicChildren: string[] = []
 
           for (let imported of info.importedIds) {
             let parsed = parseIconId(imported)
@@ -830,12 +843,24 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
           for (let imported of info.dynamicallyImportedIds ?? []) {
             let parsed = parseIconId(imported)
 
-            if (!parsed || urlOwnerByVirtualId.has(imported)) continue
-            dynamicIcons.push(parsed.icon)
-            urlOwnerByVirtualId.set(imported, dynamicScope(key))
+            if (parsed) {
+              if (urlOwnerByVirtualId.has(imported)) continue
+              dynamicIcons.push(parsed.icon)
+              urlOwnerByVirtualId.set(imported, dynamicScope(key))
+              continue
+            }
+
+            if (isPlainSvgModule(imported) || imported.startsWith("\0")) continue
+
+            let importedInfo = this.getModuleInfo(imported)
+
+            if (!importedInfo || importedInfo.code === null) continue
+            dynamicChildren.push(moduleKey(root, imported))
           }
 
           imports.set(key, jsChildren)
+
+          for (let child of dynamicChildren) dynamicRoots.add(child)
 
           if (iconChildren.length > 0) iconsByModule.set(key, iconChildren)
 
@@ -846,7 +871,7 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
           }
         }
 
-        let { scopeByModule, iconsByScope } = sheetsFromGraph(imports, iconsByModule)
+        let { scopeByModule, iconsByScope } = sheetsFromGraph(imports, iconsByModule, dynamicRoots)
         let symbolByIcon = new Map<string, string>()
         let owners = new Map<string, string>()
 
@@ -1127,16 +1152,20 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
         let root = activeRoot(this.environment)
         let key = moduleKey(root, id)
         let specifiers: string[] = []
+        let dynamicSpecifiers: string[] = []
 
         try {
           let [imports] = parse(code)
 
           for (let item of imports) {
-            if (!item.n || item.d > -1) continue
-            specifiers.push(item.n)
+            if (!item.n) continue
+
+            if (item.d > -1) dynamicSpecifiers.push(item.n)
+            else specifiers.push(item.n)
           }
         } catch {
           devImports.set(key, [])
+          devDynamicImports.set(key, [])
           refreshClientManifest()
 
           return
@@ -1163,7 +1192,22 @@ export function routeSheetSprite(configOptions?: RouteSheetSpriteOptions): Plugi
           if (loaded?.transformResult) childAlreadyLoaded = true
         }
 
+        let dynamicChildren: string[] = []
+
+        for (let specifier of dynamicSpecifiers) {
+          let resolved = await this.resolve(specifier, id)
+
+          if (!resolved || resolved.external === true) continue
+
+          if (resolved.id.startsWith(ICON_PREFIX) || isPlainSvgModule(resolved.id)) continue
+
+          if (resolved.id.startsWith("\0")) continue
+
+          dynamicChildren.push(moduleKey(root, resolved.id))
+        }
+
         devImports.set(key, children)
+        devDynamicImports.set(key, dynamicChildren)
         refreshClientManifest()
 
         if (this.environment.config.consumer !== "client") return

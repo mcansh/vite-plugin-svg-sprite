@@ -3,8 +3,16 @@ import { test } from "node:test"
 
 import { routeSpriteUrlForManifest, sheetsFromGraph } from "./route-sheet-manifest.ts"
 
-function graph(imports: Record<string, string[]>, icons: Record<string, string[]>) {
-  return sheetsFromGraph(new Map(Object.entries(imports)), new Map(Object.entries(icons)))
+function graph(
+  imports: Record<string, string[]>,
+  icons: Record<string, string[]>,
+  dynamicRoots: string[] = [],
+) {
+  return sheetsFromGraph(
+    new Map(Object.entries(imports)),
+    new Map(Object.entries(icons)),
+    new Set(dynamicRoots),
+  )
 }
 
 test("a route owns its direct icons and a private component's icons", () => {
@@ -77,6 +85,31 @@ test("one server entry that imports every route keeps a sheet per route", () => 
   assert.equal(iconsByScope.get("server.js"), undefined)
 })
 
+test("a lazy route keeps its private component icons", () => {
+  let { scopeByModule, iconsByScope } = graph(
+    {
+      "entry.js": [],
+      "home.js": ["button.js", "card.js"],
+      "button.js": [],
+      "card.js": [],
+      "about.js": [],
+    },
+    {
+      "button.js": ["button.svg"],
+      "card.js": ["card.svg"],
+      "about.js": ["about.svg"],
+    },
+    ["home.js", "about.js"],
+  )
+
+  assert.equal(scopeByModule.get("home.js"), "home.js")
+  assert.equal(scopeByModule.get("button.js"), "home.js")
+  assert.equal(scopeByModule.get("card.js"), "home.js")
+  assert.equal(scopeByModule.get("about.js"), "about.js")
+  assert.deepEqual(iconsByScope.get("home.js"), ["button.svg", "card.svg"])
+  assert.deepEqual(iconsByScope.get("about.js"), ["about.svg"])
+})
+
 test("a lazy icon module leaves the eager route sheets separate", () => {
   let { scopeByModule, iconsByScope } = graph(
     {
@@ -90,6 +123,7 @@ test("a lazy icon module leaves the eager route sheets separate", () => {
       "about.js": ["b.svg"],
       "lazy.js": ["c.svg"],
     },
+    ["lazy.js"],
   )
 
   assert.equal(scopeByModule.get("home.js"), "home.js")
