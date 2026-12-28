@@ -45,6 +45,8 @@ export async function clientLoader(ctx: Route.ClientLoaderArgs) {
 
 clientLoader.hydrate = true as const
 
+export { HydrateFallback } from "~/hydrate-fallback.tsx"
+
 export function loader() {
   return {
     alarmClock: { name: "Alarm clock", href: alarmClockIconHref, source: "Server loader" },
