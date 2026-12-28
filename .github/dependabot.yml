@@ -1,0 +1,49 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/setup-toolchain
+    schedule:
+      interval: weekly
+      timezone: America/Detroit
+    assignees:
+      - mcansh
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      time: "10:00"
+      timezone: America/Detroit
+    assignees:
+      - mcansh
+    groups:
+      remix:
+        patterns:
+          - "@remix-run/*"
+          - remix
+      react-router:
+        patterns:
+          - "@react-router/*"
+          - react-router
+      oxc:
+        patterns:
+          - "@oxlint/*"
+          - oxfmt
+          - oxlint
+          - oxlint-tsgolint
+      tailwindcss:
+        patterns:
+          - "@tailwindcss/*"
+          - tailwindcss
+      vite:
+        patterns:
+          - "@vitejs/*"
+          - "@vitest/*"
+          - vite
+          - vitest
