@@ -430,10 +430,8 @@ type PreparedIcon = {
 const preparedIcons = new WeakMap<SpriteRenderCache, Map<string, PreparedIcon>>()
 
 export class SpriteRenderCache {
-  #icons = new Map<string, PreparedIcon>()
-
   constructor() {
-    preparedIcons.set(this, this.#icons)
+    preparedIcons.set(this, new Map<string, PreparedIcon>())
   }
 }
 
