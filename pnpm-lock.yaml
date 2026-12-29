@@ -262,8 +262,8 @@ catalogs:
       specifier: ^2.2.0
       version: 2.2.0
     isbot:
-      specifier: ^5.2.5
-      version: 5.2.5
+      specifier: ^5.2.8
+      version: 5.2.8
     lucide-static:
       specifier: ^1.88.0
       version: 1.88.0
@@ -441,7 +441,7 @@ importers:
         version: 2.1.1
       isbot:
         specifier: 'catalog:'
-        version: 5.2.5
+        version: 5.2.8
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -3782,8 +3782,8 @@ packages:
     resolution: {integrity: sha512-e6rvdUCiQCAuumZslxRJWR/Doq4VpPR82kqclvcS0efgt430SlGIk05vdCN58+VrzgtIcfNODjozVielycD4Sw==}
     engines: {node: '>=16'}
 
-  isbot@5.2.5:
-    resolution: {integrity: sha512-gspMa/NLiRYqjwiqbvtnUdqNTkeERrELY3L8ZmVmpqiX0k28zyu9mrMYNNQACbhUhIVaD4kVlTmoCIb0/9FUFA==}
+  isbot@5.2.8:
+    resolution: {integrity: sha512-OxkunC2Zmya5ekzp7kfIw+R33Nr7FZYkOrflPJpstgqUoW4ASZzN8fZnaWlEoW08w0rVq31NApzVugmEsZjVpA==}
     engines: {node: '>=18'}
 
   isexe@4.0.0:
@@ -6018,7 +6018,7 @@ snapshots:
       dedent: 1.7.2
       es-module-lexer: 2.3.2
       exit-hook: 5.1.0
-      isbot: 5.2.5
+      isbot: 5.2.8
       jsesc: 3.1.0
       lodash: 4.18.1
       p-map: 7.1.1
@@ -7435,7 +7435,7 @@ snapshots:
     dependencies:
       is-inside-container: 1.0.0
 
-  isbot@5.2.5: {}
+  isbot@5.2.8: {}
 
   isexe@4.0.0: {}
 
